@@ -143,7 +143,7 @@
   if (S.pins) Object.keys(S.pins).forEach(function (k0) { if (Array.isArray(S.pins[k0])) S.pins[k0] = S.pins[k0].filter(function (t0) { return t0 !== "xform"; }); }); /* Move/resize is part of Select now */
   if (S.mode === "struct") { S.pins = S.pins || {}; var pf0 = (S.pins.free || ["select", "pen", "line", "rect", "text", "dim", "leader", "hatch", "eraser"]).slice(); KIT.forEach(function (k) { if (pf0.indexOf(k) < 0) pf0.push(k); }); S.pins.free = pf0; S.mode = "free"; }
   var mode = "free";
-  var tool = { free: "pen", struct: "member" };
+  var tool = { free: "select", struct: "select" }; /* the sketch pad opens on Select */
   var style = { c: COLORS[0][0], w: 2, ls: "solid", pat: "diag", fs: 14, veg: "tree", op: 1 };
   var sel = null; /* {k:"item"|"img", id} */
   var drag = null, pend = null, before = null, k = 1, legBox = {};
