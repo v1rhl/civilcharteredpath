@@ -1162,7 +1162,7 @@
       else { x = r.left; y = r.bottom + 6; }
       pop.style.left = Math.max(8, Math.min(x, VW - pw - 8)) + "px"; pop.style.top = Math.max(8, Math.min(y, VH - ph - 8)) + "px";
     };
-    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (/^(image|legend)$/.test(b.dataset.tool)) { e.preventDefault(); return; } e.preventDefault(); open(b); });
+    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (b.dataset.tool === "legend") { e.preventDefault(); openLeg(true); return; } if (b.dataset.tool === "image") { e.preventDefault(); return; } e.preventDefault(); open(b); });
     pop.addEventListener("click", function (e) {
       if (e.target.closest('[data-tp="x"]')) return close();
       var lm = e.target.closest("[data-lm]"), dm = e.target.closest("[data-dm]");
@@ -1619,7 +1619,7 @@
     var b = e.target.closest("button"); if (!b || !app.contains(b)) return;
     if (b.dataset.mode) return setMode(b.dataset.mode);
     if (b.dataset.tool === "image") { $("sk-img2").click(); return; }
-    if (b.dataset.tool === "legend") { openLeg(); return; }
+    if (b.dataset.tool === "legend") { if (legDlg && legAt) closeLeg(); else openLeg(true); return; }
     if (b.dataset.tool) { /* a second click on the same tool within 400 ms is a double-click: lock or release it (the buttons are redrawn on each click, so the browser's own dblclick can miss) */
       var tt = b.dataset.tool, now = Date.now(), dbl = lastToolClick.t === tt && now - lastToolClick.at < 400; lastToolClick = { t: tt, at: dbl ? 0 : now };
       if (dbl && tt !== "select" && tt !== "xform") { toolLock = toolLock === tt ? null : tt; setTool(tt); status(toolLock ? (HINTS[tt] || "") + " Locked on: double-click it again to release." : "Released: the pointer goes back to Select after each one."); return; }
@@ -1946,7 +1946,7 @@
     swallowDown = false; if (e.button !== 0 || !e.target || !e.target.closest || !e.target.closest("#sk-svg")) return;
     var open = function (id) { var el = $(id); return el && !el.hidden; }, sm = app.querySelector(".sk-snapmenu");
     var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin && d.dataset.sec !== "alltools"; }); /* a tool picked from All tools is meant to be used straight away */
-    if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen) swallowDown = true;
+    if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen || (legDlg && legAt)) swallowDown = true;
   }, true);
   svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); if (tool[mode] !== "select") { toolLock = null; setTool("select"); } return; } closeFly(); closeCtx(); if (e.button === 2) return;
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
@@ -3606,12 +3606,20 @@
   }
   function legSvg(L) { return '<svg width="46" height="18" viewBox="-2 -1 34 16" aria-hidden="true">' + legSwatch(L, 0, 0, 30, 15) + "</svg>"; }
   var legDlg = null;
-  function closeLeg() { if (legDlg) { legDlg.remove(); legDlg = null; } }
-  function openLeg() {
+  var legAt = false; /* opened from the toolbar's Legend button: sits beside it like the tools' right-click options */
+  function closeLeg() { if (legDlg) { legDlg.remove(); legDlg = null; } legAt = false; }
+  function placeLeg() {
+    var b = legAt && $("sk-tbar").querySelector('.sk-tool[data-tool="legend"]'); if (!legDlg) return; legDlg.classList.toggle("sk-legpop", !!b); if (!b || !b.getClientRects().length) { legDlg.style.left = legDlg.style.top = legDlg.style.right = ""; return; }
+    var r = b.getBoundingClientRect(), bar = $("sk-tbar"), pw = legDlg.offsetWidth, ph = legDlg.offsetHeight, x, y;
+    if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = Math.max(r.right, bar.getBoundingClientRect().right) + 6; y = r.top; } else if (bar.classList.contains("sk-tbar-bottom")) { x = r.left; y = r.top - ph - 6; } else { x = r.left; y = r.bottom + 6; }
+    legDlg.style.right = "auto"; legDlg.style.left = Math.max(8, Math.min(x, innerWidth - pw - 8)) + "px"; legDlg.style.top = Math.max(8, Math.min(y, innerHeight - ph - 8)) + "px";
+  }
+  function openLeg(fromBar) {
+    if (fromBar === true) legAt = true; else if (fromBar !== undefined && fromBar !== false && !legDlg) legAt = false;
     closeCtx(); closeFly(); if (!legDlg) { legDlg = document.createElement("div"); legDlg.className = "sk-dlg"; legDlg.setAttribute("role", "dialog"); legDlg.setAttribute("aria-label", "Legend editor"); app.appendChild(legDlg); wireLeg(); }
     var d = doc(), items = d.legItems || [], have = {}; items.forEach(function (L) { have[legKey(L)] = 1; });
     var found = legFound(), pos = mapLegOn() ? d.map.legpos || "br" : d.legpos || "br";
-    var o = '<div class="sk-dlg-h"><b>Legend editor</b><button type="button" class="sk-btn" data-lg="close" aria-label="Close">Close</button></div>';
+    var o = '<div class="sk-toolpop-h"><span>Legend editor</span><button type="button" class="sk-win-b" data-lg="close" aria-label="Close">×</button></div>';
     o += '<p class="small">Pick line types and hatches from the drawing, then type what each one means.' + (mapLegOn() ? " They're added under the map layers in the map legend." : "") + "</p>";
     o += '<h4>On the drawing</h4>' + (found.length ? '<div class="sk-lg-list">' + found.map(function (F, i) {
       var k2 = legKey(F.L); return '<div class="sk-lg-row">' + legSvg(F.L) + '<span class="sk-lg-t">' + esc(Object.keys(F.types).join(", ")) + ' <i>×' + F.n + '</i></span>' + (have[k2] ? '<span class="small">In legend</span>' : '<input type="text" data-lgnew="' + i + '" value="' + esc(legDefault(F.L)) + '" aria-label="Legend label"><button type="button" class="sk-btn" data-lg="add" data-i="' + i + '">Add</button>') + "</div>";
@@ -3620,7 +3628,7 @@
       return '<div class="sk-lg-row">' + legSvg(L) + '<input type="text" data-lgt="' + i + '" value="' + esc(L.t || "") + '" aria-label="Legend label"><button type="button" class="sk-btn" data-lg="up" data-i="' + i + '"' + (i ? "" : " disabled") + ' aria-label="Move up">↑</button><button type="button" class="sk-btn" data-lg="down" data-i="' + i + '"' + (i < items.length - 1 ? "" : " disabled") + ' aria-label="Move down">↓</button><button type="button" class="sk-btn" data-lg="del" data-i="' + i + '" aria-label="Remove">✕</button></div>';
     }).join("") + "</div>" : '<p class="small">Empty. Add entries from the list above.</p>');
     o += '<div class="sk-lg-foot"><label class="sk-check">Position <select data-lgpos><option value="br">bottom right</option><option value="bl">bottom left</option><option value="tr">top right</option><option value="tl">top left</option></select></label>' + (items.length ? '<button type="button" class="sk-btn" data-lg="clear">Remove all</button>' : "") + "</div>";
-    legDlg.innerHTML = o; legDlg.querySelector("[data-lgpos]").value = pos; legDlg._found = found;
+    legDlg.innerHTML = o; legDlg.querySelector("[data-lgpos]").value = pos; legDlg._found = found; placeLeg();
   }
   function wireLeg() {
     legDlg.addEventListener("click", function (e) {
@@ -3642,6 +3650,7 @@
   }
   $("sk-legedit").addEventListener("click", openLeg);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && legDlg) closeLeg(); });
+  document.addEventListener("pointerdown", function (e) { if (legDlg && legAt && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"]'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
   var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", veg: "Vegetation", north: "North arrow", wl: "Water level" };
   svg.addEventListener("contextmenu", ctxMenu);
   document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);

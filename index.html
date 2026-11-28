@@ -1626,6 +1626,9 @@ html[data-theme="dark"] .sk-vegb svg { color: #7bc67e; }
 .sk-tour-list { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px; max-height: 50vh; overflow: auto; }
 .sk-tour-t { text-align: left; border: 0; background: none; color: var(--accent); font: 600 0.85rem var(--font-body); padding: 5px 6px; border-radius: 4px; cursor: pointer; }
 .sk-tour-t:hover, .sk-tour-t:focus-visible { background: var(--line); }
+/* the legend editor wears the same header as the tools' right-click options, and opens beside its button */
+.sk-dlg > .sk-toolpop-h { margin: -12px -12px 8px; border-radius: var(--radius) var(--radius) 0 0; }
+.sk-dlg.sk-legpop { z-index: 60; width: min(460px, calc(100vw - 16px)); box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 0.8rem; }
 /* icon buttons in the map panel */
 html:not(.sk-mob) #sk-tbar select.sk-tpl { color: transparent !important; overflow: hidden; }
 html:not(.sk-mob) #sk-tbar .sk-side > details.sk-sec { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
@@ -3216,9 +3219,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261201e"></script>
-<script src="js/tools/sketch.js?v=20261201e"></script>
-<script src="js/tools/drawing-check.js?v=20261201e"></script>
+<script src="js/tools/sketch-templates.js?v=20261201f"></script>
+<script src="js/tools/sketch.js?v=20261201f"></script>
+<script src="js/tools/drawing-check.js?v=20261201f"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3230,7 +3233,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261201e"></script>
+<script src="js/site.js?v=20261201f"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>
