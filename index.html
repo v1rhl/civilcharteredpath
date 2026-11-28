@@ -1635,6 +1635,14 @@ html[data-theme="dark"] .sk-vegb svg { color: #7bc67e; }
 .sk-alert > svg { flex: 0 0 auto; color: var(--flag, #b8860b); }
 .sk-alert .btn { flex: 0 0 auto; padding: 5px 10px; font-size: 0.8rem; }
 .sk-flash { outline: 3px solid var(--flag, #e7bd52) !important; outline-offset: 2px; }
+/* selection bar: actions and toggles as icons */
+html:not(.sk-mob) .sk-props .sk-btn.sk-pib { width: 30px !important; max-width: 30px !important; height: 28px; min-height: 28px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; }
+html:not(.sk-mob) .sk-props .sk-btn.sk-pdel { color: var(--review, #b3261e); }
+html:not(.sk-mob) .sk-props label.sk-picheck { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--muted); cursor: pointer; padding: 0; gap: 0; }
+html:not(.sk-mob) .sk-props label.sk-picheck input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+html:not(.sk-mob) .sk-props label.sk-picheck:has(input:checked) { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+html:not(.sk-mob) .sk-props label.sk-picheck:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+html:not(.sk-mob) .sk-props .sk-order { display: inline-flex; gap: 2px; }
 /* icon buttons in the map panel */
 html:not(.sk-mob) #sk-tbar select.sk-tpl { color: transparent !important; overflow: hidden; }
 html:not(.sk-mob) #sk-tbar .sk-side > details.sk-sec { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
@@ -3225,9 +3233,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261201j"></script>
-<script src="js/tools/sketch.js?v=20261201j"></script>
-<script src="js/tools/drawing-check.js?v=20261201j"></script>
+<script src="js/tools/sketch-templates.js?v=20261201l"></script>
+<script src="js/tools/sketch.js?v=20261201l"></script>
+<script src="js/tools/drawing-check.js?v=20261201l"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3239,7 +3247,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261201j"></script>
+<script src="js/site.js?v=20261201l"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>

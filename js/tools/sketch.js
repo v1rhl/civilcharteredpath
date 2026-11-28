@@ -1718,7 +1718,31 @@
 
   /* ---------- Properties bar ---------- */
   var ROT_TYPES = { support: 90, pload: 45, north: 45 };
-  function renderProps() { updateCtx(); renderProps0(); var pe = $("sk-props"); if (!pe.innerHTML) pe.innerHTML = '<span class="sk-props-none">Nothing selected. Click an item to change it, or drag a box round several.</span>'; pe.hidden = false; var hn = $("sk-hint"); if (hn) { hn.textContent = HINTS[tool[mode]] || ""; hn.title = hn.textContent; } if (window.innerWidth > 1000) fitSheet(); }
+  /* The selection bar's actions and toggles as icons, named on hover, so the bar stays short. */
+  var PI = (function () {
+    var S = function (d) { return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; };
+    var lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', anchor = '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M5 14a7 7 0 0 0 14 0"/>';
+    return {
+      del: S('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'), dup: S('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
+      lock: S(lock), unlock: S('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>'),
+      detach: S('<path d="M9 15l-2 2a3 3 0 0 1-4-4l2-2M15 9l2-2a3 3 0 0 1 4 4l-2 2M4 4l3 3M17 17l3 3M8 2v3M2 8h3M16 22v-3M22 16h-3"/>'),
+      "o-front": S('<rect x="4" y="4" width="11" height="11" rx="1" fill="currentColor" fill-opacity="0.35"/><path d="M9 15v4a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-4"/>'),
+      "o-fwd": S('<path d="M12 19V5M6 11l6-6 6 6"/>'), "o-bwd": S('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+      "o-back": S('<rect x="9" y="9" width="11" height="11" rx="1" fill="currentColor" fill-opacity="0.35"/><path d="M15 9V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h4"/>'),
+      rot: S('<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>'), irot90: S('<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>'), dir: S('<path d="M4 8h14l-3-3M20 16H6l3 3"/>'), flip: S('<path d="M12 3v18M8 7l-5 5 5 5zM16 7l5 5-5 5z"/>'),
+      group: S('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M2 2h20v20H2z" stroke-dasharray="2 2"/>'), ungroup: S('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
+      ireset: S('<path d="M4 20h16M4 20V4"/>'), mklabel: S('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8" r="1.5"/>'),
+      "skp-la": S(anchor + '<path d="M18 2l3 0 0 3" stroke-width="1.4"/>'), "skp-lb": S(anchor.replace('r="2"', 'r="2"') + '<rect x="15" y="1.5" width="7" height="5" rx="0.5" stroke-width="1.3"/>'),
+      "skp-a1": S(anchor), "skp-a2": S(anchor), "skp-box": S('<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M8 12h8" stroke-width="1.3"/>'), "skp-border": S('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M7 12h10" stroke-width="1.3"/>'),
+      "skp-mask": S('<rect x="3" y="5" width="18" height="14" rx="1" fill="currentColor" fill-opacity="0.15"/><path d="M7 12h10" stroke-width="1.3"/>')
+    };
+  })();
+  function iconProps(pe) {
+    if (isMob()) return;
+    Array.prototype.forEach.call(pe.querySelectorAll("button[data-act]"), function (b) { var k = b.dataset.act.replace(/^g(?=del|lock|unlock)/, ""); if (!PI[k] || b.dataset.ib) return; var t = b.textContent.trim(); b.dataset.ib = "1"; b.title = !b.title ? t : b.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? b.title : t + ": " + b.title; b.setAttribute("aria-label", t); b.innerHTML = PI[k]; b.classList.add("sk-ibtn", "sk-pib"); if (k === "del") b.classList.add("sk-pdel"); });
+    Array.prototype.forEach.call(pe.querySelectorAll("label.sk-check"), function (l) { var cb = l.querySelector('input[type="checkbox"]'); if (!cb || !PI[cb.id] || l.dataset.ib) return; var t = l.textContent.trim(); l.dataset.ib = "1"; l.title = t; cb.setAttribute("aria-label", t); Array.prototype.slice.call(l.childNodes).forEach(function (n) { if (n.nodeType === 3) l.removeChild(n); }); l.insertAdjacentHTML("beforeend", PI[cb.id]); l.classList.add("sk-picheck"); });
+  }
+  function renderProps() { updateCtx(); renderProps0(); var pe = $("sk-props"); iconProps(pe); if (!pe.innerHTML) pe.innerHTML = '<span class="sk-props-none">Nothing selected. Click an item to change it, or drag a box round several.</span>'; pe.hidden = false; var hn = $("sk-hint"); if (hn) { hn.textContent = HINTS[tool[mode]] || ""; hn.title = hn.textContent; } if (window.innerWidth > 1000) fitSheet(); }
   function renderProps0() {
     var p = $("sk-props"), it = sel && sel.k === "item" ? byId(sel.id) : null, im = sel && sel.k === "img" ? imgById(sel.id) : null;
     if (im) {
