@@ -1538,7 +1538,7 @@ html:not(.sk-mob) #sk-tbar .sk-sideacts .sk-actions svg { width: 16px; height: 1
 html:not(.sk-mob) #sk-tbar .sk-tbar-all { width: 34px; height: 30px; padding: 0 !important; display: inline-flex; align-items: center; justify-content: center; align-self: center; }
 html:not(.sk-mob) #sk-tbar .sk-snapwrap { display: flex; justify-content: center; gap: 2px; }
 html:not(.sk-mob) #sk-tbar select.sk-tpl { width: 34px !important; height: 32px; box-sizing: border-box; padding: 0 !important; color: transparent; appearance: none; -webkit-appearance: none; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315233a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Cpath d='M4 10h16M10 10v10'/%3E%3C/svg%3E") center / 18px no-repeat; border: 1px solid var(--tool-line); border-radius: 4px; cursor: pointer; justify-self: center; }
-html:not(.sk-mob) #sk-tbar select.sk-tpl option { color: var(--ink); }
+html:not(.sk-mob) #sk-tbar select.sk-tpl :is(option, optgroup) { color: var(--ink) !important; background-color: var(--surface); } /* the closed box hides its text (it shows an icon), but the list keeps its titles */
 html[data-theme="dark"]:not(.sk-mob) #sk-tbar select.sk-tpl { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23dbe7f0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Cpath d='M4 10h16M10 10v10'/%3E%3C/svg%3E"); }
 /* All tools window: one compact grid that fills the window and reflows with it */
 .sk-sec[data-sec="alltools"].sk-fly .sk-sec-in { display: block !important; overflow-x: hidden; }
@@ -1626,6 +1626,15 @@ html[data-theme="dark"] .sk-vegb svg { color: #7bc67e; }
 .sk-tour-list { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px; max-height: 50vh; overflow: auto; }
 .sk-tour-t { text-align: left; border: 0; background: none; color: var(--accent); font: 600 0.85rem var(--font-body); padding: 5px 6px; border-radius: 4px; cursor: pointer; }
 .sk-tour-t:hover, .sk-tour-t:focus-visible { background: var(--line); }
+/* the legend editor wears the same header as the tools' right-click options, and opens beside its button */
+.sk-dlg > .sk-toolpop-h { margin: -12px -12px 8px; border-radius: var(--radius) var(--radius) 0 0; }
+.sk-dlg.sk-legpop { z-index: 60; width: min(460px, calc(100vw - 16px)); box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 0.8rem; }
+/* contour scale alert */
+.sk-alert { position: absolute; z-index: 40; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100% - 24px)); padding: 8px 8px 8px 12px; background: var(--flag-soft, #fff4d6); color: var(--ink); border: 1px solid var(--flag, #e7bd52); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0,0,0,.15); font-size: 0.82rem; line-height: 1.35; }
+.sk-alert[hidden] { display: none; }
+.sk-alert > svg { flex: 0 0 auto; color: var(--flag, #b8860b); }
+.sk-alert .btn { flex: 0 0 auto; padding: 5px 10px; font-size: 0.8rem; }
+.sk-flash { outline: 3px solid var(--flag, #e7bd52) !important; outline-offset: 2px; }
 /* icon buttons in the map panel */
 html:not(.sk-mob) #sk-tbar select.sk-tpl { color: transparent !important; overflow: hidden; }
 html:not(.sk-mob) #sk-tbar .sk-side > details.sk-sec { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
@@ -3216,9 +3225,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261201a"></script>
-<script src="js/tools/sketch.js?v=20261201a"></script>
-<script src="js/tools/drawing-check.js?v=20261201a"></script>
+<script src="js/tools/sketch-templates.js?v=20261201g"></script>
+<script src="js/tools/sketch.js?v=20261201g"></script>
+<script src="js/tools/drawing-check.js?v=20261201g"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3230,7 +3239,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261201a"></script>
+<script src="js/site.js?v=20261201g"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>

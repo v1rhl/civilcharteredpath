@@ -66,7 +66,7 @@
     free: [["select", "Select"], ["pen", "Pen"], ["eraser", "Eraser"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["dim", "Dimension"]],
     struct: [["select", "Select"], ["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"], ["dim", "Dimension"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["eraser", "Eraser"]],
     kit: [["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"]], /* beam and frame diagram kit, a group in All tools */
-    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "Scale figure"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
+    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
   var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
@@ -91,7 +91,7 @@
     rect: "Drag from one corner to the opposite corner.",
     circle: "Press on the centre and drag out to the radius.",
     curve: "Click points along the curve; it bends smoothly through them. Press Enter or double-click to finish, or click the first point to close it.",
-    fig: "Click to place a person, car or item of plant at true size for the drawing scale. Pick which one in its options. Sizes are typical: check the machine you'll actually use.",
+    fig: "Click to place a person, car or item of plant at true size for the drawing scale. Right-click the tool to pick which one: people, cars, vans, excavators, a backhoe loader, roller, dumper, lorries, a mixer truck, telehandler and crane, in plan or profile. Sizes are typical: check the machine you'll actually use.",
     poly: "Click each corner, then click the first point again (or press Enter, or double-click) to close the shape.",
     section: "Drag along the line of the cut. Arrows show the viewing direction; Flip side turns them round and you can set the letter.",
     veg: "Pick tree, bush, grass or planting above, then click to place one or drag to size it. Drag its square handle to resize it later.",
@@ -557,8 +557,8 @@
   }
   /* Scale figures and plant, drawn at true size for the sheet's scale. Sizes are typical, worked out from first
      principles: [length, width, x offset of the box centre, y offset] in metres. */
-  var FIG = [["person", "Person (plan)"], ["personel", "Person, 1.75 m (elevation)"], ["car", "Car, 4.5 × 1.8 m (plan)"], ["exc", "Excavator, 21 t (plan)"], ["dumper", "Dumper, 9 t (plan)"], ["tipper", "Tipper lorry, 8-wheel (plan)"], ["tele", "Telehandler (plan)"], ["crane", "Mobile crane, 50 t, outriggers out (plan)"], ["carel", "Car, 4.5 × 1.5 m (profile)"], ["excel", "Excavator, 21 t (profile)"], ["tipperel", "Tipper lorry, 8-wheel (profile)"]];
-  var FIGE = { person: [0.55, 0.35], personel: [0.6, 1.8, 0, 0.9], car: [4.5, 1.8], exc: [10.2, 3.2, 2.6], dumper: [4.3, 2.3], tipper: [10, 2.55], tele: [6.4, 2.4, 0.75], crane: [11.5, 7.0], carel: [4.5, 1.5, 0, 0.75], excel: [8.3, 3.6, 1.95, 1.8], tipperel: [10, 3.3, 0, 1.65] }; /* profiles: (x, y) is on the ground, at the middle of the wheelbase */
+  var FIG = [["personel", "Person, 1.75 m (profile, for sections)"], ["person", "Person (plan)"], ["car", "Car, 4.5 × 1.8 m (plan)"], ["exc", "Excavator, 21 t (plan)"], ["dumper", "Dumper, 9 t (plan)"], ["tipper", "Tipper lorry, 8-wheel (plan)"], ["tele", "Telehandler (plan)"], ["crane", "Mobile crane, 50 t, outriggers out (plan)"], ["van", "Van, 5.4 × 2.0 m (plan)"], ["miniexc", "Mini excavator, 1.5 t (plan)"], ["midiexc", "Midi excavator, 8 t (plan)"], ["backhoe", "Backhoe loader (plan)"], ["roller", "Roller, single drum (plan)"], ["mixer", "Concrete mixer truck (plan)"], ["carel", "Car, 4.5 × 1.5 m (profile)"], ["excel", "Excavator, 21 t (profile)"], ["tipperel", "Tipper lorry, 8-wheel (profile)"]];
+  var FIGE = { person: [0.55, 0.35], personel: [0.6, 1.8, 0, 0.9], car: [4.5, 1.8], exc: [10.2, 3.2, 2.6], dumper: [4.3, 2.3], tipper: [10, 2.55], tele: [6.4, 2.4, 0.75], crane: [11.5, 7.0], van: [5.4, 2.0], miniexc: [3.0, 1.0, 0.6], midiexc: [5.7, 2.3, 1.2], backhoe: [6.1, 2.35, -0.45], roller: [4.7, 2.15, 0.05], mixer: [9.0, 2.5], carel: [4.5, 1.5, 0, 0.75], excel: [8.3, 3.6, 1.95, 1.8], tipperel: [10, 3.3, 0, 1.65] }; /* profiles: (x, y) is on the ground, at the middle of the wheelbase */
   function figStr(it, c) {
     var u = fromM(1), x = it.x, y = it.y, kd = it.kind || "person", sw = Math.max(0.8, Math.min(2, u * 0.05)), o = "";
     var S = ' fill="none" stroke="' + c + '" stroke-width="' + r1(sw) + '" stroke-linejoin="round" stroke-linecap="round"', F = ' fill="' + c + '" fill-opacity="0.08" stroke="' + c + '" stroke-width="' + r1(sw) + '" stroke-linejoin="round"';
@@ -580,6 +580,17 @@
       o += R(0, 0, 11.5, 2.75, F, 0.2) + R(4.6, 0, 1.6, 2.6, S) + C(-1.2, 0, 1.3, S) + R(1.5, 0, 6.5, 0.7, S);
       [[-3.0, -1], [-3.0, 1], [3.3, -1], [3.3, 1]].forEach(function (q) { o += L([[q[0], q[1] * 1.37], [q[0], q[1] * 3.0]], ds) + R(q[0], q[1] * 3.15, 0.6, 0.6, F); });
     }
+    else if (kd === "van") o += R(0, 0, 5.4, 2.0, F, 0.3) + R(-0.45, 0, 3.6, 1.8, S, 0.1) + L([[1.7, -0.85], [2.0, 0], [1.7, 0.85]]);
+    else if (kd === "miniexc") /* rubber tracks, round house, dozer blade at the back, arm and bucket forward */
+      o += R(0, -0.38, 1.5, 0.24, F) + R(0, 0.38, 1.5, 0.24, F) + C(-0.1, 0, 0.55, F) + R(0.95, 0, 1.7, 0.22, F) + R(1.95, 0, 0.3, 0.45, F) + R(-0.85, 0, 0.15, 1.0, F);
+    else if (kd === "midiexc")
+      o += R(0, -0.9, 2.8, 0.45, F) + R(0, 0.9, 2.8, 0.45, F) + C(-0.2, 0, 1.15, F) + R(0.3, -0.55, 0.8, 0.8, S, 0.1) + R(2.1, 0, 3.0, 0.4, F) + R(3.8, 0, 0.5, 0.9, F) + R(-1.55, 0, 0.2, 2.3, F);
+    else if (kd === "backhoe") /* loader bucket at the front (right), backhoe arm and stabilisers at the back */
+      o += R(0, 0, 3.6, 2.2, F, 0.2) + R(-0.2, 0, 1.6, 1.8, S, 0.1) + R(2.35, 0, 0.5, 2.35, F) + R(-2.5, 0, 1.5, 0.35, F) + R(-3.35, 0, 0.3, 0.7, F) + L([[-1.8, -1.1], [-2.1, -1.6]]) + L([[-1.8, 1.1], [-2.1, 1.6]]) + R(-2.1, -1.6, 0.4, 0.3, F) + R(-2.1, 1.6, 0.4, 0.3, F);
+    else if (kd === "roller") /* smooth drum at the front, tyres at the back */
+      o += R(1.8, 0, 1.2, 2.15, F, 0.1) + R(-0.6, 0, 3.4, 1.9, F, 0.2) + R(-0.5, 0, 1.2, 1.4, S, 0.1) + R(-1.5, -0.85, 1.0, 0.4, F) + R(-1.5, 0.85, 1.0, 0.4, F);
+    else if (kd === "mixer") /* cab at the front (right), drum on the chassis */
+      o += R(3.6, 0, 1.8, 2.5, F, 0.2) + R(-0.9, 0, 7.2, 2.5, S, 0.1) + R(-0.8, 0, 5.6, 2.2, F, 1.0) + L([[-3.6, -0.4], [-3.6, 0.4]]);
     else if (kd === "carel") { /* side view, typical hatchback-to-saloon size */
       o += L([[-2.25, -0.3], [-2.25, -0.85], [-1.0, -0.95], [-0.5, -1.5], [0.9, -1.5], [1.5, -0.95], [2.25, -0.85], [2.25, -0.3], [-2.25, -0.3]], F) + L([[-0.4, -0.98], [-0.25, -1.4], [0.8, -1.4], [1.25, -0.98], [-0.4, -0.98]]) + C(-1.4, -0.32, 0.32) + C(1.4, -0.32, 0.32) + L([[-2.7, 0], [2.7, 0]]);
     } else if (kd === "excel") { /* tracks, house and cab, boom and dipper reaching forward to the bucket */
@@ -588,7 +599,7 @@
       o += L([[-5, -1.05], [2.7, -1.05]]) + R(-1.2, -2.05, 7.6, 1.9, F, 0.05) + L([[2.85, -0.8], [2.85, -3.3], [4.3, -3.3], [5, -2.3], [5, -0.8], [2.85, -0.8]], F) + L([[3.05, -2.25], [3.05, -3.1], [4.15, -3.1], [4.7, -2.25], [3.05, -2.25]]) +
         [-3.9, -2.85, 2.05, 3.9].map(function (q) { return C(q, -0.5, 0.5); }).join("") + L([[-5.4, 0], [5.4, 0]]);
     }
-    if (it.lab !== false) { var nm = (FIG.filter(function (f) { return f[0] === kd; })[0] || [0, ""])[1].replace(/ \((plan|elevation|profile)\)/, "").replace(/, outriggers out/, ""), ext = FIGE[kd] || [1, 1]; o += txt(x + (ext[2] || 0) * u, y + (ext[1] / 2 - (ext[3] || 0)) * u + 12, nm, c, 9, "middle", ' stroke="#fff" stroke-width="3" paint-order="stroke"'); }
+    if (it.lab !== false) { var nm = (FIG.filter(function (f) { return f[0] === kd; })[0] || [0, ""])[1].replace(/ \((plan|elevation|profile)(, for sections)?\)/, "").replace(/, outriggers out/, ""), ext = FIGE[kd] || [1, 1]; o += txt(x + (ext[2] || 0) * u, y + (ext[1] / 2 - (ext[3] || 0)) * u + 12, nm, c, 9, "middle", ' stroke="#fff" stroke-width="3" paint-order="stroke"'); }
     return o;
   }
   /* the trunk in plan: a dot, or a circle at its true diameter when one is set */
@@ -1141,6 +1152,7 @@
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
         : t === "curve" ? '<label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
+        : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>"
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
       md.hidden = !md.innerHTML;
@@ -1150,7 +1162,7 @@
       else { x = r.left; y = r.bottom + 6; }
       pop.style.left = Math.max(8, Math.min(x, VW - pw - 8)) + "px"; pop.style.top = Math.max(8, Math.min(y, VH - ph - 8)) + "px";
     };
-    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (/^(image|legend)$/.test(b.dataset.tool)) { e.preventDefault(); return; } e.preventDefault(); open(b); });
+    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (b.dataset.tool === "legend") { e.preventDefault(); openLeg(true); return; } if (b.dataset.tool === "image") { e.preventDefault(); return; } e.preventDefault(); open(b); });
     pop.addEventListener("click", function (e) {
       if (e.target.closest('[data-tp="x"]')) return close();
       var lm = e.target.closest("[data-lm]"), dm = e.target.closest("[data-dm]");
@@ -1158,7 +1170,7 @@
       var em = e.target.closest("[data-em]"); if (em) { $("sk-erm").value = em.dataset.em; pop.querySelectorAll("[data-em]").forEach(function (b) { b.setAttribute("aria-pressed", b === em); }); status(em.dataset.em === "part" ? "Drag across a line to rub out just that part of it." : HINTS.eraser); }
       if (dm) { style.dmode = dm.dataset.dm; pop.querySelectorAll("[data-dm]").forEach(function (b) { b.setAttribute("aria-pressed", b === dm); }); status(style.dmode === "ang" ? "Angle: click the end of the first line, then the corner, then the end of the second line." : HINTS.dim); }
     });
-    pop.addEventListener("change", function (e) { if (e.target.matches("[data-ml]")) style.ml = e.target.checked; });
+    pop.addEventListener("change", function (e) { if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
     document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target))) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
@@ -1607,7 +1619,7 @@
     var b = e.target.closest("button"); if (!b || !app.contains(b)) return;
     if (b.dataset.mode) return setMode(b.dataset.mode);
     if (b.dataset.tool === "image") { $("sk-img2").click(); return; }
-    if (b.dataset.tool === "legend") { openLeg(); return; }
+    if (b.dataset.tool === "legend") { if (legDlg && legAt) closeLeg(); else openLeg(true); return; }
     if (b.dataset.tool) { /* a second click on the same tool within 400 ms is a double-click: lock or release it (the buttons are redrawn on each click, so the browser's own dblclick can miss) */
       var tt = b.dataset.tool, now = Date.now(), dbl = lastToolClick.t === tt && now - lastToolClick.at < 400; lastToolClick = { t: tt, at: dbl ? 0 : now };
       if (dbl && tt !== "select" && tt !== "xform") { toolLock = toolLock === tt ? null : tt; setTool(tt); status(toolLock ? (HINTS[tt] || "") + " Locked on: double-click it again to release." : "Released: the pointer goes back to Select after each one."); return; }
@@ -1927,7 +1939,16 @@
   var lastToolClick = {};
 
   var lastDown = {};
-  svg.addEventListener("pointerdown", function (e) { closeFly(); closeCtx(); if (e.button === 2) return;
+  /* A click on the drawing while a pop-up or window is open only closes it: nothing gets drawn, and the
+     pointer goes back to Select. Checked before the pop-ups' own click-away handlers close them. */
+  var swallowDown = false;
+  window.addEventListener("pointerdown", function (e) {
+    swallowDown = false; if (e.button !== 0 || !e.target || !e.target.closest || !e.target.closest("#sk-svg")) return;
+    var open = function (id) { var el = $(id); return el && !el.hidden; }, sm = app.querySelector(".sk-snapmenu");
+    var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin && d.dataset.sec !== "alltools"; }); /* a tool picked from All tools is meant to be used straight away */
+    if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen || (legDlg && legAt)) swallowDown = true;
+  }, true);
+  svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); if (tool[mode] !== "select") { toolLock = null; setTool("select"); } return; } closeFly(); closeCtx(); if (e.button === 2) return;
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
        where you clicked. Detected here because the item is redrawn after the first click, so the browser's
        own dblclick event doesn't reach it. */
@@ -2004,7 +2025,7 @@
       pend = { pts: [[pp.x, pp.y]], cur: pp, poly: true, curve: t === "curve", pl: t === "line" }; if (t === "line") status("Polyline: click each point, then press Enter or double-click to finish."); renderLive(); return;
     }
     if (t === "veg") { var qv = snapPt(p, { free: true }); drag = { type: "veg0", start: qv, temp: base("veg", { kind: style.veg || "tree", x: r1(qv.x), y: r1(qv.y), r: 40, sd: String(Math.floor(Math.random() * 1e9)), c: style.c === COLORS[0][0] ? "#2e7d32" : style.c }) }; drag.temp.id = "vtmp"; renderLive(); return; }
-    if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", { x: qf.x, y: qf.y, kind: style.fig || "person" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
+    if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", { x: qf.x, y: qf.y, kind: style.fig || "personel" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
     if (t === "north" || t === "wl") { var qn = snapPt(p, { free: t === "wl" ? false : true }); var sn = addItem(base(t, t === "north" ? { x: qn.x, y: qn.y, rot: doc().map && doc().map.rot ? (doc().map.rot + 360) % 360 : 0, s: 1 } : { x: qn.x, y: qn.y, s: 1, label: "WL ___ m AOD" })); selectAfterCreate(sn); if (t === "wl") setTimeout(function () { var el = $("skp-label"); if (el) { el.focus({ preventScroll: true }); el.select(); } }, 0); else { begin(); drag = { type: "move", orig: clone(sn), start: p }; } return; }
     if (DRAG2[t]) {
       var a = snapPt(p), ex = { x1: a.x, y1: a.y, x2: a.x, y2: a.y };
@@ -2950,10 +2971,21 @@
     mapStatus((auto ? "The sketch was not to scale, so it is now 1:500; change the scale to zoom the map. " : "") + "Map centred on " + d.map.e + ", " + d.map.n + ".");
     if (d.map.cont !== false) { if (d.map.csrc !== "file") fetchContours(); } refreshLayers();
   }
+  /* When contours can't be made at the drawing scale, say so where it can't be missed, with a way to change it. */
+  var scaleAlertEl = null;
+  function scaleAlert(msg) {
+    if (!scaleAlertEl) {
+      scaleAlertEl = document.createElement("div"); scaleAlertEl.className = "sk-alert"; scaleAlertEl.setAttribute("role", "alert"); $("sk-stage").appendChild(scaleAlertEl);
+      scaleAlertEl.addEventListener("click", function (e) { var a = e.target.closest("[data-sa]"); if (!a) return; scaleAlertEl.hidden = true; if (a.dataset.sa === "go") { var ds = $("sk-dscale"); if (ds) { ds.focus(); ds.classList.add("sk-flash"); setTimeout(function () { ds.classList.remove("sk-flash"); }, 1600); try { ds.showPicker(); } catch (er) {} } } });
+      $("sk-dscale").addEventListener("change", function () { scaleAlertEl.hidden = true; });
+    }
+    scaleAlertEl.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><span><b>Contours not drawn.</b> ' + msg + '</span><button type="button" class="btn" data-sa="go">Change scale</button><button type="button" class="sk-win-b" data-sa="x" aria-label="Dismiss">×</button>';
+    scaleAlertEl.hidden = false; mapStatus("Contours not drawn. " + msg);
+  }
   function fetchContours(cb) {
-    var d = doc(), m = d.map, F = mapFrame(); if (!m) return; if (!d.dscale) { mapStatus("Set a drawing scale in Sheet first (it's on NTS): contours need the map at a scale."); return; }
+    var d = doc(), m = d.map, F = mapFrame(); if (!m) return; if (!d.dscale) { scaleAlert("The drawing is set to Not to scale, and LiDAR contours need a scale. Pick one, such as 1:500 or 1:1250, in Scale along the bottom."); return; }
     var CM = mapClipM(), Wm = CM.x1 - CM.x0, Hm = CM.y1 - CM.y0, mcx = (CM.x0 + CM.x1) / 2, mcy = (CM.y0 + CM.y1) / 2;
-    if (Math.max(Wm, Hm) > 30000) { mapStatus("The sheet covers more than 30 km at this scale, too much LiDAR to fetch. Pick a larger scale (smaller number) for contours."); return; }
+    if (Math.max(Wm, Hm) > 30000) { scaleAlert("At 1:" + d.dscale.toLocaleString("en-GB") + " the sheet covers " + Math.round(Math.max(Wm, Hm) / 1000) + " km, more LiDAR than can be fetched (30 km at most). Pick a larger scale, a smaller number such as 1:" + (SCALES.filter(function (n) { return n < d.dscale && (Math.max(Wm, Hm) * n / d.dscale) <= 30000; }).pop() || 2500).toLocaleString("en-GB") + ", in Scale along the bottom."); return; }
     /* about 300 cells across the sheet: 1 m LiDAR on small areas, thinned to a round spacing (2, 5, 10, 20, 50 or 100 m) on big ones */
     var cell = [1, 2, 5, 10, 20, 50, 100].filter(function (c0) { return c0 >= Math.max(Wm, Hm) / 300; })[0] || 100, x0 = Math.floor(mcx - Wm / 2 - cell), y0 = Math.floor(mcy - Hm / 2 - cell), nx = Math.ceil((Wm + 2 * cell) / cell), ny = Math.ceil((Hm + 2 * cell) / cell);
     var R = RO(), url = R.EA_WCS + "?service=WCS&version=2.0.1&request=GetCoverage&coverageId=" + R.EA_COVERAGE + "&subset=E(" + x0 + "," + (x0 + nx * cell) + ")&subset=N(" + y0 + "," + (y0 + ny * cell) + ")&scaleSize=i(" + nx + "),j(" + ny + ")&format=text%2Fplain";
@@ -3585,12 +3617,20 @@
   }
   function legSvg(L) { return '<svg width="46" height="18" viewBox="-2 -1 34 16" aria-hidden="true">' + legSwatch(L, 0, 0, 30, 15) + "</svg>"; }
   var legDlg = null;
-  function closeLeg() { if (legDlg) { legDlg.remove(); legDlg = null; } }
-  function openLeg() {
+  var legAt = false; /* opened from the toolbar's Legend button: sits beside it like the tools' right-click options */
+  function closeLeg() { if (legDlg) { legDlg.remove(); legDlg = null; } legAt = false; }
+  function placeLeg() {
+    var b = legAt && $("sk-tbar").querySelector('.sk-tool[data-tool="legend"]'); if (!legDlg) return; legDlg.classList.toggle("sk-legpop", !!b); if (!b || !b.getClientRects().length) { legDlg.style.left = legDlg.style.top = legDlg.style.right = ""; return; }
+    var r = b.getBoundingClientRect(), bar = $("sk-tbar"), pw = legDlg.offsetWidth, ph = legDlg.offsetHeight, x, y;
+    if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = Math.max(r.right, bar.getBoundingClientRect().right) + 6; y = r.top; } else if (bar.classList.contains("sk-tbar-bottom")) { x = r.left; y = r.top - ph - 6; } else { x = r.left; y = r.bottom + 6; }
+    legDlg.style.right = "auto"; legDlg.style.left = Math.max(8, Math.min(x, innerWidth - pw - 8)) + "px"; legDlg.style.top = Math.max(8, Math.min(y, innerHeight - ph - 8)) + "px";
+  }
+  function openLeg(fromBar) {
+    if (fromBar === true) legAt = true; else if (fromBar !== undefined && fromBar !== false && !legDlg) legAt = false;
     closeCtx(); closeFly(); if (!legDlg) { legDlg = document.createElement("div"); legDlg.className = "sk-dlg"; legDlg.setAttribute("role", "dialog"); legDlg.setAttribute("aria-label", "Legend editor"); app.appendChild(legDlg); wireLeg(); }
     var d = doc(), items = d.legItems || [], have = {}; items.forEach(function (L) { have[legKey(L)] = 1; });
     var found = legFound(), pos = mapLegOn() ? d.map.legpos || "br" : d.legpos || "br";
-    var o = '<div class="sk-dlg-h"><b>Legend editor</b><button type="button" class="sk-btn" data-lg="close" aria-label="Close">Close</button></div>';
+    var o = '<div class="sk-toolpop-h"><span>Legend editor</span><button type="button" class="sk-win-b" data-lg="close" aria-label="Close">×</button></div>';
     o += '<p class="small">Pick line types and hatches from the drawing, then type what each one means.' + (mapLegOn() ? " They're added under the map layers in the map legend." : "") + "</p>";
     o += '<h4>On the drawing</h4>' + (found.length ? '<div class="sk-lg-list">' + found.map(function (F, i) {
       var k2 = legKey(F.L); return '<div class="sk-lg-row">' + legSvg(F.L) + '<span class="sk-lg-t">' + esc(Object.keys(F.types).join(", ")) + ' <i>×' + F.n + '</i></span>' + (have[k2] ? '<span class="small">In legend</span>' : '<input type="text" data-lgnew="' + i + '" value="' + esc(legDefault(F.L)) + '" aria-label="Legend label"><button type="button" class="sk-btn" data-lg="add" data-i="' + i + '">Add</button>') + "</div>";
@@ -3599,7 +3639,7 @@
       return '<div class="sk-lg-row">' + legSvg(L) + '<input type="text" data-lgt="' + i + '" value="' + esc(L.t || "") + '" aria-label="Legend label"><button type="button" class="sk-btn" data-lg="up" data-i="' + i + '"' + (i ? "" : " disabled") + ' aria-label="Move up">↑</button><button type="button" class="sk-btn" data-lg="down" data-i="' + i + '"' + (i < items.length - 1 ? "" : " disabled") + ' aria-label="Move down">↓</button><button type="button" class="sk-btn" data-lg="del" data-i="' + i + '" aria-label="Remove">✕</button></div>';
     }).join("") + "</div>" : '<p class="small">Empty. Add entries from the list above.</p>');
     o += '<div class="sk-lg-foot"><label class="sk-check">Position <select data-lgpos><option value="br">bottom right</option><option value="bl">bottom left</option><option value="tr">top right</option><option value="tl">top left</option></select></label>' + (items.length ? '<button type="button" class="sk-btn" data-lg="clear">Remove all</button>' : "") + "</div>";
-    legDlg.innerHTML = o; legDlg.querySelector("[data-lgpos]").value = pos; legDlg._found = found;
+    legDlg.innerHTML = o; legDlg.querySelector("[data-lgpos]").value = pos; legDlg._found = found; placeLeg();
   }
   function wireLeg() {
     legDlg.addEventListener("click", function (e) {
@@ -3621,6 +3661,7 @@
   }
   $("sk-legedit").addEventListener("click", openLeg);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && legDlg) closeLeg(); });
+  document.addEventListener("pointerdown", function (e) { if (legDlg && legAt && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"]'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
   var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", veg: "Vegetation", north: "North arrow", wl: "Water level" };
   svg.addEventListener("contextmenu", ctxMenu);
   document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
