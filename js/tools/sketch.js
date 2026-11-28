@@ -1968,8 +1968,26 @@
     return doc().items.filter(function (it) {
       if (locked(it)) return false;
       var el = gContent.querySelector('[data-id="' + it.id + '"] .v'); if (!el) return false;
-      try { var bb = el.getBBox(); return bb.x >= x1 && bb.y >= y1 && bb.x + bb.width <= x2 && bb.y + bb.height <= y2; } catch (er) { return false; }
+      try { var bb = el.getBBox(); if (!el.getAttribute("transform") && (bb.x > x2 || bb.y > y2 || bb.x + bb.width < x1 || bb.y + bb.height < y1)) return false; return touches(el); } catch (er) { return false; }
     });
+    /* An item is picked when the box touches any part of what's drawn, not only when it's wholly inside:
+       points along each line or outline are tested, and text, images and filled areas count by their extent. */
+    function touches(el) {
+      var inv = gContent.getCTM(); if (!inv) return true; inv = inv.inverse();
+      var parts = [el].concat([].slice.call(el.querySelectorAll("*")));
+      for (var i = 0; i < parts.length; i++) {
+        var e = parts[i], m = e.getCTM && e.getCTM(); if (!m) continue; m = inv.multiply(m);
+        var tp = function (x, y) { return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }; }, inb = function (q) { return q.x >= x1 && q.x <= x2 && q.y >= y1 && q.y <= y2; };
+        if (/^(text|tspan|image|use|foreignObject)$/.test(e.tagName)) { var tb = e.getBBox(), c1 = tp(tb.x, tb.y), c2 = tp(tb.x + tb.width, tb.y + tb.height); if (!(Math.min(c1.x, c2.x) > x2 || Math.max(c1.x, c2.x) < x1 || Math.min(c1.y, c2.y) > y2 || Math.max(c1.y, c2.y) < y1)) return true; continue; }
+        if (!e.getTotalLength || e.tagName === "g") continue;
+        var L = 0; try { L = e.getTotalLength(); } catch (er) { continue; }
+        var n = Math.min(400, Math.max(2, Math.ceil(L / 3)));
+        for (var k = 0; k <= n; k++) { var pt = e.getPointAtLength(L * k / n); if (inb(tp(pt.x, pt.y))) return true; }
+        var f = e.getAttribute("fill"); if (f && f !== "none" && f !== "transparent" && e.isPointInFill) { /* a filled area also counts when the box sits wholly inside it */
+          var mi = m.inverse(), cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, lp = { x: mi.a * cx + mi.c * cy + mi.e, y: mi.b * cx + mi.d * cy + mi.f }, sp = svg.createSVGPoint(); sp.x = lp.x; sp.y = lp.y; try { if (e.isPointInFill(sp)) return true; } catch (er) {} }
+      }
+      return false;
+    }
   }
   function deleteSel() { var l = selList().filter(function (x) { return !locked(x); }), ids = l.map(function (x) { return x.id; }); syncLeaders(); doc().items = doc().items.filter(function (x) { return ids.indexOf(x.id) < 0; }); sel = null; }
   function selectItem(it) { sel = it ? { k: "item", id: it.id } : null; renderContent(); renderProps(); }
