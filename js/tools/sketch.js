@@ -22,7 +22,22 @@
   /* a hatch can also have a solid fill under its pattern, in any colour and strength */
   var HFILLS = [["", "No fill"]].concat(COLORS).concat([["#ffffff", "White"], ["#f2d16b", "Yellow"], ["#9ec5e8", "Light blue"], ["#b9d9a5", "Light green"], ["#d9c2a5", "Buff"]]);
   var HOPS = [[1, "Solid"], [0.75, "75%"], [0.5, "50%"], [0.3, "30%"], [0.15, "15%"]];
-  function hfillOpts(v) { return HFILLS.map(function (x) { return '<option value="' + x[0] + '"' + ((v || "") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join(""); }
+  function hfillOpts(v) { var L = HFILLS.slice(); if (v && !HFILLS.some(function (x) { return x[0] === v; })) L.push([v, "Custom " + v]); return L.map(function (x) { return '<option value="' + x[0] + '"' + ((v || "") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '<option value="*pick">Any colour…</option>'; }
+  /* "Any colour…" in a colour list opens the browser's colour picker (any RGB or hex value); the chosen
+     colour is added to the list and applied as if it had been picked there. Cancelling puts the old value back. */
+  (function () {
+    var inp = null, target = null;
+    document.addEventListener("focusin", function (e) { if (e.target.tagName === "SELECT" && e.target.querySelector('option[value="*pick"]') && e.target.value !== "*pick") e.target.dataset.prev = e.target.value; }, true);
+    document.addEventListener("pointerdown", function (e) { var t = e.target.closest && e.target.closest("select"); if (t && t.querySelector('option[value="*pick"]') && t.value !== "*pick") t.dataset.prev = t.value; }, true);
+    document.addEventListener("change", function (e) {
+      var sl = e.target; if (sl.tagName !== "SELECT" || sl.value !== "*pick") return;
+      e.stopImmediatePropagation(); target = sl; sl.value = sl.dataset.prev || "";
+      if (!inp) { inp = document.createElement("input"); inp.type = "color"; inp.className = "sk-anypick"; inp.setAttribute("aria-label", "Pick any colour"); inp.style.cssText = "position:fixed;opacity:0;width:1px;height:1px;pointer-events:none;"; document.body.appendChild(inp);
+        inp.addEventListener("change", function () { if (!target) return; var v = inp.value, sel2 = target; target = null; var op = sel2.querySelector('option[value="' + v + '"]'); if (!op) { op = document.createElement("option"); op.value = v; op.textContent = "Custom " + v; sel2.insertBefore(op, sel2.querySelector('option[value="*pick"]')); } sel2.value = v; sel2.dataset.prev = v; sel2.dispatchEvent(new Event("change", { bubbles: true })); }); }
+      var r = sl.getBoundingClientRect(); inp.style.left = r.left + "px"; inp.style.top = r.bottom + "px"; inp.value = /^#[0-9a-f]{6}$/i.test(sl.dataset.prev || "") ? sl.dataset.prev : "#9ec5e8";
+      try { inp.showPicker(); } catch (er) { inp.click(); }
+    }, true);
+  })();
   function hopOpts(v) { return HOPS.map(function (x) { return '<option value="' + x[0] + '"' + ((v == null ? 1 : v) === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join(""); }
   var SEG = { member: 1, line: 1, udl: 1, dim: 1, arrow: 1, rect: 1, circle: 1, section: 1, brk: 1, cloud: 1, slope: 1 }, PTS = { stroke: 1, hatch: 1, poly: 1 };
   /* Tools placed by dragging from one point to another */
@@ -143,7 +158,7 @@
   if (S.pins) Object.keys(S.pins).forEach(function (k0) { if (Array.isArray(S.pins[k0])) S.pins[k0] = S.pins[k0].filter(function (t0) { return t0 !== "xform"; }); }); /* Move/resize is part of Select now */
   if (S.mode === "struct") { S.pins = S.pins || {}; var pf0 = (S.pins.free || ["select", "pen", "line", "rect", "text", "dim", "leader", "hatch", "eraser"]).slice(); KIT.forEach(function (k) { if (pf0.indexOf(k) < 0) pf0.push(k); }); S.pins.free = pf0; S.mode = "free"; }
   var mode = "free";
-  var tool = { free: "pen", struct: "member" };
+  var tool = { free: "select", struct: "select" }; /* the sketch pad opens on Select */
   var style = { c: COLORS[0][0], w: 2, ls: "solid", pat: "diag", fs: 14, veg: "tree", op: 1 };
   var sel = null; /* {k:"item"|"img", id} */
   var drag = null, pend = null, before = null, k = 1, legBox = {};
@@ -486,17 +501,17 @@
       case "poly": return '<path d="' + ppath(it) + '" fill="none" stroke="' + c + '" stroke-width="' + it.w + '" stroke-linejoin="round"' + dash(it.ls, it.w) + "/>" + (it.ml ? lenLab(it.open ? it.pts : it.pts.concat([it.pts[0]]), c, it.curve) : "") + (it.lev != null ? levLab(it.open ? it.pts : it.pts.concat([it.pts[0]]), c, it.curve, it.lev, it.fs) : "");
       case "cloud": return '<path d="' + cloudPath(it) + '" fill="none" stroke="' + c + '" stroke-width="' + (it.w || 2) + '" stroke-linejoin="round"/>';
       case "brk":
-        var bn = norm(it), mx2 = (it.x1 + it.x2) / 2, my2 = (it.y1 + it.y2) / 2, zz = [[it.x1 - bn.dx * 8, it.y1 - bn.dy * 8], [mx2 - bn.dx * 9, my2 - bn.dy * 9], [mx2 - bn.dx * 4 + bn.nx * 16, my2 - bn.dy * 4 + bn.ny * 16], [mx2 + bn.dx * 4 - bn.nx * 16, my2 + bn.dy * 4 - bn.ny * 16], [mx2 + bn.dx * 9, my2 + bn.dy * 9], [it.x2 + bn.dx * 8, it.y2 + bn.dy * 8]];
+        var bn = norm(it), bz = it.s || 1, mx2 = (it.x1 + it.x2) / 2, my2 = (it.y1 + it.y2) / 2, zz = [[it.x1 - bn.dx * 8, it.y1 - bn.dy * 8], [mx2 - bn.dx * 9 * bz, my2 - bn.dy * 9 * bz], [mx2 - bn.dx * 4 * bz + bn.nx * 16 * bz, my2 - bn.dy * 4 * bz + bn.ny * 16 * bz], [mx2 + bn.dx * 4 * bz - bn.nx * 16 * bz, my2 + bn.dy * 4 * bz - bn.ny * 16 * bz], [mx2 + bn.dx * 9 * bz, my2 + bn.dy * 9 * bz], [it.x2 + bn.dx * 8, it.y2 + bn.dy * 8]];
         return '<path d="M' + zz.map(function (q) { return r1(q[0]) + " " + r1(q[1]); }).join("L") + '" fill="none" stroke="' + c + '" stroke-width="' + (it.w || 1.5) + '" stroke-linejoin="round"/>';
       case "slope":
         var sn = norm(it), sd2 = it.side === -1 ? -1 : 1, sc2 = it.s || 1, step = 12 * sc2, cnt2 = Math.floor(sn.L / step), sl = ln(it.x1, it.y1, it.x2, it.y2, c, 1.8);
         for (i = 0; i <= cnt2; i++) { var tx2 = it.x1 + sn.dx * step * i, ty2 = it.y1 + sn.dy * step * i, tl = (i % 2 ? 14 : 36) * sc2; sl += ln(tx2, ty2, tx2 + sn.nx * sd2 * tl, ty2 + sn.ny * sd2 * tl, c, 1.1); }
         return sl;
       case "section":
-        var cn = norm(it), cs = it.side === -1 ? -1 : 1, ar = 28, lab2 = it.label || "A", fz = it.fs || 20;
-        o = ln(it.x1, it.y1, it.x2, it.y2, c, 1.2, "centre") + ln(it.x1, it.y1, it.x1 + cn.dx * 26, it.y1 + cn.dy * 26, c, 4) + ln(it.x2, it.y2, it.x2 - cn.dx * 26, it.y2 - cn.dy * 26, c, 4);
+        var cn = norm(it), cs = it.side === -1 ? -1 : 1, csz = it.s || 1, ar = 28 * csz, lab2 = it.label || "A", fz = it.fs || 20;
+        o = ln(it.x1, it.y1, it.x2, it.y2, c, 1.2, "centre") + ln(it.x1, it.y1, it.x1 + cn.dx * 26 * csz, it.y1 + cn.dy * 26 * csz, c, 4) + ln(it.x2, it.y2, it.x2 - cn.dx * 26 * csz, it.y2 - cn.dy * 26 * csz, c, 4);
         [[it.x1, it.y1], [it.x2, it.y2]].forEach(function (q) {
-          o += arrow(q[0], q[1], q[0] + cn.nx * cs * ar, q[1] + cn.ny * cs * ar, c, 2, 12);
+          o += arrow(q[0], q[1], q[0] + cn.nx * cs * ar, q[1] + cn.ny * cs * ar, c, 2, 12 * Math.sqrt(csz));
           o += txt(q[0] + cn.nx * cs * (ar + 14) , q[1] + cn.ny * cs * (ar + 14) + fz * 0.35, lab2, c, fz, "middle", ' font-weight="bold"');
         });
         return o;
@@ -855,7 +870,7 @@
       '<label class="sk-check" id="sk-ermode" hidden>Erase <select id="sk-erm"><option value="whole">Whole item</option><option value="part">Part of a line</option></select></label>' +
       '<label class="sr-only" for="sk-tpl">Insert a typical detail</label><select id="sk-tpl" class="sk-tpl"></select></div>' +
     '<div class="sk-style">' +
-      '<div class="sk-group"><span class="sk-lab">Colour</span><div class="sk-swatches" id="sk-swatches"></div><label class="sk-pick" title="Pick any colour"><span class="sr-only">Custom colour</span><input type="color" id="sk-color"></label></div>' +
+      '<div class="sk-group"><span class="sk-lab">Colour</span><div class="sk-swatches" id="sk-swatches"></div><label class="sk-pick" title="Pick any colour"><span class="sr-only">Custom colour</span><input type="color" id="sk-color"></label><label class="sr-only" for="sk-hex">Colour as hex</label><input type="text" id="sk-hex" class="sk-hex" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#rrggbb" title="Type any colour as a hex code, such as #3f6fd1"></div>' +
       '<div class="sk-group"><label class="sk-lab" for="sk-op">Transparency</label><select id="sk-op"><option value="1">None</option><option value="0.75">25%</option><option value="0.5">50%</option><option value="0.25">75%</option></select></div>' +
       '<div class="sk-group" data-ctx="line"><span class="sk-lab">Weight</span><div class="sk-chips" id="sk-widths"></div></div>' +
       '<div class="sk-group" data-ctx="line"><label class="sk-lab" for="sk-ls">Line</label><select id="sk-ls">' + LINES.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + "</option>"; }).join("") + "</select></div>" +
@@ -1365,6 +1380,11 @@
     g.setAttribute("transform", "translate(" + im.x + " " + im.y + ") rotate(" + (im.rot || 0) + ")"); g.setAttribute("opacity", im.op == null ? 0.5 : im.op);
     var i = g.firstChild; i.setAttribute("x", r1(-im.w / 2)); i.setAttribute("y", r1(-im.h / 2)); i.setAttribute("width", r1(im.w)); i.setAttribute("height", r1(im.h));
   }
+  function moveGrip(gx, gy, gr, tip) {
+    var ga = gr * 0.62, gh = gr * 0.24;
+    var arr = function (dx, dy) { var tx = gx + dx * ga, ty = gy + dy * ga, bx0 = gx + dx * (ga - gh * 1.6), by0 = gy + dy * (ga - gh * 1.6); return "M" + r1(tx) + " " + r1(ty) + "L" + r1(bx0 - dy * gh) + " " + r1(by0 - dx * gh) + "L" + r1(bx0 + dy * gh) + " " + r1(by0 + dx * gh) + "Z"; };
+    return '<g data-h="gmv" class="sk-gmv"><title>' + tip + '</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><path class="ar" d="M' + r1(gx - ga * 0.7) + " " + r1(gy) + "H" + r1(gx + ga * 0.7) + "M" + r1(gx) + " " + r1(gy - ga * 0.7) + "V" + r1(gy + ga * 0.7) + '"/><path class="hd" d="' + arr(1, 0) + arr(-1, 0) + arr(0, 1) + arr(0, -1) + '"/></g>';
+  }
   function hnd(name, x, y, shape) {
     var r = Math.max(7 * k, 6);
     return shape === "sq" ? '<rect data-h="' + name + '" x="' + r1(x - r) + '" y="' + r1(y - r) + '" width="' + r1(2 * r) + '" height="' + r1(2 * r) + '" class="sk-h"/>' : '<circle data-h="' + name + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(r) + '" class="sk-h"/>';
@@ -1460,9 +1480,7 @@
       gl.forEach(function (gi) { var e2 = gContent.querySelector('[data-id="' + gi.id + '"] .v'); if (!e2) return; try { var b2 = e2.getBBox(); if (!b2.width && !b2.height) return; if (!bx) bx = { x1: b2.x, y1: b2.y, x2: b2.x + b2.width, y2: b2.y + b2.height }; else { bx.x1 = Math.min(bx.x1, b2.x); bx.y1 = Math.min(bx.y1, b2.y); bx.x2 = Math.max(bx.x2, b2.x + b2.width); bx.y2 = Math.max(bx.y2, b2.y + b2.height); } } catch (er) {} });
       if (bx) { var pg = 8 * Math.max(k, 1); o += '<rect x="' + r1(bx.x1 - pg) + '" y="' + r1(bx.y1 - pg) + '" width="' + r1(bx.x2 - bx.x1 + 2 * pg) + '" height="' + r1(bx.y2 - bx.y1 + 2 * pg) + '" class="sk-sel' + (sel.k === "group" ? " grp" : "") + (anyLock ? " lk" : "") + '" stroke-width="' + sw + '"/>';
         if (!anyLock) { /* a grip in the middle to drag the whole selection */
-          var gx = (bx.x1 + bx.x2) / 2, gy = (bx.y1 + bx.y2) / 2, gr = Math.max(13 * k, 10), ga = gr * 0.62, gh = gr * 0.24;
-          var arr = function (dx, dy) { var tx = gx + dx * ga, ty = gy + dy * ga, bx0 = gx + dx * (ga - gh * 1.6), by0 = gy + dy * (ga - gh * 1.6); return "M" + r1(tx) + " " + r1(ty) + "L" + r1(bx0 - dy * gh) + " " + r1(by0 - dx * gh) + "L" + r1(bx0 + dy * gh) + " " + r1(by0 + dx * gh) + "Z"; };
-          o += '<g data-h="gmv" class="sk-gmv"><title>Drag to move the selection</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><path class="ar" d="M' + r1(gx - ga * 0.7) + " " + r1(gy) + "H" + r1(gx + ga * 0.7) + "M" + r1(gx) + " " + r1(gy - ga * 0.7) + "V" + r1(gy + ga * 0.7) + '"/><path class="hd" d="' + arr(1, 0) + arr(-1, 0) + arr(0, 1) + arr(0, -1) + '"/></g>';
+          o += moveGrip((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, Math.max(13 * k, 10), "Drag to move the selection");
         }
       }
     } else if (sel) {
@@ -1471,11 +1489,14 @@
         var bb; try { bb = el.getBBox(); } catch (e) { bb = null; }
         if (bb) { var p = 6 * Math.max(k, 1); o += '<rect x="' + r1(bb.x - p) + '" y="' + r1(bb.y - p) + '" width="' + r1(bb.width + 2 * p) + '" height="' + r1(bb.height + 2 * p) + '" class="sk-sel' + (locked(it) ? " lk" : "") + '" stroke-width="' + sw + '"/>'; }
         if (!locked(it)) {
+          if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (SEG[it.type]) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
           if ((it.type === "hatch" && !it.seed) || it.type === "poly") it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]); });
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
           if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="1"/>' + hnd("nrot", hx, hy); }
           if (it.type === "image" || it.type === "inset") o += hnd("isz", it.x + it.w, it.y + it.h, "sq");
+          if (it.type === "brk") { var zn = norm(it), zs = it.s || 1; o += hnd("zsz", (it.x1 + it.x2) / 2 - zn.dx * 4 * zs + zn.nx * 16 * zs, (it.y1 + it.y2) / 2 - zn.dy * 4 * zs + zn.ny * 16 * zs, "sq"); } /* drag the zigzag's peak to make it bigger or smaller */
+          if (it.type === "section") { var sn3 = norm(it), sd3 = it.side === -1 ? -1 : 1, sa3 = 28 * (it.s || 1); o += hnd("zsz", it.x2 + sn3.nx * sd3 * sa3, it.y2 + sn3.ny * sd3 * sa3, "sq"); } /* drag the arrow tip to size the marker */
           if (it.type === "veg") { var vh = vegHandle(it); o += hnd("vr", vh.x, vh.y, "sq"); }
           if (it.type === "inset" && !it.blank) o += '<line x1="' + r1(it.x + it.w / 2) + '" y1="' + r1(it.y + it.h / 2) + '" x2="' + it.sx + '" y2="' + it.sy + '" class="sk-sel" stroke-width="1"/>' + hnd("isrc", it.sx, it.sy) + hnd("isrs", r1(it.sx + it.w / (2 * (it.k || 2))), r1(it.sy + it.h / (2 * (it.k || 2))), "sq"); /* the corner of the area it enlarges: drag to take in more or less */
         }
@@ -1576,8 +1597,18 @@
   (function () {
     var tipEl = null, cur = null;
     var hide = function () { if (tipEl) tipEl.hidden = true; cur = null; };
+    /* a button whose window or options pop-up is open already has its label on that window, so it gets no hover label */
+    var vis = function (id) { var e = document.getElementById(id); return !!(e && !e.hidden); };
+    var hasWin = function (el) {
+      var d = el.parentElement; if (el.tagName === "SUMMARY" && d && d.tagName === "DETAILS" && d.open) return true;
+      var t = el.dataset && el.dataset.tool;
+      if (t && vis("sk-toolpop") && t === tool[mode]) return true;
+      if (t === "legend" && document.querySelector(".sk-legpop")) return true;
+      if (el.matches("label.sk-ltog") && vis("sk-lockpop")) { var h = (document.querySelector("#sk-lockpop .sk-toolpop-h span") || {}).textContent; if (el.querySelector(h === "Underlay" ? "#sk-show-under, #sk-lock-under" : "#sk-show-draw, #sk-lock-draw")) return true; }
+      return false;
+    };
     var show = function (el) {
-      if (isMob() || !el) return hide(); var bar = $("sk-tbar"); if (!bar || !bar.contains(el)) return hide();
+      if (isMob() || !el || hasWin(el)) return hide(); var bar = $("sk-tbar"); if (!bar || !bar.contains(el)) return hide();
       if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "sk-tip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
       cur = el; tipEl.textContent = el.getAttribute("data-tip"); tipEl.hidden = false;
       var r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, x, y;
@@ -1597,7 +1628,7 @@
     Array.prototype.forEach.call(app.querySelectorAll("[data-color]"), function (b) { b.setAttribute("aria-pressed", b.dataset.color === style.c); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-w]"), function (b) { b.setAttribute("aria-pressed", +b.dataset.w === style.w); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-orient]"), function (b) { b.setAttribute("aria-pressed", b.dataset.orient === d.orient); });
-    $("sk-color").value = style.c; $("sk-ls").value = style.ls; $("sk-op").value = String(style.op || 1); $("sk-pat").value = style.pat;
+    $("sk-color").value = style.c; if (document.activeElement !== $("sk-hex")) $("sk-hex").value = style.c; $("sk-ls").value = style.ls; $("sk-op").value = String(style.op || 1); $("sk-pat").value = style.pat;
     $("sk-grid").checked = d.grid; $("sk-chkw").checked = S.chkw !== false; $("sk-spell").checked = S.spell !== false; $("sk-snap").checked = d.snap; $("sk-scale").value = d.scale; $("sk-dscale").value = d.dscale || 0; $("sk-sbar-l").hidden = !d.dscale; $("sk-sbar").checked = d.sbar !== false;
     $("sk-gsq").hidden = !!d.dscale || !kitOn(); $("sk-mapshow-l").hidden = !d.map; if (d.map) { $("sk-mapshow").checked = d.map.show !== false; $("sk-mapleg").checked = !!d.map.leg; $("sk-mapbase").value = d.map.base || "osm"; $("sk-mapflow").checked = !!d.map.fl && d.map.flow !== false; $("sk-mapflow").disabled = !d.map.fl; $("sk-maplegpos").value = d.map.legpos || "br"; $("sk-maposm").checked = d.map.osm !== false; $("sk-mapcont").checked = d.map.cont !== false; $("sk-mapgrey").checked = d.map.grey !== false; if (document.activeElement !== $("sk-maprot")) $("sk-maprot").value = d.map.rot || 0; $("sk-maprot-r").value = d.map.rot || 0; $("sk-mapop").value = d.map.op || 0.55; $("sk-mapcop").value = d.map.cop || 1; $("sk-mapclab").checked = d.map.clab !== false; if (!(terrain && terrain.sheet === d)) $("sk-ivprev").hidden = true; $("sk-maphs").checked = !!d.map.hsOn; $("sk-maphsu").checked = !!d.map.hsUnder; $("sk-maphop").value = d.map.hop || 0.5; }
     renderMapExtra();
@@ -1651,6 +1682,8 @@
   $("sk-wm").addEventListener("change", function () { var v = this.value; $("sk-wmtext").hidden = v !== "*"; begin(); doc().wm = v === "*" ? ($("sk-wmtext").value || "COPY") : v; doc().wmc = v === "*"; commit(); if (v === "*") $("sk-wmtext").focus({ preventScroll: true }); });
   $("sk-wmtext").addEventListener("input", function () { doc().wm = this.value; persist(); renderAll(); });
   $("sk-color").addEventListener("input", function () { style.c = this.value; syncControls(); });
+  $("sk-hex").addEventListener("change", function () { var v = this.value.trim().replace(/^#?/, "#"); if (/^#[0-9a-f]{3}$/i.test(v)) v = "#" + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]; if (!/^#[0-9a-f]{6}$/i.test(v)) { this.value = style.c; status("Type a colour as six hex digits, such as #3f6fd1."); return; } v = v.toLowerCase(); this.value = v; var ci = $("sk-color"); ci.value = v; ci.dispatchEvent(new Event("change")); });
+  $("sk-hex").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); this.blur(); } });
   $("sk-color").addEventListener("change", function () { style.c = this.value; restyle(function (it) { it.c = style.c; }); });
   app.addEventListener("change", function (e) { if (e.target.id !== "sk-kit") return; var p = pinsFor(mode).slice(), on = e.target.checked; KIT.forEach(function (k) { var i = p.indexOf(k); if (on && i < 0) p.push(k); if (!on && i > -1) p.splice(i, 1); }); S.pins[mode] = p; persist(); renderTools(); syncControls(); status(on ? "Beam and frame kit added to the toolbar: members, supports and loads. Lengths read from the grid square until you set a drawing scale." : "Beam and frame kit taken off the toolbar."); });
   $("sk-op").addEventListener("change", function () { style.op = +this.value; restyle(function (it) { if (style.op < 1) it.op = style.op; else delete it.op; }); });
@@ -1779,7 +1812,7 @@
     if (it.type === "section" || it.type === "wl") h += '<input type="text" id="skp-label" spellcheck="true" lang="en-GB" value="' + esc(it.label || "") + '" aria-label="Label" style="width:' + (it.type === "wl" ? 11 : 4) + 'em">';
     if (it.type === "fig") h += '<select id="skp-fig" aria-label="Figure">' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "person") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check"><input type="checkbox" id="skp-flab"' + (it.lab !== false ? " checked" : "") + "> Label</label>";
     if (it.type === "veg") h += '<select id="skp-veg" aria-label="Planting type">' + VEG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "tree") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check">' + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? "Canopy" : measured() ? "Spread" : "Size") + ' <input type="number" id="skp-vr" min="0.01" step="any" style="width:5.5em" value="' + (measured() ? r3(toM(2 * (it.r || 40))) : Math.round(2 * (it.r || 40) / 4)) + '"> ' + (measured() ? "m" : "mm") + "</label>" + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? '<label class="sk-check" title="Leave blank for a simple dot">Trunk diameter <input type="number" id="skp-vt" min="0" step="any" style="width:5em" value="' + (it.tr ? (measured() ? r3(toM(2 * it.tr)) : Math.round(2 * it.tr / 4)) : "") + '" placeholder="' + (measured() ? "m" : "mm") + '"> ' + (measured() ? "m" : "mm") + "</label>" : "");
-    if (it.type === "slope" || it.type === "north" || it.type === "wl") h += '<label class="sk-check">Size <select id="skp-s">' + [0.5, 0.75, 1, 1.5, 2, 3].map(function (v) { return '<option value="' + v + '"' + ((it.s || 1) === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + "</select></label>";
+    if (/^(slope|north|wl|brk|section)$/.test(it.type)) { var sv = [0.5, 0.75, 1, 1.5, 2, 3], scur = it.s || 1; if (sv.indexOf(scur) < 0) sv = sv.concat([scur]).sort(function (a, b) { return a - b; }); h += '<label class="sk-check" title="' + (it.type === "brk" ? "Size of the zigzag. You can also drag its square grip." : it.type === "section" ? "Size of the arrows and end bars. You can also drag the square grip on the arrow tip." : "Size") + '">' + (it.type === "brk" ? "Zigzag" : "Size") + ' <select id="skp-s">' + sv.map(function (v) { return '<option value="' + v + '"' + (scur === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + "</select></label>"; }
     if (it.type === "section" || it.type === "slope") h += '<button type="button" class="sk-btn" data-act="flip">Flip side</button>';
     if (it.type === "leader" || it.type === "arrow") h += '<label class="sk-check">Arrowhead <select id="skp-ah">' + (it.type === "leader" ? [[0, "None"], [-1, "Dot"], [7, "Small"], [11, "Medium"], [16, "Large"]] : [[8, "Small"], [11, "Medium"], [16, "Large"], [22, "Extra large"]]).map(function (x) { var cur = it.ah == null ? (it.type === "leader" ? 11 : 11) : it.ah; return '<option value="' + x[0] + '"' + (cur === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>";
     if (it.type === "line" || (it.type === "poly" && it.open)) h += '<label class="sk-check"><input type="checkbox" id="skp-ml"' + (it.ml ? " checked" : "") + "> Show length</label>";
@@ -1956,8 +1989,26 @@
     return doc().items.filter(function (it) {
       if (locked(it)) return false;
       var el = gContent.querySelector('[data-id="' + it.id + '"] .v'); if (!el) return false;
-      try { var bb = el.getBBox(); return bb.x >= x1 && bb.y >= y1 && bb.x + bb.width <= x2 && bb.y + bb.height <= y2; } catch (er) { return false; }
+      try { var bb = el.getBBox(); if (!el.getAttribute("transform") && (bb.x > x2 || bb.y > y2 || bb.x + bb.width < x1 || bb.y + bb.height < y1)) return false; return touches(el); } catch (er) { return false; }
     });
+    /* An item is picked when the box touches any part of what's drawn, not only when it's wholly inside:
+       points along each line or outline are tested, and text, images and filled areas count by their extent. */
+    function touches(el) {
+      var inv = gContent.getCTM(); if (!inv) return true; inv = inv.inverse();
+      var parts = [el].concat([].slice.call(el.querySelectorAll("*")));
+      for (var i = 0; i < parts.length; i++) {
+        var e = parts[i], m = e.getCTM && e.getCTM(); if (!m) continue; m = inv.multiply(m);
+        var tp = function (x, y) { return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }; }, inb = function (q) { return q.x >= x1 && q.x <= x2 && q.y >= y1 && q.y <= y2; };
+        if (/^(text|tspan|image|use|foreignObject)$/.test(e.tagName)) { var tb = e.getBBox(), c1 = tp(tb.x, tb.y), c2 = tp(tb.x + tb.width, tb.y + tb.height); if (!(Math.min(c1.x, c2.x) > x2 || Math.max(c1.x, c2.x) < x1 || Math.min(c1.y, c2.y) > y2 || Math.max(c1.y, c2.y) < y1)) return true; continue; }
+        if (!e.getTotalLength || e.tagName === "g") continue;
+        var L = 0; try { L = e.getTotalLength(); } catch (er) { continue; }
+        var n = Math.min(400, Math.max(2, Math.ceil(L / 3)));
+        for (var k = 0; k <= n; k++) { var pt = e.getPointAtLength(L * k / n); if (inb(tp(pt.x, pt.y))) return true; }
+        var f = e.getAttribute("fill"); if (f && f !== "none" && f !== "transparent" && e.isPointInFill) { /* a filled area also counts when the box sits wholly inside it */
+          var mi = m.inverse(), cx = (x1 + x2) / 2, cy = (y1 + y2) / 2, lp = { x: mi.a * cx + mi.c * cy + mi.e, y: mi.b * cx + mi.d * cy + mi.f }, sp = svg.createSVGPoint(); sp.x = lp.x; sp.y = lp.y; try { if (e.isPointInFill(sp)) return true; } catch (er) {} }
+      }
+      return false;
+    }
   }
   function deleteSel() { var l = selList().filter(function (x) { return !locked(x); }), ids = l.map(function (x) { return x.id; }); syncLeaders(); doc().items = doc().items.filter(function (x) { return ids.indexOf(x.id) < 0; }); sel = null; }
   function selectItem(it) { sel = it ? { k: "item", id: it.id } : null; renderContent(); renderProps(); }
@@ -2010,6 +2061,7 @@
     var h = e.target.closest("[data-h]");
     if (h && /^xs\d$/.test(h.dataset.h) && sel && xbox) { begin(); var ci = +h.dataset.h[2], cx0 = ci === 0 || ci === 3 ? xbox.x2 : xbox.x1, cy0 = ci < 2 ? xbox.y2 : xbox.y1; drag = { type: "xs", orig: clone(selList()), ax: cx0, ay: cy0, cx: ci === 0 || ci === 3 ? xbox.x1 : xbox.x2, cy: ci < 2 ? xbox.y1 : xbox.y2 }; return; }
     if (h && h.dataset.h === "xrot" && sel && xbox) { begin(); var rcx = (xbox.x1 + xbox.x2) / 2, rcy = (xbox.y1 + xbox.y2) / 2; drag = { type: "xrot", orig: clone(selList()), cx: rcx, cy: rcy, a0: Math.atan2(p.y - rcy, p.x - rcx) }; return; }
+    if (h && h.dataset.h === "gmv" && !isSet() && sel && sel.k === "item") { var gmi = byId(sel.id); if (gmi && !locked(gmi)) { begin(); drag = { type: "move", orig: clone(gmi), start: p }; } return; }
     if (h && h.dataset.h === "gmv" && isSet()) { var gml = selList(); if (!gml.some(locked)) { begin(); drag = { type: "gmove", orig: clone(gml), start: p }; } return; }
     if (h && h.dataset.h !== "first" && sel) {
       begin();
@@ -2171,6 +2223,7 @@
         else if (hh === "isz" && it.type === "inset") { it.w = r1(Math.max(40, p.x - it.x)); it.h = r1(Math.max(40, p.y - it.y)); }
         else if (hh === "vr") { var vk = it.kind || "tree"; it.r = r1(Math.max(6, /^(treel|shrubl|grassl)$/.test(vk) ? Math.abs(p.x - it.x) : Math.hypot(p.x - it.x, p.y - it.y))); vegStatus(it); }
         else if (hh === "nrot") { var na = Math.atan2(p.x - it.x, -(p.y - it.y)) * 180 / Math.PI, nst = e.shiftKey ? 15 : 0.1; it.rotSet = true; it.rot = Math.round(((Math.round(na / nst) * nst) % 360 + 360) % 360 * 10) / 10; status("North arrow at " + it.rot + "°" + (e.shiftKey ? "" : ". Hold Shift to snap to 15° steps.")); }
+        else if (hh === "zsz") { var zn2 = norm(it), zsd = it.type === "section" ? (it.side === -1 ? -1 : 1) : 1, zbx = it.type === "section" ? it.x2 : (it.x1 + it.x2) / 2, zby = it.type === "section" ? it.y2 : (it.y1 + it.y2) / 2, zd = ((p.x - zbx) * zn2.nx + (p.y - zby) * zn2.ny) * zsd; it.s = Math.round(Math.min(6, Math.max(0.25, Math.abs(zd) / (it.type === "section" ? 28 : 16))) * 100) / 100; status((it.type === "section" ? "Section marker" : "Zigzag") + " size ×" + it.s); }
         else if (hh === "isrc") { it.sx = r1(p.x); it.sy = r1(p.y); }
         else if (hh === "isrs") { var hw = Math.max(Math.abs(p.x - it.sx), Math.abs(p.y - it.sy) * it.w / it.h, 3); it.k = Math.round(Math.min(40, Math.max(1, it.w / (2 * hw))) * 100) / 100; }
         else if (hh === "isz") { var ar0 = drag.orig.h / drag.orig.w, nw = Math.max(10, p.x - it.x); it.w = r1(nw); it.h = r1(e.shiftKey ? Math.max(10, p.y - it.y) : nw * ar0); }
@@ -2235,7 +2288,9 @@
 
   document.addEventListener("keydown", function (e) {
     if (view.hidden) return;
-    var tag = (e.target.tagName || "").toLowerCase(); if (tag === "input" || tag === "textarea" || tag === "select") return;
+    var tag = (e.target.tagName || "").toLowerCase(), typing = tag === "textarea" || e.target.isContentEditable || (tag === "input" && !/^(checkbox|radio|button|color|range|submit|reset)$/.test(e.target.type));
+    if (typing) return;
+    if (tag === "input" || tag === "select") { if (!((e.key === "Delete" || e.key === "Backspace") && sel)) return; } /* a focused checkbox or list still lets Delete or Backspace remove the selection */
     var mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
@@ -3617,7 +3672,7 @@
     e.preventDefault(); closeCtx(); renderProps();
     var has = function (re) { return l.some(function (x) { return re.test(x.type); }); };
     var o = '<div class="sk-ctx-h">' + esc(l.length === 1 ? (NAMES_ALL[l[0].type] || l[0].type) : l.length + " items") + "</div>";
-    o += '<div class="sk-ctx-row"><span>Colour</span>' + COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-cc="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("") + '<input type="color" data-cin value="' + (l[0].c || style.c) + '" aria-label="Any colour"></div>';
+    o += '<div class="sk-ctx-row"><span>Colour</span>' + COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-cc="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("") + '<input type="color" data-cin value="' + (l[0].c || style.c) + '" aria-label="Any colour"><input type="text" class="sk-hex" data-chex maxlength="7" spellcheck="false" autocomplete="off" value="' + (l[0].c || style.c) + '" aria-label="Colour as hex" title="Type any colour as a hex code"></div>';
     if (l.some(function (x) { return "w" in x; })) o += '<div class="sk-ctx-row"><span>Weight</span>' + WIDTHS.map(function (w) { return '<button type="button" class="sk-chip' + (l[0].w === w[0] ? " on" : "") + '" data-cw="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("") + "</div>";
     if (has(/^(stroke|line|member|hatch|arrow|rect|circle|poly)$/)) o += '<div class="sk-ctx-row"><span>Line</span><select data-cs="sk-ls">' + LINES.map(function (x) { return '<option value="' + x[0] + '"' + ((l[0].ls || "solid") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></div>";
     if (l.some(function (x) { return x.type === "text" || x.type === "leader" || x.type === "dim" || x.label != null; })) o += '<div class="sk-ctx-row"><span>Text size</span><select data-cs="sk-fs">' + [8, 10, 12, 14, 16, 18, 24, 32].map(function (v) { var cur = l[0].size || l[0].fs || style.fs; return '<option value="' + v + '"' + (cur === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>";
@@ -3637,7 +3692,8 @@
     ctxEl.addEventListener("change", function (ev) {
       var t = ev.target;
       if (t.dataset.cs) { var c = $(t.dataset.cs); c.value = t.value; c.dispatchEvent(new Event("change")); }
-      else if (t.hasAttribute("data-cin")) { var ci = $("sk-color"); ci.value = t.value; ci.dispatchEvent(new Event("change")); }
+      else if (t.hasAttribute("data-cin")) { var ci = $("sk-color"); ci.value = t.value; ci.dispatchEvent(new Event("change")); var hx = ctxEl.querySelector("[data-chex]"); if (hx) hx.value = t.value; }
+      else if (t.hasAttribute("data-chex")) { var hb = $("sk-hex"); hb.value = t.value; hb.dispatchEvent(new Event("change")); t.value = style.c; var cn2 = ctxEl.querySelector("[data-cin]"); if (cn2) cn2.value = style.c; }
     });
   }
   /* Legend editor: the line types and hatches used on the drawing, to add to the legend with your own words. */
