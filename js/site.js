@@ -554,7 +554,7 @@
   var GUIDES = ALLT.filter(function (t) { return t.section === "guidance"; }); /* e.g. the drawing checklist, listed under Guidance */
   var TOOLS = ALLT.filter(function (t) { return t.section !== "guidance"; });
   /* Tools are listed in groups. A tool can name its own with group: "calc" | "draw"; these are the defaults. */
-  var TGROUPS = [["calc", "Calculators"], ["draw", "Site diary and drawing"]];
+  var TGROUPS = [["draw", "Site diary and drawing"], ["calc", "Calculators"]];
   var TGROUP_OF = { "site-diary": "draw", pipeflow: "calc", catchment: "calc", culvert: "calc", "retaining-wall": "calc", sketch: "draw", manhole: "draw" };
   function tgroup(t) { var g = t.group || TGROUP_OF[t.id] || "calc"; return TGROUPS.some(function (x) { return x[0] === g; }) ? g : "calc"; }
   var TBY = TGROUPS.map(function (g) { return { key: g[0], label: g[1], tools: TOOLS.filter(function (t) { return tgroup(t) === g[0]; }) }; }).filter(function (g) { return g.tools.length; });
