@@ -41,6 +41,7 @@
     window: '<rect x="3" y="4" width="18" height="13"/><path d="M3 20h8M3 18.5v3M11 18.5v3"/>',
     inset: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L21 21M10 7.5v5M7.5 10h5"/>',
     image: '<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="1.8"/><path d="M3 17l5-5 4 4 3-3 6 6"/>',
+    contour: '<path d="M3 17c3-4 6 2 9-2s6-6 9-3"/><path d="M3 10c4-3 7 1 10-2s5-3 8-2" stroke-dasharray="0"/><path d="M13 5h4" stroke-width="1.2"/>',
     legend: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M6 9h4M13 9h5M13 15h5"/><rect x="6" y="13" width="4" height="4" fill="currentColor" fill-opacity="0.3"/>',
     roller: '<path d="M12 5l-6 9h12z"/><circle cx="9" cy="17" r="1.6"/><circle cx="15" cy="17" r="1.6"/><path d="M4 20h16"/>',
     fixed: '<path d="M6 4v16" stroke-width="2.4"/><path d="M6 7L3 10M6 12l-3 3M6 17l-3 3"/><path d="M6 12h14"/>',
@@ -66,10 +67,10 @@
     free: [["select", "Select"], ["pen", "Pen"], ["eraser", "Eraser"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["dim", "Dimension"]],
     struct: [["select", "Select"], ["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"], ["dim", "Dimension"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["eraser", "Eraser"]],
     kit: [["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"]], /* beam and frame diagram kit, a group in All tools */
-    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
+    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
-  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
+  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "contour", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
     ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "image", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
@@ -102,6 +103,7 @@
     xform: "Click or box-select items, then drag them to move, or drag a corner handle to resize them all together (Shift to stretch). Works on typical details and groups too.",
     window: "Drag a box for a new viewport on the sheet, such as a cross-section or detail, at its own scale with its own scale bar. Dimensions and areas inside it are measured at that scale.",
     inset: "Drag a box round the part of the drawing or map to enlarge. A detail window at a larger scale is added: move it with Select, resize it from its square handle, and drag its round handle to change what it shows.",
+    contour: "Draw a contour by hand: click points along it, then press Enter or double-click to finish. Each one gets its level, labelled on the line. Right-click the tool to set the level of the next one and the step between them.",
     legend: "Open the legend editor: the line types and hatches on the drawing, to put in the legend with your own words.",
     image: "Add a picture or screenshot to the drawing. You can also paste a screenshot straight in with Ctrl+V.",
     wl: "Click on the water line to place a water level marker, then type the level below."
@@ -329,6 +331,15 @@
     if (curve && pts.length > 2) { var tmp = document.createElementNS(NS, "path"); tmp.setAttribute("d", cmr(pts, false)); try { return tmp.getTotalLength(); } catch (e) {} }
     var L = 0; for (var i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L;
   }
+  function fmtLev(v) { return String(Math.round(+v * 100) / 100); }
+  /* a hand-drawn contour's level, along the line at its middle, the right way up */
+  function levLab(pts, c, curve, lev, fs) {
+    if (pts.length < 2) return ""; var L = pathLen(pts, curve), half = L / 2, acc = 0, i, q = pts[0], ang = 0;
+    for (i = 1; i < pts.length; i++) { var sl = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc + sl >= half || i === pts.length - 1) { var f = sl ? Math.min(1, (half - acc) / sl) : 0; q = [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f]; ang = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) * 180 / Math.PI; break; } acc += sl; }
+    if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+    var t = fmtLev(lev), sz = fs || 11, w0 = tw(t, sz) + 6;
+    return '<g transform="rotate(' + r1(ang) + " " + r1(q[0]) + " " + r1(q[1]) + ')"><rect x="' + r1(q[0] - w0 / 2) + '" y="' + r1(q[1] - sz * 0.6) + '" width="' + r1(w0) + '" height="' + r1(sz * 1.2) + '" fill="#fff"/>' + txt(q[0], q[1] + sz * 0.35, t, c, sz, "middle") + "</g>";
+  }
   function lenLab(pts, c, curve) {
     if (!measured() || pts.length < 2) return "";
     var L = pathLen(pts, curve), half = L / 2, acc = 0, i, q = null, ang = 0;
@@ -471,7 +482,7 @@
       case "rect": return '<rect x="' + Math.min(it.x1, it.x2) + '" y="' + Math.min(it.y1, it.y2) + '" width="' + r1(Math.abs(it.x2 - it.x1)) + '" height="' + r1(Math.abs(it.y2 - it.y1)) + '" fill="' + (it.fill ? "#fff" : "none") + '" stroke="' + c + '" stroke-width="' + it.w + '" stroke-linejoin="round"' + dash(it.ls, it.w) + "/>";
       case "circle": return '<circle cx="' + it.x1 + '" cy="' + it.y1 + '" r="' + r1(Math.hypot(it.x2 - it.x1, it.y2 - it.y1)) + '" fill="' + (it.fill || "none") + '" stroke="' + c + '" stroke-width="' + it.w + '"' + dash(it.ls, it.w) + "/>";
       case "fig": return figStr(it, c);
-      case "poly": return '<path d="' + ppath(it) + '" fill="none" stroke="' + c + '" stroke-width="' + it.w + '" stroke-linejoin="round"' + dash(it.ls, it.w) + "/>" + (it.ml ? lenLab(it.open ? it.pts : it.pts.concat([it.pts[0]]), c, it.curve) : "");
+      case "poly": return '<path d="' + ppath(it) + '" fill="none" stroke="' + c + '" stroke-width="' + it.w + '" stroke-linejoin="round"' + dash(it.ls, it.w) + "/>" + (it.ml ? lenLab(it.open ? it.pts : it.pts.concat([it.pts[0]]), c, it.curve) : "") + (it.lev != null ? levLab(it.open ? it.pts : it.pts.concat([it.pts[0]]), c, it.curve, it.lev, it.fs) : "");
       case "cloud": return '<path d="' + cloudPath(it) + '" fill="none" stroke="' + c + '" stroke-width="' + (it.w || 2) + '" stroke-linejoin="round"/>';
       case "brk":
         var bn = norm(it), mx2 = (it.x1 + it.x2) / 2, my2 = (it.y1 + it.y2) / 2, zz = [[it.x1 - bn.dx * 8, it.y1 - bn.dy * 8], [mx2 - bn.dx * 9, my2 - bn.dy * 9], [mx2 - bn.dx * 4 + bn.nx * 16, my2 - bn.dy * 4 + bn.ny * 16], [mx2 + bn.dx * 4 - bn.nx * 16, my2 + bn.dy * 4 - bn.ny * 16], [mx2 + bn.dx * 9, my2 + bn.dy * 9], [it.x2 + bn.dx * 8, it.y2 + bn.dy * 8]];
@@ -1152,6 +1163,7 @@
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
         : t === "curve" ? '<label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
+        : t === "contour" ? '<label class="sk-check">Next level <input type="number" data-clev step="0.1" value="' + (style.clev == null ? 100 : style.clev) + '" style="width:6em"> m</label><label class="sk-check">Step <select data-cstep>' + [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10].map(function (v) { return '<option value="' + v + '"' + ((style.cstep || 0.5) === v ? " selected" : "") + ">" + v + " m</option>"; }).join("") + "</select></label>"
         : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>"
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
@@ -1170,7 +1182,7 @@
       var em = e.target.closest("[data-em]"); if (em) { $("sk-erm").value = em.dataset.em; pop.querySelectorAll("[data-em]").forEach(function (b) { b.setAttribute("aria-pressed", b === em); }); status(em.dataset.em === "part" ? "Drag across a line to rub out just that part of it." : HINTS.eraser); }
       if (dm) { style.dmode = dm.dataset.dm; pop.querySelectorAll("[data-dm]").forEach(function (b) { b.setAttribute("aria-pressed", b === dm); }); status(style.dmode === "ang" ? "Angle: click the end of the first line, then the corner, then the end of the second line." : HINTS.dim); }
     });
-    pop.addEventListener("change", function (e) { if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
+    pop.addEventListener("change", function (e) { if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-clev]") && e.target.value !== "") style.clev = +e.target.value; if (e.target.matches("[data-cstep]")) style.cstep = +e.target.value; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
     document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target))) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
@@ -1725,7 +1737,7 @@
     if (!it) { p.innerHTML = ""; return; }
     updateCtx();
     var NAMES = { inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", veg: "Vegetation", north: "North arrow", wl: "Water level", stroke: "Pen stroke", line: "Line", member: "Member", support: "Support", pload: "Point load", udl: "Distributed load", moment: "Moment", dim: "Dimension", text: "Text", leader: "Leader note", hatch: "Hatched area" };
-    var h = '<span class="sk-lab">' + NAMES[it.type] + "</span>";
+    var h = '<span class="sk-lab">' + (it.type === "poly" && it.lev != null ? "Contour" : NAMES[it.type]) + "</span>";
     if (locked(it)) {
       h += '<span class="small">' + (doc().lockDraw ? "The drawing is locked. Right-click the Drawing toggle (the eye) to unlock it." : "Locked in place.") + "</span>";
       if (it.lock && !doc().lockDraw) h += '<button type="button" class="sk-btn" data-act="unlock">Unlock</button>';
@@ -1737,6 +1749,7 @@
     if (measured() && /^(line|member|arrow|dim|section|slope|brk)$/.test(it.type)) h += '<label class="sk-check">Length <input type="number" id="skp-len" step="0.01" min="0" style="width:6.5em" value="' + r3(toM(Math.hypot(it.x2 - it.x1, it.y2 - it.y1))) + '"> m</label>';
     if (measured() && (it.type === "rect" || it.type === "cloud")) h += '<label class="sk-check">W <input type="number" id="skp-rw" step="0.01" min="0" style="width:6em" value="' + r3(toM(Math.abs(it.x2 - it.x1))) + '"></label><label class="sk-check">H <input type="number" id="skp-rh" step="0.01" min="0" style="width:6em" value="' + r3(toM(Math.abs(it.y2 - it.y1))) + '"> m</label>';
     if (measured() && it.type === "circle") h += '<label class="sk-check">Radius <input type="number" id="skp-rad" step="0.01" min="0" style="width:6em" value="' + r3(toM(Math.hypot(it.x2 - it.x1, it.y2 - it.y1))) + '"> m</label>';
+    if (it.type === "poly" && it.lev != null) h += '<label class="sk-check">Level <input type="number" id="skp-lev" step="0.1" value="' + it.lev + '" style="width:6em"> m</label>';
     if (it.type === "section" || it.type === "wl") h += '<input type="text" id="skp-label" spellcheck="true" lang="en-GB" value="' + esc(it.label || "") + '" aria-label="Label" style="width:' + (it.type === "wl" ? 11 : 4) + 'em">';
     if (it.type === "fig") h += '<select id="skp-fig" aria-label="Figure">' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "person") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check"><input type="checkbox" id="skp-flab"' + (it.lab !== false ? " checked" : "") + "> Label</label>";
     if (it.type === "veg") h += '<select id="skp-veg" aria-label="Planting type">' + VEG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "tree") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check">' + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? "Canopy" : measured() ? "Spread" : "Size") + ' <input type="number" id="skp-vr" min="0.01" step="any" style="width:5.5em" value="' + (measured() ? r3(toM(2 * (it.r || 40))) : Math.round(2 * (it.r || 40) / 4)) + '"> ' + (measured() ? "m" : "mm") + "</label>" + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? '<label class="sk-check" title="Leave blank for a simple dot">Trunk diameter <input type="number" id="skp-vt" min="0" step="any" style="width:5em" value="' + (it.tr ? (measured() ? r3(toM(2 * it.tr)) : Math.round(2 * it.tr / 4)) : "") + '" placeholder="' + (measured() ? "m" : "mm") + '"> ' + (measured() ? "m" : "mm") + "</label>" : "");
@@ -1799,6 +1812,7 @@
   new MutationObserver(function () {
     liveEdit("skp-text", function (it, el) { it.text = el.value; });
     liveEdit("skp-label", function (it, el) { it.label = el.value; });
+    liveEdit("skp-lev", function (it, el) { if (el.value !== "" && isFinite(+el.value)) it.lev = +el.value; });
     liveEdit("skp-size", function (it, el) { it.size = +el.value; });
     liveEdit("skp-s", function (it, el) { it.s = +el.value; });
     liveEdit("skp-ml", function (it, el) { if (el.checked) it.ml = true; else delete it.ml; if (el.checked && !measured()) status("Set a drawing scale in Page settings to show lengths."); });
@@ -1923,7 +1937,8 @@
   function addItem(it) { begin(); doc().items.push(it); commit(); return it; }
   function constrain(a, p) { var dx = p.x - a.x, dy = p.y - a.y, ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), L = Math.hypot(dx, dy); return { x: r1(a.x + Math.cos(ang) * L), y: r1(a.y + Math.sin(ang) * L) }; }
   function nextSectionLetter() { var used = doc().items.filter(function (x) { return x.type === "section"; }).map(function (x) { return x.label; }), L = "ABCDEFGHJKLMNPQRSTUVWXYZ"; for (var i = 0; i < L.length; i++) if (used.indexOf(L[i]) < 0) return L[i]; return "A"; }
-  function finishPoly(close) { if (!pend) return; var pts = pend.pts, cv = pend.curve, pl = pend.pl; pend = null; renderLive();
+  function finishPoly(close) { if (!pend) return; var pts = pend.pts, cv = pend.curve, pl = pend.pl, ct = pend.cont; pend = null; renderLive();
+    if (ct) { if (pts.length >= 2) { var lv = style.clev == null ? 100 : style.clev, ci = addItem(base("poly", { pts: pts, w: Math.min(style.w, 1.5), ls: style.ls, curve: true, open: !close, lev: lv, c: style.c === COLORS[0][0] ? "#8a5a2b" : style.c })); style.clev = Math.round((lv + (style.cstep || 0.5)) * 1000) / 1000; selectAfterCreate(ci); status("Contour at " + fmtLev(lv) + " m. The next one will be " + fmtLev(style.clev) + " m: right-click the Contour tool to change it."); } return; }
     if (cv) { if (pts.length >= 2) selectAfterCreate(addItem(base("poly", { pts: pts, w: style.w, ls: style.ls, curve: true, open: !close, ml: style.ml || undefined }))); return; }
     if (pl) { if (pts.length >= 2) selectAfterCreate(addItem(base("poly", { pts: pts, w: style.w, ls: style.ls, open: !close, ml: style.ml || undefined }))); return; }
     if (pts.length >= 3) selectAfterCreate(addItem(base("poly", { pts: pts, w: style.w, ls: style.ls }))); }
@@ -2016,13 +2031,13 @@
       if (pend && pend.adim) { pend.pts.push([pq.x, pq.y]); if (pend.pts.length === 3) { var ap = pend.pts; pend = null; renderLive(); selectAfterCreate(addItem(base("adim", { pts: [ap[1], ap[0], ap[2]], w: Math.min(style.w, 1.5) }))); return; } status(pend.pts.length === 2 ? "Now click the end of the second line." : ""); renderLive(); return; }
       pend = { pts: [[pq.x, pq.y]], cur: pq, adim: true }; status("Angle: now click the corner, where the two lines meet."); renderLive(); return;
     }
-    if (t === "poly" || t === "curve" || (t === "line" && style.lmode === "poly")) {
+    if (t === "poly" || t === "curve" || t === "contour" || (t === "line" && style.lmode === "poly")) {
       var pp = snapPt(p);
       if (pend && pend.poly) {
         if (pend.pts.length >= 3 && dist(pp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * Math.max(k, 1)) { finishPoly(true); return; }
         var lp = pend.pts[pend.pts.length - 1]; if (dist(pp, { x: lp[0], y: lp[1] }) > 2) pend.pts.push([pp.x, pp.y]); renderLive(); return;
       }
-      pend = { pts: [[pp.x, pp.y]], cur: pp, poly: true, curve: t === "curve", pl: t === "line" }; if (t === "line") status("Polyline: click each point, then press Enter or double-click to finish."); renderLive(); return;
+      pend = { pts: [[pp.x, pp.y]], cur: pp, poly: true, curve: t === "curve" || t === "contour", cont: t === "contour", pl: t === "line" }; if (t === "line") status("Polyline: click each point, then press Enter or double-click to finish."); renderLive(); return;
     }
     if (t === "veg") { var qv = snapPt(p, { free: true }); drag = { type: "veg0", start: qv, temp: base("veg", { kind: style.veg || "tree", x: r1(qv.x), y: r1(qv.y), r: 40, sd: String(Math.floor(Math.random() * 1e9)), c: style.c === COLORS[0][0] ? "#2e7d32" : style.c }) }; drag.temp.id = "vtmp"; renderLive(); return; }
     if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", { x: qf.x, y: qf.y, kind: style.fig || "personel" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
