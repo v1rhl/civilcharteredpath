@@ -1576,8 +1576,18 @@
   (function () {
     var tipEl = null, cur = null;
     var hide = function () { if (tipEl) tipEl.hidden = true; cur = null; };
+    /* a button whose window or options pop-up is open already has its label on that window, so it gets no hover label */
+    var vis = function (id) { var e = document.getElementById(id); return !!(e && !e.hidden); };
+    var hasWin = function (el) {
+      var d = el.parentElement; if (el.tagName === "SUMMARY" && d && d.tagName === "DETAILS" && d.open) return true;
+      var t = el.dataset && el.dataset.tool;
+      if (t && vis("sk-toolpop") && t === tool[mode]) return true;
+      if (t === "legend" && document.querySelector(".sk-legpop")) return true;
+      if (el.matches("label.sk-ltog") && vis("sk-lockpop")) { var h = (document.querySelector("#sk-lockpop .sk-toolpop-h span") || {}).textContent; if (el.querySelector(h === "Underlay" ? "#sk-show-under, #sk-lock-under" : "#sk-show-draw, #sk-lock-draw")) return true; }
+      return false;
+    };
     var show = function (el) {
-      if (isMob() || !el) return hide(); var bar = $("sk-tbar"); if (!bar || !bar.contains(el)) return hide();
+      if (isMob() || !el || hasWin(el)) return hide(); var bar = $("sk-tbar"); if (!bar || !bar.contains(el)) return hide();
       if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "sk-tip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
       cur = el; tipEl.textContent = el.getAttribute("data-tip"); tipEl.hidden = false;
       var r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, x, y;
