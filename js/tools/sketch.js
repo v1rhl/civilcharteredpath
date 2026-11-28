@@ -1365,6 +1365,11 @@
     g.setAttribute("transform", "translate(" + im.x + " " + im.y + ") rotate(" + (im.rot || 0) + ")"); g.setAttribute("opacity", im.op == null ? 0.5 : im.op);
     var i = g.firstChild; i.setAttribute("x", r1(-im.w / 2)); i.setAttribute("y", r1(-im.h / 2)); i.setAttribute("width", r1(im.w)); i.setAttribute("height", r1(im.h));
   }
+  function moveGrip(gx, gy, gr, tip) {
+    var ga = gr * 0.62, gh = gr * 0.24;
+    var arr = function (dx, dy) { var tx = gx + dx * ga, ty = gy + dy * ga, bx0 = gx + dx * (ga - gh * 1.6), by0 = gy + dy * (ga - gh * 1.6); return "M" + r1(tx) + " " + r1(ty) + "L" + r1(bx0 - dy * gh) + " " + r1(by0 - dx * gh) + "L" + r1(bx0 + dy * gh) + " " + r1(by0 + dx * gh) + "Z"; };
+    return '<g data-h="gmv" class="sk-gmv"><title>' + tip + '</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><path class="ar" d="M' + r1(gx - ga * 0.7) + " " + r1(gy) + "H" + r1(gx + ga * 0.7) + "M" + r1(gx) + " " + r1(gy - ga * 0.7) + "V" + r1(gy + ga * 0.7) + '"/><path class="hd" d="' + arr(1, 0) + arr(-1, 0) + arr(0, 1) + arr(0, -1) + '"/></g>';
+  }
   function hnd(name, x, y, shape) {
     var r = Math.max(7 * k, 6);
     return shape === "sq" ? '<rect data-h="' + name + '" x="' + r1(x - r) + '" y="' + r1(y - r) + '" width="' + r1(2 * r) + '" height="' + r1(2 * r) + '" class="sk-h"/>' : '<circle data-h="' + name + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(r) + '" class="sk-h"/>';
@@ -1460,9 +1465,7 @@
       gl.forEach(function (gi) { var e2 = gContent.querySelector('[data-id="' + gi.id + '"] .v'); if (!e2) return; try { var b2 = e2.getBBox(); if (!b2.width && !b2.height) return; if (!bx) bx = { x1: b2.x, y1: b2.y, x2: b2.x + b2.width, y2: b2.y + b2.height }; else { bx.x1 = Math.min(bx.x1, b2.x); bx.y1 = Math.min(bx.y1, b2.y); bx.x2 = Math.max(bx.x2, b2.x + b2.width); bx.y2 = Math.max(bx.y2, b2.y + b2.height); } } catch (er) {} });
       if (bx) { var pg = 8 * Math.max(k, 1); o += '<rect x="' + r1(bx.x1 - pg) + '" y="' + r1(bx.y1 - pg) + '" width="' + r1(bx.x2 - bx.x1 + 2 * pg) + '" height="' + r1(bx.y2 - bx.y1 + 2 * pg) + '" class="sk-sel' + (sel.k === "group" ? " grp" : "") + (anyLock ? " lk" : "") + '" stroke-width="' + sw + '"/>';
         if (!anyLock) { /* a grip in the middle to drag the whole selection */
-          var gx = (bx.x1 + bx.x2) / 2, gy = (bx.y1 + bx.y2) / 2, gr = Math.max(13 * k, 10), ga = gr * 0.62, gh = gr * 0.24;
-          var arr = function (dx, dy) { var tx = gx + dx * ga, ty = gy + dy * ga, bx0 = gx + dx * (ga - gh * 1.6), by0 = gy + dy * (ga - gh * 1.6); return "M" + r1(tx) + " " + r1(ty) + "L" + r1(bx0 - dy * gh) + " " + r1(by0 - dx * gh) + "L" + r1(bx0 + dy * gh) + " " + r1(by0 + dx * gh) + "Z"; };
-          o += '<g data-h="gmv" class="sk-gmv"><title>Drag to move the selection</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><path class="ar" d="M' + r1(gx - ga * 0.7) + " " + r1(gy) + "H" + r1(gx + ga * 0.7) + "M" + r1(gx) + " " + r1(gy - ga * 0.7) + "V" + r1(gy + ga * 0.7) + '"/><path class="hd" d="' + arr(1, 0) + arr(-1, 0) + arr(0, 1) + arr(0, -1) + '"/></g>';
+          o += moveGrip((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, Math.max(13 * k, 10), "Drag to move the selection");
         }
       }
     } else if (sel) {
@@ -1471,6 +1474,7 @@
         var bb; try { bb = el.getBBox(); } catch (e) { bb = null; }
         if (bb) { var p = 6 * Math.max(k, 1); o += '<rect x="' + r1(bb.x - p) + '" y="' + r1(bb.y - p) + '" width="' + r1(bb.width + 2 * p) + '" height="' + r1(bb.height + 2 * p) + '" class="sk-sel' + (locked(it) ? " lk" : "") + '" stroke-width="' + sw + '"/>'; }
         if (!locked(it)) {
+          if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (SEG[it.type]) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
           if ((it.type === "hatch" && !it.seed) || it.type === "poly") it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]); });
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
@@ -2040,6 +2044,7 @@
     var h = e.target.closest("[data-h]");
     if (h && /^xs\d$/.test(h.dataset.h) && sel && xbox) { begin(); var ci = +h.dataset.h[2], cx0 = ci === 0 || ci === 3 ? xbox.x2 : xbox.x1, cy0 = ci < 2 ? xbox.y2 : xbox.y1; drag = { type: "xs", orig: clone(selList()), ax: cx0, ay: cy0, cx: ci === 0 || ci === 3 ? xbox.x1 : xbox.x2, cy: ci < 2 ? xbox.y1 : xbox.y2 }; return; }
     if (h && h.dataset.h === "xrot" && sel && xbox) { begin(); var rcx = (xbox.x1 + xbox.x2) / 2, rcy = (xbox.y1 + xbox.y2) / 2; drag = { type: "xrot", orig: clone(selList()), cx: rcx, cy: rcy, a0: Math.atan2(p.y - rcy, p.x - rcx) }; return; }
+    if (h && h.dataset.h === "gmv" && !isSet() && sel && sel.k === "item") { var gmi = byId(sel.id); if (gmi && !locked(gmi)) { begin(); drag = { type: "move", orig: clone(gmi), start: p }; } return; }
     if (h && h.dataset.h === "gmv" && isSet()) { var gml = selList(); if (!gml.some(locked)) { begin(); drag = { type: "gmove", orig: clone(gml), start: p }; } return; }
     if (h && h.dataset.h !== "first" && sel) {
       begin();
