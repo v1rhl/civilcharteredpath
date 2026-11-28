@@ -557,7 +557,7 @@
   }
   /* Scale figures and plant, drawn at true size for the sheet's scale. Sizes are typical, worked out from first
      principles: [length, width, x offset of the box centre, y offset] in metres. */
-  var FIG = [["person", "Person (plan)"], ["personel", "Person, 1.75 m (elevation)"], ["car", "Car, 4.5 × 1.8 m (plan)"], ["exc", "Excavator, 21 t (plan)"], ["dumper", "Dumper, 9 t (plan)"], ["tipper", "Tipper lorry, 8-wheel (plan)"], ["tele", "Telehandler (plan)"], ["crane", "Mobile crane, 50 t, outriggers out (plan)"], ["carel", "Car, 4.5 × 1.5 m (profile)"], ["excel", "Excavator, 21 t (profile)"], ["tipperel", "Tipper lorry, 8-wheel (profile)"]];
+  var FIG = [["personel", "Person, 1.75 m (profile, for sections)"], ["person", "Person (plan)"], ["car", "Car, 4.5 × 1.8 m (plan)"], ["exc", "Excavator, 21 t (plan)"], ["dumper", "Dumper, 9 t (plan)"], ["tipper", "Tipper lorry, 8-wheel (plan)"], ["tele", "Telehandler (plan)"], ["crane", "Mobile crane, 50 t, outriggers out (plan)"], ["carel", "Car, 4.5 × 1.5 m (profile)"], ["excel", "Excavator, 21 t (profile)"], ["tipperel", "Tipper lorry, 8-wheel (profile)"]];
   var FIGE = { person: [0.55, 0.35], personel: [0.6, 1.8, 0, 0.9], car: [4.5, 1.8], exc: [10.2, 3.2, 2.6], dumper: [4.3, 2.3], tipper: [10, 2.55], tele: [6.4, 2.4, 0.75], crane: [11.5, 7.0], carel: [4.5, 1.5, 0, 0.75], excel: [8.3, 3.6, 1.95, 1.8], tipperel: [10, 3.3, 0, 1.65] }; /* profiles: (x, y) is on the ground, at the middle of the wheelbase */
   function figStr(it, c) {
     var u = fromM(1), x = it.x, y = it.y, kd = it.kind || "person", sw = Math.max(0.8, Math.min(2, u * 0.05)), o = "";
@@ -588,7 +588,7 @@
       o += L([[-5, -1.05], [2.7, -1.05]]) + R(-1.2, -2.05, 7.6, 1.9, F, 0.05) + L([[2.85, -0.8], [2.85, -3.3], [4.3, -3.3], [5, -2.3], [5, -0.8], [2.85, -0.8]], F) + L([[3.05, -2.25], [3.05, -3.1], [4.15, -3.1], [4.7, -2.25], [3.05, -2.25]]) +
         [-3.9, -2.85, 2.05, 3.9].map(function (q) { return C(q, -0.5, 0.5); }).join("") + L([[-5.4, 0], [5.4, 0]]);
     }
-    if (it.lab !== false) { var nm = (FIG.filter(function (f) { return f[0] === kd; })[0] || [0, ""])[1].replace(/ \((plan|elevation|profile)\)/, "").replace(/, outriggers out/, ""), ext = FIGE[kd] || [1, 1]; o += txt(x + (ext[2] || 0) * u, y + (ext[1] / 2 - (ext[3] || 0)) * u + 12, nm, c, 9, "middle", ' stroke="#fff" stroke-width="3" paint-order="stroke"'); }
+    if (it.lab !== false) { var nm = (FIG.filter(function (f) { return f[0] === kd; })[0] || [0, ""])[1].replace(/ \((plan|elevation|profile)(, for sections)?\)/, "").replace(/, outriggers out/, ""), ext = FIGE[kd] || [1, 1]; o += txt(x + (ext[2] || 0) * u, y + (ext[1] / 2 - (ext[3] || 0)) * u + 12, nm, c, 9, "middle", ' stroke="#fff" stroke-width="3" paint-order="stroke"'); }
     return o;
   }
   /* the trunk in plan: a dot, or a circle at its true diameter when one is set */
@@ -1141,6 +1141,7 @@
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
         : t === "curve" ? '<label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
+        : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>"
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
       md.hidden = !md.innerHTML;
@@ -1158,7 +1159,7 @@
       var em = e.target.closest("[data-em]"); if (em) { $("sk-erm").value = em.dataset.em; pop.querySelectorAll("[data-em]").forEach(function (b) { b.setAttribute("aria-pressed", b === em); }); status(em.dataset.em === "part" ? "Drag across a line to rub out just that part of it." : HINTS.eraser); }
       if (dm) { style.dmode = dm.dataset.dm; pop.querySelectorAll("[data-dm]").forEach(function (b) { b.setAttribute("aria-pressed", b === dm); }); status(style.dmode === "ang" ? "Angle: click the end of the first line, then the corner, then the end of the second line." : HINTS.dim); }
     });
-    pop.addEventListener("change", function (e) { if (e.target.matches("[data-ml]")) style.ml = e.target.checked; });
+    pop.addEventListener("change", function (e) { if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
     document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target))) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
@@ -1933,7 +1934,7 @@
   window.addEventListener("pointerdown", function (e) {
     swallowDown = false; if (e.button !== 0 || !e.target || !e.target.closest || !e.target.closest("#sk-svg")) return;
     var open = function (id) { var el = $(id); return el && !el.hidden; }, sm = app.querySelector(".sk-snapmenu");
-    var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin; });
+    var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin && d.dataset.sec !== "alltools"; }); /* a tool picked from All tools is meant to be used straight away */
     if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen) swallowDown = true;
   }, true);
   svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); if (tool[mode] !== "select") { toolLock = null; setTool("select"); } return; } closeFly(); closeCtx(); if (e.button === 2) return;
@@ -2013,7 +2014,7 @@
       pend = { pts: [[pp.x, pp.y]], cur: pp, poly: true, curve: t === "curve", pl: t === "line" }; if (t === "line") status("Polyline: click each point, then press Enter or double-click to finish."); renderLive(); return;
     }
     if (t === "veg") { var qv = snapPt(p, { free: true }); drag = { type: "veg0", start: qv, temp: base("veg", { kind: style.veg || "tree", x: r1(qv.x), y: r1(qv.y), r: 40, sd: String(Math.floor(Math.random() * 1e9)), c: style.c === COLORS[0][0] ? "#2e7d32" : style.c }) }; drag.temp.id = "vtmp"; renderLive(); return; }
-    if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", { x: qf.x, y: qf.y, kind: style.fig || "person" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
+    if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", { x: qf.x, y: qf.y, kind: style.fig || "personel" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
     if (t === "north" || t === "wl") { var qn = snapPt(p, { free: t === "wl" ? false : true }); var sn = addItem(base(t, t === "north" ? { x: qn.x, y: qn.y, rot: doc().map && doc().map.rot ? (doc().map.rot + 360) % 360 : 0, s: 1 } : { x: qn.x, y: qn.y, s: 1, label: "WL ___ m AOD" })); selectAfterCreate(sn); if (t === "wl") setTimeout(function () { var el = $("skp-label"); if (el) { el.focus({ preventScroll: true }); el.select(); } }, 0); else { begin(); drag = { type: "move", orig: clone(sn), start: p }; } return; }
     if (DRAG2[t]) {
       var a = snapPt(p), ex = { x1: a.x, y1: a.y, x2: a.x, y2: a.y };
