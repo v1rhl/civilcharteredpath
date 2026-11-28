@@ -702,8 +702,8 @@
       for (i = 0; i < tn; i++) { var rr = R * 0.85 * Math.sqrt(rnd()), aa = rnd() * Math.PI * 2, tx = x + Math.cos(aa) * rr, ty = y + Math.sin(aa) * rr; dd += "M" + r1(tx - t2 * 0.6) + " " + r1(ty - t2) + "L" + r1(tx) + " " + r1(ty) + "L" + r1(tx + t2 * 0.6) + " " + r1(ty - t2); }
       o += '<path d="' + dd + '"' + S0 + ' stroke-width="' + r1(sw * 0.7) + '"/>';
     } else if (kind === "treel") { /* (x, y) is the foot of the trunk */
-      var cy2 = y - R * 1.9, th = it.tr ? Math.min(it.tr, R * 0.6) : R * 0.09, tt = th * 0.7; /* trunk half-width at the foot and where it meets the canopy */
-      o += '<path d="M' + r1(x - th) + " " + r1(y) + "Q" + r1(x - tt * 0.9) + " " + r1(y - R * 0.6) + " " + r1(x - tt) + " " + r1(y - R * 1.2) + "L" + r1(x + tt) + " " + r1(y - R * 1.2) + "Q" + r1(x + tt * 0.9) + " " + r1(y - R * 0.6) + " " + r1(x + th) + " " + r1(y) + 'Z" fill="' + c + '" stroke="' + c + '" stroke-width="' + r1(sw) + '" stroke-linejoin="round"/>'; /* a solid trunk */
+      var cy2 = y - R * 1.9, th = it.tr ? Math.min(it.tr, R * 0.6) : R * 0.09, tt = th * 0.4; /* trunk half-width at the foot and where it meets the canopy: it tapers up the tree */
+      o += '<path d="M' + r1(x - th) + " " + r1(y) + "Q" + r1(x - tt * 1.1) + " " + r1(y - R * 0.35) + " " + r1(x - tt) + " " + r1(y - R * 1.2) + "L" + r1(x + tt) + " " + r1(y - R * 1.2) + "Q" + r1(x + tt * 1.1) + " " + r1(y - R * 0.35) + " " + r1(x + th) + " " + r1(y) + 'Z" fill="' + c + '" stroke="' + c + '" stroke-width="' + r1(sw) + '" stroke-linejoin="round"/>'; /* a solid trunk */
       o += '<path d="' + vegBlob(x, cy2, R, R * 1.05, Math.max(10, Math.round(R / 7)), rnd, 1.15) + '"' + F + "/>";
       o += '<path d="M' + r1(x) + " " + r1(y - R * 1.1) + "L" + r1(x) + " " + r1(cy2 - R * 0.2) + "M" + r1(x) + " " + r1(cy2 + R * 0.3) + "L" + r1(x - R * 0.45) + " " + r1(cy2 - R * 0.15) + "M" + r1(x) + " " + r1(cy2 + R * 0.1) + "L" + r1(x + R * 0.5) + " " + r1(cy2 - R * 0.3) + '"' + S0 + ' stroke-width="' + r1(sw * 0.7) + '"/>';
       o += '<path d="M' + r1(x - R * 0.5) + " " + r1(y) + "L" + r1(x + R * 0.5) + " " + r1(y) + '"' + S0 + "/>";
@@ -1604,7 +1604,7 @@
   function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
   function togglePin(id) { var p = pinsFor(mode), i = p.indexOf(id); if (i > -1) { if (p.length > 1) p.splice(i, 1); } else p.push(id); S.pins[mode] = p; persist(); renderTools(); }
   function renderTools() {
-    var tb = function (t, pinUI) { var pinned = pinUI && pinsFor(mode).indexOf(t[0]) > -1; return '<button type="button" class="sk-tool' + (toolLock === t[0] ? " sk-locked" : "") + '" data-tool="' + t[0] + '" aria-pressed="' + (tool[mode] === t[0]) + '" title="' + esc(HINTS[t[0]] + (pinUI ? "" : " Right-click for its colour, width, line type, text size and transparency.")) + '">' + iconSvg(t[0]) + "<span>" + t[1] + "</span>" + (pinUI ? '<span class="sk-pin' + (pinned ? " on" : "") + '" data-pin="' + t[0] + '" role="button" tabindex="0" title="' + (pinned ? "Unpin from" : "Pin to") + ' the tools at the top" aria-label="' + (pinned ? "Unpin " : "Pin ") + t[1] + '">' + (pinned ? "★" : "☆") + "</span>" : "") + "</button>"; };
+    var tb = function (t, pinUI) { var pinned = pinUI && pinsFor(mode).indexOf(t[0]) > -1; return '<button type="button" class="sk-tool' + "" + '" data-tool="' + t[0] + '" aria-pressed="' + (tool[mode] === t[0]) + '" title="' + esc(HINTS[t[0]] + (pinUI ? "" : " Right-click for its colour, width, line type, text size and transparency.")) + '">' + iconSvg(t[0]) + "<span>" + t[1] + "</span>" + (pinUI ? '<span class="sk-pin' + (pinned ? " on" : "") + '" data-pin="' + t[0] + '" role="button" tabindex="0" title="' + (pinned ? "Unpin from" : "Pin to") + ' the tools at the top" aria-label="' + (pinned ? "Unpin " : "Pin ") + t[1] + '">' + (pinned ? "★" : "☆") + "</span>" : "") + "</button>"; };
     var all = TOOLS.free.concat(TOOLS.shapes, TOOLS.kit), byT = {}; all.forEach(function (t) { byT[t[0]] = t; });
     var pins = pinsFor(mode), bar = [];
     TGRP.forEach(function (g) { var inG = g[2].filter(function (id) { return byT[id] && pins.indexOf(id) > -1; }); if (!inG.length) return; bar.push('<span class="sk-tsep" aria-hidden="true">' + g[3] + "</span>"); inG.forEach(function (id) { bar.push(tb(byT[id])); }); });
@@ -1722,10 +1722,7 @@
     if (b.dataset.mode) return setMode(b.dataset.mode);
     if (b.dataset.tool === "image") { $("sk-img2").click(); return; }
     if (b.dataset.tool === "legend") { if (legDlg && legAt) closeLeg(); else openLeg(true); return; }
-    if (b.dataset.tool) { /* a second click on the same tool within 400 ms is a double-click: lock or release it (the buttons are redrawn on each click, so the browser's own dblclick can miss) */
-      var tt = b.dataset.tool, now = Date.now(), dbl = lastToolClick.t === tt && now - lastToolClick.at < 400; lastToolClick = { t: tt, at: dbl ? 0 : now };
-      if (dbl && tt !== "select" && tt !== "xform") { toolLock = toolLock === tt ? null : tt; setTool(tt); status(toolLock ? (HINTS[tt] || "") + " Locked on: double-click it again to release." : "Released: the pointer goes back to Select after each one."); return; }
-      if (toolLock !== tt) toolLock = null; return setTool(tt); }
+    if (b.dataset.tool) { setTool(b.dataset.tool); var tt = b.dataset.tool; if (tt !== "select" && tt !== "xform") status((HINTS[tt] || "") + " It stays on: right-click on the drawing to go back to Select."); return; } /* a tool stays on until you right-click on the drawing */
     if (b.dataset.color) { style.c = b.dataset.color; restyle(function (it) { it.c = style.c; }); syncControls(); return; }
     if (b.dataset.w) { style.w = +b.dataset.w; restyle(function (it) { if ("w" in it) it.w = style.w; }); syncControls(); return; }
     if (b.dataset.paper) { if ((doc().paper || "A4") !== b.dataset.paper) setOrient(null, b.dataset.paper); return; }
@@ -2085,10 +2082,10 @@
     if (pts.length >= 3) { var it = addItem(base("hatch", { pts: pts, pat: style.pat, outline: true, w: Math.min(style.w, 4), ls: style.ls })); selectAfterCreate(it); }
   }
   function selectAfterCreate(it) { sel = { k: "item", id: it.id }; renderContent(); renderProps(); backToSelect(); }
-  /* After placing something the pointer goes back to Select. Double-click a tool to keep it on for
-     placing several in a row (it shows a lock); double-click it again, or pick another tool, to release it. */
+  /* A tool stays on after placing something, so you can place several in a row. Right-click on the
+     drawing (away from any window) to go back to Select. */
   var toolLock = null;
-  function backToSelect() { var t = tool[mode]; if (t === "select" || t === "xform" || t === "eraser" || toolLock === t) return; setTool("select"); status("Back to Select. Double-click a tool to keep it on for placing several."); }
+  function backToSelect() { /* tools stay on until a right-click on the drawing */ }
   var lastToolClick = {};
 
   var lastDown = {};
@@ -2101,7 +2098,7 @@
     var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin && d.dataset.sec !== "alltools"; }); /* a tool picked from All tools is meant to be used straight away */
     if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen || (legDlg && legAt)) swallowDown = true;
   }, true);
-  svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); if (tool[mode] !== "select" && toolLock !== tool[mode]) setTool("select"); return; } /* a tool locked on by double-click stays on: only double-clicking it again releases it */ closeFly(); closeCtx(); if (e.button === 2) return;
+  svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); return; } /* clicking away only closes the pop-up: the tool stays on */ closeFly(); closeCtx(); if (e.button === 2) return;
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
        where you clicked. Detected here because the item is redrawn after the first click, so the browser's
        own dblclick event doesn't reach it. */
@@ -3730,8 +3727,8 @@
   var ctxEl = null;
   function closeCtx() { if (ctxEl) { ctxEl.remove(); ctxEl = null; } }
   function ctxMenu(e) {
-    if (tool[mode] !== "select" && e.type === "contextmenu" && !mapMode) { /* right-click with a drawing tool: finish what's in hand and go back to Select, unless the tool is locked on */
-      e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; var wasLocked = toolLock === tool[mode]; toolLock = null; setTool("select"); status(wasLocked ? "Released. Back to Select." : "Back to Select."); return; /* right-click away also releases a tool locked on by double-click */
+    if (tool[mode] !== "select" && e.type === "contextmenu" && !mapMode) { /* right-click on the drawing with a tool on: finish what's in hand and go back to Select */
+      e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; setTool("select"); status("Back to Select."); return;
     }
     var g = e.target.closest && e.target.closest("[data-id]"), it = g && svg.contains(g) ? byId(g.dataset.id) : null;
     if (it && selList().indexOf(it) < 0) setSel([it]);
@@ -3868,7 +3865,7 @@
     [null, "Welcome to the sketch pad", "A quick look round in a few steps. Skip it any time, and reopen it from the ? button in the toolbar."],
     ["#sk-tools", "Draw with the tools", "Pick a tool from the toolbar. Point at an icon to see its name. Tools are grouped: lines, shapes and fills, text and dimensions, objects and symbols."],
     ["#sk-tools", "Right-click a tool for formatting", "Right-click any tool on the toolbar to open its formatting: colour, weight, line type, text size and transparency, and its mode, such as polyline, angle dimension or erasing part of a line. Right-click the sheet to go back to Select. Double-click anything you've drawn to change it."],
-    ["#sk-tools", "Double-click to keep a tool on", "Normally the pointer goes back to Select after each thing you place. Double-click a tool to pin it on, so you can place several in a row. It shows a lock. Double-click it again, or pick another tool, to release it."],
+    ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
     ['#sk-tblay', "Layers and locks", "Hide or show the drawing and the traced image with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes."],
     ['.sk-side > details.sk-sec[data-sec="alltools"] > summary', "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Snaps chooses which. Hold Alt to draw freely."],
