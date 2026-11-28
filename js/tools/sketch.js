@@ -1665,18 +1665,19 @@
       return false;
     };
     var show = function (el) {
-      if (isMob() || !el || hasWin(el)) return hide(); var bar = $("sk-tbar"); if (!bar || !bar.contains(el)) return hide();
+      if (isMob() || !el || hasWin(el)) return hide(); var bar = $("sk-tbar"), inProps = $("sk-props") && $("sk-props").contains(el); if (!inProps && (!bar || !bar.contains(el))) return hide();
       if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "sk-tip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
       cur = el; tipEl.textContent = el.getAttribute("data-tip"); tipEl.hidden = false;
       var r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, x, y;
-      if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = r.right + 8; y = r.top + r.height / 2 - h / 2; if (x + w > innerWidth - 4) x = r.left - w - 8; }
+      if (inProps) { x = r.left + r.width / 2 - w / 2; y = r.top - h - 6; if (y < 4) y = r.bottom + 6; } /* selection bar: above the button */
+      else if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = r.right + 8; y = r.top + r.height / 2 - h / 2; if (x + w > innerWidth - 4) x = r.left - w - 8; }
       else { x = r.left + r.width / 2 - w / 2; y = bar.classList.contains("sk-tbar-bottom") ? r.top - h - 6 : r.bottom + 6; }
       tipEl.style.left = Math.max(4, Math.min(innerWidth - w - 4, x)) + "px"; tipEl.style.top = Math.max(4, y) + "px";
     };
     var muted = null; /* the button just clicked: its label stays hidden until the pointer leaves it, so it doesn't sit over the window it opened */
-    document.addEventListener("pointerover", function (e) { var el = e.target.closest && e.target.closest("#sk-tbar [data-tip]"); if (el && el.closest(".sk-sec-body")) el = null; if (el !== muted) muted = null; else el = null; if (el !== cur) { if (el) show(el); else hide(); } });
-    document.addEventListener("focusin", function (e) { var el = e.target.closest && e.target.closest("#sk-tbar [data-tip]"); if (el && !el.closest(".sk-sec-body") && e.target.matches(":focus-visible")) show(el); else hide(); });
-    document.addEventListener("pointerdown", function (e) { muted = e.target.closest && e.target.closest("#sk-tbar [data-tip]"); hide(); }, true); window.addEventListener("scroll", hide, true);
+    document.addEventListener("pointerover", function (e) { var el = e.target.closest && e.target.closest("#sk-tbar [data-tip], #sk-props [data-tip]"); if (el && el.closest(".sk-sec-body")) el = null; if (el !== muted) muted = null; else el = null; if (el !== cur) { if (el) show(el); else hide(); } });
+    document.addEventListener("focusin", function (e) { var el = e.target.closest && e.target.closest("#sk-tbar [data-tip], #sk-props [data-tip]"); if (el && !el.closest(".sk-sec-body") && e.target.matches(":focus-visible")) show(el); else hide(); });
+    document.addEventListener("pointerdown", function (e) { muted = e.target.closest && e.target.closest("#sk-tbar [data-tip], #sk-props [data-tip]"); hide(); }, true); window.addEventListener("scroll", hide, true);
   })();
   $("sk-swatches").innerHTML = COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-color="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("");
   $("sk-widths").innerHTML = WIDTHS.map(function (w) { return '<button type="button" class="sk-chip" data-w="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("");
@@ -1826,8 +1827,8 @@
   })();
   function iconProps(pe) {
     if (isMob()) return;
-    Array.prototype.forEach.call(pe.querySelectorAll("button[data-act]"), function (b) { var k = b.dataset.act.replace(/^g(?=del|lock|unlock)/, ""); if (!PI[k] || b.dataset.ib) return; var t = b.textContent.trim(); b.dataset.ib = "1"; b.title = !b.title ? t : b.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? b.title : t + ": " + b.title; b.setAttribute("aria-label", t); b.innerHTML = PI[k]; b.classList.add("sk-ibtn", "sk-pib"); if (k === "del") b.classList.add("sk-pdel"); });
-    Array.prototype.forEach.call(pe.querySelectorAll("label.sk-check"), function (l) { var cb = l.querySelector('input[type="checkbox"]'); if (!cb || !PI[cb.id] || l.dataset.ib) return; var t = l.textContent.trim(); l.dataset.ib = "1"; l.title = t; cb.setAttribute("aria-label", t); Array.prototype.slice.call(l.childNodes).forEach(function (n) { if (n.nodeType === 3) l.removeChild(n); }); l.insertAdjacentHTML("beforeend", PI[cb.id]); l.classList.add("sk-picheck"); });
+    Array.prototype.forEach.call(pe.querySelectorAll("button[data-act]"), function (b) { var k = b.dataset.act.replace(/^g(?=del|lock|unlock)/, ""); if (!PI[k] || b.dataset.ib) return; var t = b.textContent.trim(); b.dataset.ib = "1"; b.dataset.tip = !b.title ? t : b.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? b.title : t + ": " + b.title; b.removeAttribute("title"); b.setAttribute("aria-label", t); b.innerHTML = PI[k]; b.classList.add("sk-ibtn", "sk-pib"); if (k === "del") b.classList.add("sk-pdel"); });
+    Array.prototype.forEach.call(pe.querySelectorAll("label.sk-check"), function (l) { var cb = l.querySelector('input[type="checkbox"]'); if (!cb || !PI[cb.id] || l.dataset.ib) return; var t = l.textContent.trim(); l.dataset.ib = "1"; l.dataset.tip = l.title ? (l.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? l.title : t + ": " + l.title) : t; l.removeAttribute("title"); cb.setAttribute("aria-label", t); Array.prototype.slice.call(l.childNodes).forEach(function (n) { if (n.nodeType === 3) l.removeChild(n); }); l.insertAdjacentHTML("beforeend", PI[cb.id]); l.classList.add("sk-picheck"); });
   }
   function renderProps() { updateCtx(); renderProps0(); var pe = $("sk-props"); iconProps(pe); if (!pe.innerHTML) pe.innerHTML = '<span class="sk-props-none">Nothing selected. Click an item to change it, or drag a box round several.</span>'; pe.hidden = false; var hn = $("sk-hint"); if (hn) { hn.textContent = HINTS[tool[mode]] || ""; hn.title = hn.textContent; } if (window.innerWidth > 1000) fitSheet(); }
   function renderProps0() {
@@ -1844,7 +1845,7 @@
         (lk ? (doc().lockDraw ? "The drawing is locked." : "Some of these are locked.") : grp ? "Click a part again to edit just that part." : "Drag any of them to move them all. Colour, weight and line type apply to all of them.") + "</span>" +
         (lk ? (doc().lockDraw ? "" : '<button type="button" class="sk-btn" data-act="gunlock">Unlock</button>') :
           (grp ? '<button type="button" class="sk-btn" data-act="ungroup">Ungroup</button>' : '<button type="button" class="sk-btn" data-act="group">Group</button>') +
-          ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Ctrl+D">Duplicate</button><button type="button" class="sk-btn" data-act="glock">Lock</button><button type="button" class="sk-btn danger" data-act="gdel">Delete</button>');
+          ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="glock">Lock</button><button type="button" class="sk-btn danger" data-act="gdel">Delete</button>');
       return;
     }
     if (!it) { p.innerHTML = ""; return; }
@@ -1900,7 +1901,7 @@
     }
     if (it.type === "image") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + '</span><button type="button" class="sk-btn" data-act="mklabel">Label area</button>'; }
-    h += ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Ctrl+D">Duplicate</button><button type="button" class="sk-btn" data-act="lock" title="Stop this item being moved by accident">Lock</button><button type="button" class="sk-btn danger" data-act="del">Delete</button>';
+    h += ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="lock" title="Stop this item being moved by accident">Lock</button><button type="button" class="sk-btn danger" data-act="del">Delete</button>';
     p.innerHTML = h;
     if ($("skp-kind")) $("skp-kind").value = it.kind;
   }
