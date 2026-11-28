@@ -307,7 +307,9 @@
 
   /* ---------- Drawing helpers ---------- */
   var mctx = document.createElement("canvas").getContext("2d");
-  function tw(s, sz, bold) { mctx.font = (bold ? "bold " : "") + sz + "px Arial, Helvetica, sans-serif"; return mctx.measureText(s).width; }
+  /* "All text in capitals": the words are kept as typed and shown in capitals, so it can be switched back */
+  function cap(s) { var d; try { d = doc(); } catch (e) {} return d && d.caps ? String(s).toUpperCase() : s; }
+  function tw(s, sz, bold) { s = cap(s); mctx.font = (bold ? "bold " : "") + sz + "px Arial, Helvetica, sans-serif"; return mctx.measureText(s).width; }
   function dash(ls, w) {
     var b = Math.max(w, 1.5);
     var d = { dashed: [5, 3], dashdot: [8, 3, 0.01, 3], dotted: [0.01, 2.4], centre: [14, 3, 3, 3] }[ls];
@@ -333,7 +335,7 @@
   }
   function arrow(x1, y1, x2, y2, c, w, s) { var L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L; s = s || 12; return ln(x1, y1, x2 - ux * s * 0.8, y2 - uy * s * 0.8, c, w) + head(x2, y2, ux, uy, c, s); }
   function r3(v) { return Math.round(v * 1000) / 1000; }
-  function txt(x, y, s, c, sz, anchor, extra) { return '<text x="' + r1(x) + '" y="' + r1(y) + '" font-family="' + FONT + '" font-size="' + (sz || 14) + '" fill="' + c + '" text-anchor="' + (anchor || "start") + '"' + (extra || "") + ">" + esc(s) + "</text>"; }
+  function txt(x, y, s, c, sz, anchor, extra) { return '<text x="' + r1(x) + '" y="' + r1(y) + '" font-family="' + FONT + '" font-size="' + (sz || 14) + '" fill="' + c + '" text-anchor="' + (anchor || "start") + '"' + (extra || "") + ">" + esc(cap(s)) + "</text>"; }
   function smooth(pts) {
     if (!pts.length) return "";
     if (pts.length === 1) return "M" + pts[0][0] + " " + pts[0][1] + "l0.01 0";
@@ -495,7 +497,7 @@
         var sz = it.size || 18, ls = String(it.text || "").split("\n"), mw = 0;
         if (it.mask !== false || it.border) ls.forEach(function (l) { mw = Math.max(mw, tw(l, sz, it.bold)); });
         var bp = it.border ? 6 : 4; /* a border sits a little further out than the plain mask */
-        return (it.mask !== false || it.border ? '<rect x="' + r1(it.x - bp) + '" y="' + r1(it.y - bp + 2) + '" width="' + r1(mw + 2 * bp) + '" height="' + r1(ls.length * sz * 1.25 + 2 * bp - 4) + '" fill="' + (it.mask !== false ? "#fff" : "none") + '"' + (it.border ? ' stroke="' + c + '" stroke-width="' + r1(Math.max(1, sz / 14)) + '"' : "") + "/>" : "") + '<text font-family="' + FONT + '" font-size="' + sz + '" fill="' + c + '"' + (it.bold ? ' font-weight="bold"' : "") + ">" + ls.map(function (l, j) { return '<tspan x="' + it.x + '" y="' + r1(it.y + sz * 0.85 + j * sz * 1.25) + '">' + (esc(l) || " ") + "</tspan>"; }).join("") + "</text>";
+        return (it.mask !== false || it.border ? '<rect x="' + r1(it.x - bp) + '" y="' + r1(it.y - bp + 2) + '" width="' + r1(mw + 2 * bp) + '" height="' + r1(ls.length * sz * 1.25 + 2 * bp - 4) + '" fill="' + (it.mask !== false ? "#fff" : "none") + '"' + (it.border ? ' stroke="' + c + '" stroke-width="' + r1(Math.max(1, sz / 14)) + '"' : "") + "/>" : "") + '<text font-family="' + FONT + '" font-size="' + sz + '" fill="' + c + '"' + (it.bold ? ' font-weight="bold"' : "") + ">" + ls.map(function (l, j) { return '<tspan x="' + it.x + '" y="' + r1(it.y + sz * 0.85 + j * sz * 1.25) + '">' + (esc(cap(l)) || " ") + "</tspan>"; }).join("") + "</text>";
       case "arrow": return arrow(it.x1, it.y1, it.x2, it.y2, c, it.w, it.ah || Math.max(11, it.w * 4)).replace("<line ", "<line" + dash(it.ls, it.w) + " ");
       case "rect": return '<rect x="' + Math.min(it.x1, it.x2) + '" y="' + Math.min(it.y1, it.y2) + '" width="' + r1(Math.abs(it.x2 - it.x1)) + '" height="' + r1(Math.abs(it.y2 - it.y1)) + '" fill="' + (it.fill ? "#fff" : "none") + '" stroke="' + c + '" stroke-width="' + it.w + '" stroke-linejoin="round"' + dash(it.ls, it.w) + "/>";
       case "circle": return '<circle cx="' + it.x1 + '" cy="' + it.y1 + '" r="' + r1(Math.hypot(it.x2 - it.x1, it.y2 - it.y1)) + '" fill="' + (it.fill || "none") + '" stroke="' + c + '" stroke-width="' + it.w + '"' + dash(it.ls, it.w) + "/>";
@@ -634,8 +636,8 @@
     if (it.lab !== false) { var nm = (FIG.filter(function (f) { return f[0] === kd; })[0] || [0, ""])[1].replace(/ \((plan|elevation|profile)(, for sections)?\)/, "").replace(/, outriggers out/, ""), ext = FIGE[kd] || [1, 1]; o += txt(x + (ext[2] || 0) * u, y + (ext[1] / 2 - (ext[3] || 0)) * u + 12, nm, c, 9, "middle", ' stroke="#fff" stroke-width="3" paint-order="stroke"'); }
     return o;
   }
-  /* the trunk in plan: a dot, or a circle at its true diameter when one is set */
-  function trunkStr(it, x, y, r0, c, sw) { return it.tr ? '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(it.tr) + '" fill="#fff" stroke="' + c + '" stroke-width="' + r1(sw) + '"/>' : '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(Math.max(2, r0)) + '" fill="' + c + '"/>'; }
+  /* the trunk in plan: a dot, or a solid circle at its true diameter when one is set */
+  function trunkStr(it, x, y, r0, c, sw) { return it.tr ? '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(it.tr) + '" fill="' + c + '" stroke="' + c + '" stroke-width="' + r1(sw) + '"/>' : '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(Math.max(2, r0)) + '" fill="' + c + '"/>'; }
   /* The planting list shows each stamp as a small picture: the select stays (hidden) and holds the value. */
   var vegPrev = null;
   function vegPreviews() {
@@ -702,8 +704,8 @@
       for (i = 0; i < tn; i++) { var rr = R * 0.85 * Math.sqrt(rnd()), aa = rnd() * Math.PI * 2, tx = x + Math.cos(aa) * rr, ty = y + Math.sin(aa) * rr; dd += "M" + r1(tx - t2 * 0.6) + " " + r1(ty - t2) + "L" + r1(tx) + " " + r1(ty) + "L" + r1(tx + t2 * 0.6) + " " + r1(ty - t2); }
       o += '<path d="' + dd + '"' + S0 + ' stroke-width="' + r1(sw * 0.7) + '"/>';
     } else if (kind === "treel") { /* (x, y) is the foot of the trunk */
-      var cy2 = y - R * 1.9, th = it.tr ? Math.min(it.tr, R * 0.6) : R * 0.09, tt = th * 0.7; /* trunk half-width at the foot and where it meets the canopy */
-      o += '<path d="M' + r1(x - th) + " " + r1(y) + "Q" + r1(x - tt * 0.9) + " " + r1(y - R * 0.6) + " " + r1(x - tt) + " " + r1(y - R * 1.2) + "M" + r1(x + th) + " " + r1(y) + "Q" + r1(x + tt * 0.9) + " " + r1(y - R * 0.6) + " " + r1(x + tt) + " " + r1(y - R * 1.2) + '"' + S0 + "/>";
+      var cy2 = y - R * 1.9, th = it.tr ? Math.min(it.tr, R * 0.6) : R * 0.09, tt = th * 0.4; /* trunk half-width at the foot and where it meets the canopy: it tapers up the tree */
+      o += '<path d="M' + r1(x - th) + " " + r1(y) + "Q" + r1(x - tt * 1.1) + " " + r1(y - R * 0.35) + " " + r1(x - tt) + " " + r1(y - R * 1.2) + "L" + r1(x + tt) + " " + r1(y - R * 1.2) + "Q" + r1(x + tt * 1.1) + " " + r1(y - R * 0.35) + " " + r1(x + th) + " " + r1(y) + 'Z" fill="' + c + '" stroke="' + c + '" stroke-width="' + r1(sw) + '" stroke-linejoin="round"/>'; /* a solid trunk */
       o += '<path d="' + vegBlob(x, cy2, R, R * 1.05, Math.max(10, Math.round(R / 7)), rnd, 1.15) + '"' + F + "/>";
       o += '<path d="M' + r1(x) + " " + r1(y - R * 1.1) + "L" + r1(x) + " " + r1(cy2 - R * 0.2) + "M" + r1(x) + " " + r1(cy2 + R * 0.3) + "L" + r1(x - R * 0.45) + " " + r1(cy2 - R * 0.15) + "M" + r1(x) + " " + r1(cy2 + R * 0.1) + "L" + r1(x + R * 0.5) + " " + r1(cy2 - R * 0.3) + '"' + S0 + ' stroke-width="' + r1(sw * 0.7) + '"/>';
       o += '<path d="M' + r1(x - R * 0.5) + " " + r1(y) + "L" + r1(x + R * 0.5) + " " + r1(y) + '"' + S0 + "/>";
@@ -954,8 +956,8 @@
       '<span class="sk-layers"><span class="sk-lab">Layers</span>' +
         '<span class="sk-laytogs" id="sk-laytogs">' +
         '<label class="sk-check sk-ltog" title="Show the drawing"><input type="checkbox" id="sk-show-draw">' + LTI.eye + '<span>Drawing</span></label><label class="sk-check sk-ltog" title="Lock the drawing so nothing on it can be picked or moved"><input type="checkbox" id="sk-lock-draw">' + LTI.lock + '<span>Lock drawing</span></label>' +
-        '<label class="sk-check sk-ltog" title="Show the traced image (underlay)"><input type="checkbox" id="sk-show-under">' + LTI.img + '<span>Underlay</span></label><label class="sk-check sk-ltog" title="Lock the underlay image"><input type="checkbox" id="sk-lock-under">' + LTI.lock + '<span>Lock underlay</span></label></span>' +
-        '<button type="button" class="sk-btn sk-icbtn" id="sk-img-btn" title="Add image to trace"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="14" height="14" rx="2"/><circle cx="8" cy="10" r="1.5"/><path d="M3 17l4-4 3 3 3-3 4 4M20 3v6M17 6h6"/></svg><span>Add image to trace</span></button><input type="file" id="sk-img" accept="image/*" hidden><input type="file" id="sk-img2" accept="image/*" hidden>' +
+        '<label class="sk-check sk-ltog" title="Show the xref (the image you trace over)"><input type="checkbox" id="sk-show-under">' + LTI.img + '<span>Xref</span></label><label class="sk-check sk-ltog" title="Lock the xref image"><input type="checkbox" id="sk-lock-under">' + LTI.lock + '<span>Lock xref</span></label></span>' +
+        '<button type="button" class="sk-btn sk-icbtn" id="sk-img-btn" title="Xref: attach an image or plan to trace over. It sits under the drawing and stays in this browser."><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4" stroke-dasharray="2.2 2"/><path d="M15 17.5l2 2 4-4.5"/></svg><span>Xref</span></button><input type="file" id="sk-img" accept="image/*" hidden><input type="file" id="sk-img2" accept="image/*" hidden>' +
         '<label class="sk-check" id="sk-mapshow-l" hidden><input type="checkbox" id="sk-mapshow"> Map</label><button type="button" class="sk-btn" id="sk-map-btn" aria-expanded="false">Map and contours</button></span>' +
     "</div>" +
     '<div class="sk-mappanel" id="sk-mappanel" hidden>' +
@@ -997,7 +999,7 @@
     '<div class="sk-stage" id="sk-stage">' +
       '<svg id="sk-svg" xmlns="' + NS + '" role="img" aria-label="Sketch sheet"><defs id="sk-defs"></defs><rect id="sk-bg" fill="#fff"/><g id="sk-mapg" pointer-events="none"></g><g id="sk-under"></g><g id="sk-gridg"></g><g id="sk-content"></g><g id="sk-frame"></g><g id="sk-warng"></g><g id="sk-live"></g><g id="sk-ui"></g><g id="sk-snapg" pointer-events="none"></g></svg>' +
       '<input type="text" id="sk-tb-edit" class="sk-tb-edit" spellcheck="true" lang="en-GB" hidden aria-label="Title block field">' +
-      '<div class="sk-drop" id="sk-drop" hidden>Drop the image to trace over it</div>' +
+      '<div class="sk-drop" id="sk-drop" hidden>Drop the image to add it as an xref</div>' +
       '<aside class="sk-warnbar" id="sk-warnbar" aria-label="Drawing checklist warnings" hidden></aside>' +
     "</div>" +
     '<div class="sk-props" id="sk-props" aria-live="polite"></div>' +
@@ -1068,7 +1070,7 @@
       if (it.type === "hatch") pats[patId(it.pat, it.c, it.ps, it.ha)] = patDef(it.pat, it.c, it.ps, it.ha);
       if (it.type === "inset") s += forExport ? insetBody(it) : '<g pointer-events="none">' + insetBody(it) + "</g>";
       var opA = it.op != null && it.op < 1 ? ' opacity="' + it.op + '"' : "";
-      var rt = rotT(it), dr = rt ? "<g" + rt + ">" + draw(it) + "</g>" : draw(it), ht = locked(it) ? "" : rt ? "<g" + rt + ">" + hit(it) + "</g>" : hit(it);
+      var rt = rotT(it), dr = rt ? "<g" + rt + ">" + draw(it) + "</g>" : draw(it), ht = rt ? "<g" + rt + ">" + hit(it) + "</g>" : hit(it);
       s += forExport ? (opA ? "<g" + opA + ">" + dr + "</g>" : dr) : '<g data-id="' + it.id + '"' + (isOn(it) ? ' class="sk-on"' : "") + '><g class="v"' + opA + ">" + dr + "</g>" + ht + "</g>";
     });
     return { s: s, defs: Object.keys(pats).map(function (p) { return pats[p]; }).join("") };
@@ -1178,6 +1180,8 @@
     if (act && side && r1w) { if (isMob()) { if (act.parentNode !== r1w) r1w.appendChild(act); act.classList.remove("sk-sideacts"); } else { if (act.parentNode !== side) side.appendChild(act); act.classList.add("sk-sideacts"); } }
     var lt = $("sk-laytogs"), ls = app.querySelector(".sk-layers"), tl = $("sk-tblay");
     if (lt && ls && tl) { if (isMob()) { if (lt.parentNode !== ls) ls.insertBefore(lt, ls.children[1] || null); } else if (lt.parentNode !== tl) tl.appendChild(lt); } /* drawing and underlay show / lock: toolbar icons on wide screens */
+    var xb = $("sk-img-btn"); /* Xref: its own button in the toolbar's Utilities on wide screens, back in the layers bar on phones */
+    if (xb && ls && tl) { if (isMob()) { if (xb.parentNode !== ls) ls.insertBefore(xb, $("sk-img")); } else if (xb.parentNode !== tl) tl.appendChild(xb); }
     var sw = $("sk-snapwrap"), gsq = $("sk-gsq"); /* snapping sits with them */
     if (sw && tl && gsq) { if (isMob()) { if (sw.previousElementSibling !== gsq) gsq.parentNode.insertBefore(sw, gsq.nextSibling); } else if (sw.parentNode !== tl) tl.appendChild(sw); }
     var vo = $("sk-viewopts"), vb = $("sk-vbar"), vin = app.querySelector('[data-sec="view"] .sk-sec-in');
@@ -1232,10 +1236,10 @@
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
         : t === "curve" ? '<label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
-        : t === "text" ? '<label class="sk-check"><input type="checkbox" data-tborder' + (style.tborder ? " checked" : "") + "> Border round the text</label>"
+        : t === "text" || t === "leader" ? (t === "text" ? '<label class="sk-check"><input type="checkbox" data-tborder' + (style.tborder ? " checked" : "") + "> Border round the text</label>" : "") + '<label class="sk-check" title="Shows every word on this sheet in capitals, as drawings usually are. What you typed is kept, so you can switch it off again."><input type="checkbox" data-caps' + (doc().caps ? " checked" : "") + "> All text in CAPS</label>"
         : t === "contour" ? '<label class="sk-check">Next level <input type="number" data-clev step="0.1" value="' + (style.clev == null ? 100 : style.clev) + '" style="width:6em"> m</label><label class="sk-check">Step <select data-cstep>' + [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10].map(function (v) { return '<option value="' + v + '"' + ((style.cstep || 0.5) === v ? " selected" : "") + ">" + v + " m</option>"; }).join("") + "</select></label>"
-        : t === "veg" ? '<label class="sk-check" style="margin-right:12px" title="Size of each new stamp: its canopy across for a tree, or its spread. Leave blank to drag each one out.">Canopy diameter <input type="number" data-vcan min="0" step="any" style="width:5.5em" value="' + (style.vcan || "") + '" placeholder="drag"> ' + (measured() ? "m" : "mm") + '</label><label class="sk-check" title="Trees only. Leave blank for a simple dot at the centre.">Trunk diameter <input type="number" data-vtr min="0" step="any" style="width:5em" value="' + (style.vtr || "") + '" placeholder="dot"> ' + (measured() ? "m" : "mm") + "</label>"
-        : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>"
+        : t === "veg" ? '<label class="sk-check" title="Size of each new stamp: its canopy across for a tree, or its spread. Leave blank to drag each one out.">Canopy diameter <input type="number" data-vcan min="0" step="any" style="width:5.5em" value="' + (style.vcan || "") + '" placeholder="drag"> ' + (measured() ? "m" : "mm") + '</label><label class="sk-check" title="Trees only. Leave blank for a simple dot at the centre.">Trunk diameter <input type="number" data-vtr min="0" step="any" style="width:5em" value="' + (style.vtr || "") + '" placeholder="dot"> ' + (measured() ? "m" : "mm") + "</label>"
+        : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" + '<label class="sk-check" title="The name under each figure or vehicle. Changing this sets it for new ones and for all already on this sheet."><input type="checkbox" data-flab' + (style.flab === false ? "" : " checked") + '> Name labels</label>'
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
       md.hidden = !md.innerHTML; figPicker(md.querySelector("[data-fk]"));
@@ -1253,22 +1257,24 @@
       var em = e.target.closest("[data-em]"); if (em) { $("sk-erm").value = em.dataset.em; pop.querySelectorAll("[data-em]").forEach(function (b) { b.setAttribute("aria-pressed", b === em); }); status(em.dataset.em === "part" ? "Drag across a line to rub out just that part of it." : HINTS.eraser); }
       if (dm) { style.dmode = dm.dataset.dm; pop.querySelectorAll("[data-dm]").forEach(function (b) { b.setAttribute("aria-pressed", b === dm); }); status(style.dmode === "ang" ? "Angle: click the end of the first line, then the corner, then the end of the second line." : HINTS.dim); }
     });
-    pop.addEventListener("change", function (e) { if (e.target.matches("[data-vcan], [data-vtr]")) { var vv = parseFloat(e.target.value), vkey = e.target.matches("[data-vcan]") ? "vcan" : "vtr"; if (vv > 0) style[vkey] = vv; else { delete style[vkey]; e.target.value = ""; } }
+    pop.addEventListener("change", function (e) { if (e.target.matches("[data-caps]")) { begin(); if (e.target.checked) doc().caps = true; else delete doc().caps; commit(); renderAll(); renderProps(); status(e.target.checked ? "All text on this sheet is shown in capitals." : "Text is shown as typed."); }
+      if (e.target.matches("[data-flab]")) { style.flab = e.target.checked; var figs = doc().items.filter(function (x) { return x.type === "fig" && !locked(x); }); if (figs.length) { begin(); figs.forEach(function (x) { if (style.flab) delete x.lab; else x.lab = false; }); commit(); renderProps(); } status((style.flab ? "Name labels on" : "Name labels off") + (figs.length ? " for the " + figs.length + " figure" + (figs.length > 1 ? "s" : "") + " on this sheet and new ones." : " for new figures.")); }
+      if (e.target.matches("[data-vcan], [data-vtr]")) { var vv = parseFloat(e.target.value), vkey = e.target.matches("[data-vcan]") ? "vcan" : "vtr"; if (vv > 0) style[vkey] = vv; else { delete style[vkey]; e.target.value = ""; } }
       if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-tborder]")) { style.tborder = e.target.checked; var ti = sel && byId(sel.id); if (ti && ti.type === "text" && !locked(ti)) { begin(); if (style.tborder) ti.border = true; else delete ti.border; commit(); renderProps(); } } if (e.target.matches("[data-clev]") && e.target.value !== "") style.clev = +e.target.value; if (e.target.matches("[data-cstep]")) style.cstep = +e.target.value; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
     document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target))) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
   })();
-  /* Right-click the Drawing or Underlay toggle on the toolbar for its locks: the whole drawing, just text,
-     just notes (leaders), or the underlay. These replace the separate lock buttons. */
+  /* Right-click the Drawing or Xref toggle on the toolbar for its locks: the whole drawing, just text,
+     just notes (leaders), or the xref. These replace the separate lock buttons. */
   (function () {
     var pop = document.createElement("div"); pop.className = "sk-toolpop sk-lockpop"; pop.id = "sk-lockpop"; pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Layer options");
     app.appendChild(pop); var at = null;
     var close = function () { pop.hidden = true; at = null; };
     var row = function (k, label, hint) { return '<label class="sk-check" title="' + hint + '"><input type="checkbox" data-lk="' + k + '"' + (doc()[k] ? " checked" : "") + "> " + label + "</label>"; };
     var open = function (lb, under) {
-      pop.innerHTML = '<div class="sk-toolpop-h"><span>' + (under ? "Underlay" : "Drawing") + '</span><button type="button" class="sk-win-b" data-lp="x" aria-label="Close">×</button></div><div class="sk-lockrows">' +
-        (under ? row("lockUnder", "Lock the underlay", "The traced image can't be picked or moved")
+      pop.innerHTML = '<div class="sk-toolpop-h"><span>' + (under ? "Xref" : "Drawing") + '</span><button type="button" class="sk-win-b" data-lp="x" aria-label="Close">×</button></div><div class="sk-lockrows">' +
+        (under ? row("lockUnder", "Lock the xref", "The xref image can't be picked or moved")
           : row("lockDraw", "Lock everything", "Nothing on the drawing can be picked or moved") + row("lockText", "Lock text", "Text can't be picked, moved or rubbed out") + row("lockNote", "Lock notes (leaders)", "Leader notes can't be picked, moved or rubbed out")) + "</div>";
       pop.hidden = false; at = lb;
       var r = lb.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, x, y;
@@ -1278,7 +1284,7 @@
     $("sk-tbar").addEventListener("contextmenu", function (e) { var lb = e.target.closest("label.sk-ltog"); if (!lb || isMob()) return; var under = !!lb.querySelector("#sk-show-under, #sk-lock-under"); if (!under && !lb.querySelector("#sk-show-draw, #sk-lock-draw")) return; e.preventDefault(); open(lb, under); });
     pop.addEventListener("click", function (e) { if (e.target.closest('[data-lp="x"]')) close(); });
     pop.addEventListener("change", function (e) { var k = e.target.dataset.lk; if (!k) return; doc()[k] = e.target.checked; persist(); if (k === "lockUnder") { if (sel && sel.k === "img") sel = null; } else sel = null; syncControls(); renderProps(); renderAll();
-      status(e.target.checked ? (k === "lockText" ? "Text is locked." : k === "lockNote" ? "Notes are locked." : k === "lockUnder" ? "The underlay is locked." : "The drawing is locked.") + " Right-click the toggle again to unlock." : "Unlocked."); });
+      status(e.target.checked ? (k === "lockText" ? "Text is locked." : k === "lockNote" ? "Notes are locked." : k === "lockUnder" ? "The xref is locked." : "The drawing is locked.") + " Right-click the toggle again to unlock." : "Unlocked."); });
     document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target)) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
   })();
@@ -1603,7 +1609,7 @@
   function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
   function togglePin(id) { var p = pinsFor(mode), i = p.indexOf(id); if (i > -1) { if (p.length > 1) p.splice(i, 1); } else p.push(id); S.pins[mode] = p; persist(); renderTools(); }
   function renderTools() {
-    var tb = function (t, pinUI) { var pinned = pinUI && pinsFor(mode).indexOf(t[0]) > -1; return '<button type="button" class="sk-tool' + (toolLock === t[0] ? " sk-locked" : "") + '" data-tool="' + t[0] + '" aria-pressed="' + (tool[mode] === t[0]) + '" title="' + esc(HINTS[t[0]] + (pinUI ? "" : " Right-click for its colour, width, line type, text size and transparency.")) + '">' + iconSvg(t[0]) + "<span>" + t[1] + "</span>" + (pinUI ? '<span class="sk-pin' + (pinned ? " on" : "") + '" data-pin="' + t[0] + '" role="button" tabindex="0" title="' + (pinned ? "Unpin from" : "Pin to") + ' the tools at the top" aria-label="' + (pinned ? "Unpin " : "Pin ") + t[1] + '">' + (pinned ? "★" : "☆") + "</span>" : "") + "</button>"; };
+    var tb = function (t, pinUI) { var pinned = pinUI && pinsFor(mode).indexOf(t[0]) > -1; return '<button type="button" class="sk-tool' + "" + '" data-tool="' + t[0] + '" aria-pressed="' + (tool[mode] === t[0]) + '" title="' + esc(HINTS[t[0]] + (pinUI ? "" : " Right-click for its colour, width, line type, text size and transparency.")) + '">' + iconSvg(t[0]) + "<span>" + t[1] + "</span>" + (pinUI ? '<span class="sk-pin' + (pinned ? " on" : "") + '" data-pin="' + t[0] + '" role="button" tabindex="0" title="' + (pinned ? "Unpin from" : "Pin to") + ' the tools at the top" aria-label="' + (pinned ? "Unpin " : "Pin ") + t[1] + '">' + (pinned ? "★" : "☆") + "</span>" : "") + "</button>"; };
     var all = TOOLS.free.concat(TOOLS.shapes, TOOLS.kit), byT = {}; all.forEach(function (t) { byT[t[0]] = t; });
     var pins = pinsFor(mode), bar = [];
     TGRP.forEach(function (g) { var inG = g[2].filter(function (id) { return byT[id] && pins.indexOf(id) > -1; }); if (!inG.length) return; bar.push('<span class="sk-tsep" aria-hidden="true">' + g[3] + "</span>"); inG.forEach(function (id) { bar.push(tb(byT[id])); }); });
@@ -1624,6 +1630,7 @@
     return { alltools: S('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'),
       sheet: S('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 17h7"/>'),
       layers: S('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'),
+      "sk-img-btn": S('<path d="M4 7l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4" stroke-dasharray="2.2 2"/><path d="M15 17.5l2 2 4-4.5"/>'),
       "sk-maprefresh": S('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
       "sk-undo": S('<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/>'),
       "sk-redo": S('<path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/>'),
@@ -1642,11 +1649,12 @@
     var wrap = function (el, key) { if (!el || el.dataset.ib) return; el.dataset.ib = "1"; var t = el.textContent.replace(/[\u25BE\u25B8]/g, "").trim(); el.innerHTML = TBI[key] + '<span class="sk-tlab">' + el.innerHTML + "</span>"; tip(el, t); };
     bar.querySelectorAll(".sk-side > details.sk-sec > summary").forEach(function (sm) { var k = sm.parentNode.dataset.sec; if (TBI[k]) wrap(sm, k); });
     ["sk-undo", "sk-redo", "sk-clear", "sk-maprefresh", "sk-fit", "sk-full", "sk-help", "sk-tball"].forEach(function (id) { wrap($(id), id); });
+    var xr = $("sk-img-btn"); if (xr && bar.contains(xr) && !xr.dataset.ib) { xr.dataset.ib = "1"; xr.innerHTML = TBI["sk-img-btn"] + '<span class="sk-tlab">Xref</span>'; tip(xr, "Xref: attach an image or plan to trace over"); }
     var sn = bar.querySelector(".sk-snapmenu > summary"); if (sn) wrap(sn, "snaps");
     var tp = $("sk-tpl"); if (tp && bar.contains(tp)) tip(tp, "Insert a typical detail");
     var head = function (before, t) { if (!before || !before.parentNode || (before.previousElementSibling && before.previousElementSibling.classList.contains("sk-tsep"))) return; var h = document.createElement("span"); h.className = "sk-tsep sk-tsep-x"; h.setAttribute("aria-hidden", "true"); h.textContent = t; before.parentNode.insertBefore(h, before); };
     var side = bar.querySelector(":scope > .sk-side"); if (side) { head(side.querySelector(':scope > details.sk-sec[data-sec="alltools"]'), "Sheet"); head(side.querySelector(":scope > .sk-sideacts"), "Actions"); }
-    var lay = $("sk-tblay"); if (lay && lay.firstElementChild && !lay.querySelector(".sk-tsep")) { var hl = document.createElement("span"); hl.className = "sk-tsep sk-tsep-x"; hl.setAttribute("aria-hidden", "true"); hl.textContent = "Layers"; lay.insertBefore(hl, lay.firstElementChild); }
+    var lay = $("sk-tblay"); if (lay && lay.firstElementChild && !lay.querySelector(".sk-tsep")) { var hl = document.createElement("span"); hl.className = "sk-tsep sk-tsep-x"; hl.setAttribute("aria-hidden", "true"); hl.textContent = "Utilities"; lay.insertBefore(hl, lay.firstElementChild); }
     var ex = $("sk-export"); if (ex) { ex.setAttribute("data-tip", "Export"); ex.removeAttribute("title"); }
   }
   setTimeout(iconBar, 0);
@@ -1660,22 +1668,23 @@
       var t = el.dataset && el.dataset.tool;
       if (t && vis("sk-toolpop") && t === tool[mode]) return true;
       if (t === "legend" && document.querySelector(".sk-legpop")) return true;
-      if (el.matches("label.sk-ltog") && vis("sk-lockpop")) { var h = (document.querySelector("#sk-lockpop .sk-toolpop-h span") || {}).textContent; if (el.querySelector(h === "Underlay" ? "#sk-show-under, #sk-lock-under" : "#sk-show-draw, #sk-lock-draw")) return true; }
+      if (el.matches("label.sk-ltog") && vis("sk-lockpop")) { var h = (document.querySelector("#sk-lockpop .sk-toolpop-h span") || {}).textContent; if (el.querySelector(h === "Xref" ? "#sk-show-under, #sk-lock-under" : "#sk-show-draw, #sk-lock-draw")) return true; }
       return false;
     };
     var show = function (el) {
-      if (isMob() || !el || hasWin(el)) return hide(); var bar = $("sk-tbar"); if (!bar || !bar.contains(el)) return hide();
+      if (isMob() || !el || hasWin(el)) return hide(); var bar = $("sk-tbar"), inProps = $("sk-props") && $("sk-props").contains(el); if (!inProps && (!bar || !bar.contains(el))) return hide();
       if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "sk-tip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
       cur = el; tipEl.textContent = el.getAttribute("data-tip"); tipEl.hidden = false;
       var r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, x, y;
-      if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = r.right + 8; y = r.top + r.height / 2 - h / 2; if (x + w > innerWidth - 4) x = r.left - w - 8; }
+      if (inProps) { x = r.left + r.width / 2 - w / 2; y = r.top - h - 6; if (y < 4) y = r.bottom + 6; } /* selection bar: above the button */
+      else if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = r.right + 8; y = r.top + r.height / 2 - h / 2; if (x + w > innerWidth - 4) x = r.left - w - 8; }
       else { x = r.left + r.width / 2 - w / 2; y = bar.classList.contains("sk-tbar-bottom") ? r.top - h - 6 : r.bottom + 6; }
       tipEl.style.left = Math.max(4, Math.min(innerWidth - w - 4, x)) + "px"; tipEl.style.top = Math.max(4, y) + "px";
     };
     var muted = null; /* the button just clicked: its label stays hidden until the pointer leaves it, so it doesn't sit over the window it opened */
-    document.addEventListener("pointerover", function (e) { var el = e.target.closest && e.target.closest("#sk-tbar [data-tip]"); if (el && el.closest(".sk-sec-body")) el = null; if (el !== muted) muted = null; else el = null; if (el !== cur) { if (el) show(el); else hide(); } });
-    document.addEventListener("focusin", function (e) { var el = e.target.closest && e.target.closest("#sk-tbar [data-tip]"); if (el && !el.closest(".sk-sec-body") && e.target.matches(":focus-visible")) show(el); else hide(); });
-    document.addEventListener("pointerdown", function (e) { muted = e.target.closest && e.target.closest("#sk-tbar [data-tip]"); hide(); }, true); window.addEventListener("scroll", hide, true);
+    document.addEventListener("pointerover", function (e) { var el = e.target.closest && e.target.closest("#sk-tbar [data-tip], #sk-props [data-tip]"); if (el && el.closest(".sk-sec-body")) el = null; if (el !== muted) muted = null; else el = null; if (el !== cur) { if (el) show(el); else hide(); } });
+    document.addEventListener("focusin", function (e) { var el = e.target.closest && e.target.closest("#sk-tbar [data-tip], #sk-props [data-tip]"); if (el && !el.closest(".sk-sec-body") && e.target.matches(":focus-visible")) show(el); else hide(); });
+    document.addEventListener("pointerdown", function (e) { muted = e.target.closest && e.target.closest("#sk-tbar [data-tip], #sk-props [data-tip]"); hide(); }, true); window.addEventListener("scroll", hide, true);
   })();
   $("sk-swatches").innerHTML = COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-color="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("");
   $("sk-widths").innerHTML = WIDTHS.map(function (w) { return '<button type="button" class="sk-chip" data-w="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("");
@@ -1721,10 +1730,7 @@
     if (b.dataset.mode) return setMode(b.dataset.mode);
     if (b.dataset.tool === "image") { $("sk-img2").click(); return; }
     if (b.dataset.tool === "legend") { if (legDlg && legAt) closeLeg(); else openLeg(true); return; }
-    if (b.dataset.tool) { /* a second click on the same tool within 400 ms is a double-click: lock or release it (the buttons are redrawn on each click, so the browser's own dblclick can miss) */
-      var tt = b.dataset.tool, now = Date.now(), dbl = lastToolClick.t === tt && now - lastToolClick.at < 400; lastToolClick = { t: tt, at: dbl ? 0 : now };
-      if (dbl && tt !== "select" && tt !== "xform") { toolLock = toolLock === tt ? null : tt; setTool(tt); status(toolLock ? (HINTS[tt] || "") + " Locked on: double-click it again to release." : "Released: the pointer goes back to Select after each one."); return; }
-      if (toolLock !== tt) toolLock = null; return setTool(tt); }
+    if (b.dataset.tool) { setTool(b.dataset.tool); var tt = b.dataset.tool; if (tt !== "select" && tt !== "xform") status((HINTS[tt] || "") + " It stays on: right-click on the drawing to go back to Select."); return; } /* a tool stays on until you right-click on the drawing */
     if (b.dataset.color) { style.c = b.dataset.color; restyle(function (it) { it.c = style.c; }); syncControls(); return; }
     if (b.dataset.w) { style.w = +b.dataset.w; restyle(function (it) { if ("w" in it) it.w = style.w; }); syncControls(); return; }
     if (b.dataset.paper) { if ((doc().paper || "A4") !== b.dataset.paper) setOrient(null, b.dataset.paper); return; }
@@ -1828,16 +1834,16 @@
   })();
   function iconProps(pe) {
     if (isMob()) return;
-    Array.prototype.forEach.call(pe.querySelectorAll("button[data-act]"), function (b) { var k = b.dataset.act.replace(/^g(?=del|lock|unlock)/, ""); if (!PI[k] || b.dataset.ib) return; var t = b.textContent.trim(); b.dataset.ib = "1"; b.title = !b.title ? t : b.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? b.title : t + ": " + b.title; b.setAttribute("aria-label", t); b.innerHTML = PI[k]; b.classList.add("sk-ibtn", "sk-pib"); if (k === "del") b.classList.add("sk-pdel"); });
-    Array.prototype.forEach.call(pe.querySelectorAll("label.sk-check"), function (l) { var cb = l.querySelector('input[type="checkbox"]'); if (!cb || !PI[cb.id] || l.dataset.ib) return; var t = l.textContent.trim(); l.dataset.ib = "1"; l.title = t; cb.setAttribute("aria-label", t); Array.prototype.slice.call(l.childNodes).forEach(function (n) { if (n.nodeType === 3) l.removeChild(n); }); l.insertAdjacentHTML("beforeend", PI[cb.id]); l.classList.add("sk-picheck"); });
+    Array.prototype.forEach.call(pe.querySelectorAll("button[data-act]"), function (b) { var k = b.dataset.act.replace(/^g(?=del|lock|unlock)/, ""); if (!PI[k] || b.dataset.ib) return; var t = b.textContent.trim(); b.dataset.ib = "1"; b.dataset.tip = !b.title ? t : b.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? b.title : t + ": " + b.title; b.removeAttribute("title"); b.setAttribute("aria-label", t); b.innerHTML = PI[k]; b.classList.add("sk-ibtn", "sk-pib"); if (k === "del") b.classList.add("sk-pdel"); });
+    Array.prototype.forEach.call(pe.querySelectorAll("label.sk-check"), function (l) { var cb = l.querySelector('input[type="checkbox"]'); if (!cb || !PI[cb.id] || l.dataset.ib) return; var t = l.textContent.trim(); l.dataset.ib = "1"; l.dataset.tip = l.title ? (l.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? l.title : t + ": " + l.title) : t; l.removeAttribute("title"); cb.setAttribute("aria-label", t); Array.prototype.slice.call(l.childNodes).forEach(function (n) { if (n.nodeType === 3) l.removeChild(n); }); l.insertAdjacentHTML("beforeend", PI[cb.id]); l.classList.add("sk-picheck"); });
   }
   function renderProps() { updateCtx(); renderProps0(); var pe = $("sk-props"); iconProps(pe); if (!pe.innerHTML) pe.innerHTML = '<span class="sk-props-none">Nothing selected. Click an item to change it, or drag a box round several.</span>'; pe.hidden = false; var hn = $("sk-hint"); if (hn) { hn.textContent = HINTS[tool[mode]] || ""; hn.title = hn.textContent; } if (window.innerWidth > 1000) fitSheet(); }
   function renderProps0() {
     var p = $("sk-props"), it = sel && sel.k === "item" ? byId(sel.id) : null, im = sel && sel.k === "img" ? imgById(sel.id) : null;
     if (im) {
-      p.innerHTML = '<span class="sk-lab">Image</span><label class="sk-check">Opacity <input type="range" id="skp-op" min="0.1" max="1" step="0.05" value="' + (im.op == null ? 0.5 : im.op) + '"></label>' +
+      p.innerHTML = '<span class="sk-lab">Xref</span><label class="sk-check">Opacity <input type="range" id="skp-op" min="0.1" max="1" step="0.05" value="' + (im.op == null ? 0.5 : im.op) + '"></label>' +
         '<button type="button" class="sk-btn" data-act="irot90">Rotate 90°</button><button type="button" class="sk-btn" data-act="ireset">Straighten</button><button type="button" class="sk-btn danger" data-act="del">Remove image</button>' +
-        '<span class="small">Drag to move, the square handle to scale, the round one to rotate. Tick "Lock underlay" when it is in place.</span>';
+        '<span class="small">Drag to move, the square handle to scale, the round one to rotate. Tick "Lock xref" when it is in place.</span>';
       return;
     }
     if (isSet()) {
@@ -1846,7 +1852,7 @@
         (lk ? (doc().lockDraw ? "The drawing is locked." : "Some of these are locked.") : grp ? "Click a part again to edit just that part." : "Drag any of them to move them all. Colour, weight and line type apply to all of them.") + "</span>" +
         (lk ? (doc().lockDraw ? "" : '<button type="button" class="sk-btn" data-act="gunlock">Unlock</button>') :
           (grp ? '<button type="button" class="sk-btn" data-act="ungroup">Ungroup</button>' : '<button type="button" class="sk-btn" data-act="group">Group</button>') +
-          ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Ctrl+D">Duplicate</button><button type="button" class="sk-btn" data-act="glock">Lock</button><button type="button" class="sk-btn danger" data-act="gdel">Delete</button>');
+          ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="glock">Lock</button><button type="button" class="sk-btn danger" data-act="gdel">Delete</button>');
       return;
     }
     if (!it) { p.innerHTML = ""; return; }
@@ -1902,7 +1908,7 @@
     }
     if (it.type === "image") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + '</span><button type="button" class="sk-btn" data-act="mklabel">Label area</button>'; }
-    h += ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Ctrl+D">Duplicate</button><button type="button" class="sk-btn" data-act="lock" title="Stop this item being moved by accident">Lock</button><button type="button" class="sk-btn danger" data-act="del">Delete</button>';
+    h += ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="lock" title="Lock it so it cannot be picked or moved by accident. Right-click it to unlock">Lock</button><button type="button" class="sk-btn danger" data-act="del">Delete</button>';
     p.innerHTML = h;
     if ($("skp-kind")) $("skp-kind").value = it.kind;
   }
@@ -2008,7 +2014,7 @@
     else if (a === "flip") { if (it.type === "udl" || it.type === "section" || it.type === "slope") it.side = it.side === -1 ? 1 : -1; else it.o = -(it.o == null ? 30 : it.o); }
     else if (a === "dir") it.dir = it.dir === "ccw" ? "cw" : "ccw";
     else if (a === "detach") it.att = null;
-    else if (a === "lock") it.lock = true;
+    else if (a === "lock") { it.lock = true; status("Locked: it can't be picked or moved now. Right-click it to unlock."); }
     else if (a === "unlock") it.lock = false;
     else if (a === "del") { removeItem(it.id); sel = null; }
     commit(); renderProps();
@@ -2084,15 +2090,15 @@
     if (pts.length >= 3) { var it = addItem(base("hatch", { pts: pts, pat: style.pat, outline: true, w: Math.min(style.w, 4), ls: style.ls })); selectAfterCreate(it); }
   }
   function selectAfterCreate(it) { sel = { k: "item", id: it.id }; renderContent(); renderProps(); backToSelect(); }
-  /* After placing something the pointer goes back to Select. Double-click a tool to keep it on for
-     placing several in a row (it shows a lock); double-click it again, or pick another tool, to release it. */
+  /* A tool stays on after placing something, so you can place several in a row. Right-click on the
+     drawing (away from any window) to go back to Select. */
   var toolLock = null;
-  function backToSelect() { var t = tool[mode]; if (t === "select" || t === "xform" || t === "eraser" || toolLock === t) return; setTool("select"); status("Back to Select. Double-click a tool to keep it on for placing several."); }
+  function backToSelect() { /* tools stay on until a right-click on the drawing */ }
   var lastToolClick = {};
 
   var lastDown = {};
   /* A click on the drawing while a pop-up or window is open only closes it: nothing gets drawn, and the
-     pointer goes back to Select. Checked before the pop-ups' own click-away handlers close them. */
+     tool stays on. Checked before the pop-ups' own click-away handlers close them. */
   var swallowDown = false;
   window.addEventListener("pointerdown", function (e) {
     swallowDown = false; if (e.button !== 0 || !e.target || !e.target.closest || !e.target.closest("#sk-svg")) return;
@@ -2100,7 +2106,7 @@
     var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin && d.dataset.sec !== "alltools"; }); /* a tool picked from All tools is meant to be used straight away */
     if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen || (legDlg && legAt)) swallowDown = true;
   }, true);
-  svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); if (tool[mode] !== "select" && toolLock !== tool[mode]) setTool("select"); return; } /* a tool locked on by double-click stays on: only double-clicking it again releases it */ closeFly(); closeCtx(); if (e.button === 2) return;
+  svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); return; } /* clicking away only closes the pop-up: the tool stays on */ closeFly(); closeCtx(); if (e.button === 2) return;
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
        where you clicked. Detected here because the item is redrawn after the first click, so the browser's
        own dblclick event doesn't reach it. */
@@ -2129,6 +2135,10 @@
     }
     if (t === "select" || t === "xform") {
       var g = e.target.closest("[data-id]"), u = e.target.closest("[data-uid]");
+      if (g && locked(byId(g.dataset.id))) { /* locked items can't be picked with a click: it goes to whatever unlocked item is under them, or starts a drag box. Right-click one to unlock it. */
+        g = null; var under = document.elementsFromPoint(e.clientX, e.clientY);
+        for (var ui = 0; ui < under.length; ui++) { var ug = under[ui].closest && under[ui].closest("[data-id]"); if (ug && gContent.contains(ug) && !locked(byId(ug.dataset.id))) { g = ug; break; } }
+      }
       var add = e.shiftKey || e.ctrlKey || e.metaKey;
       if (g && d.showDraw && add) { /* Shift or Ctrl click adds or removes an item (or its whole group) */
         var ti = byId(g.dataset.id); if (locked(ti) && !locked(selList()[0])) { status("That item is locked."); return; }
@@ -2178,7 +2188,7 @@
       pend = { pts: [[pp.x, pp.y]], cur: pp, poly: true, curve: t === "curve" || t === "contour", cont: t === "contour", pl: t === "line" }; if (t === "line") status("Polyline: click each point, then press Enter or double-click to finish."); renderLive(); return;
     }
     if (t === "veg") { var qv = snapPt(p, { free: true }); drag = { type: "veg0", start: qv, temp: base("veg", { kind: style.veg || "tree", x: r1(qv.x), y: r1(qv.y), r: style.vcan ? r1(measured() ? fromM(style.vcan) / 2 : style.vcan * 2) : 40, sd: String(Math.floor(Math.random() * 1e9)), c: style.c === COLORS[0][0] ? "#2e7d32" : style.c }) }; if (style.vcan) drag.fixed = true; if (style.vtr && /^(tree|conifer|treel)$/.test(drag.temp.kind)) drag.temp.tr = r1(measured() ? fromM(style.vtr) / 2 : style.vtr * 2); drag.temp.id = "vtmp"; renderLive(); return; }
-    if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", { x: qf.x, y: qf.y, kind: style.fig || "personel" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
+    if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", style.flab === false ? { x: qf.x, y: qf.y, kind: style.fig || "personel", lab: false } : { x: qf.x, y: qf.y, kind: style.fig || "personel" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
     if (t === "clab") { var cf = nearContour(p); if (!cf) { status("Click on a contour line to label it there."); return; } selectAfterCreate(addItem(base("clab", { x: r1(cf.x), y: r1(cf.y), ang: r1(cf.ang), lev: cf.lev, c: cf.c, fs: style.fs && style.fs !== 14 ? style.fs : 11 }))); status("Labelled at " + fmtLev(cf.lev) + " m. Drag the label to move it along the contour."); return; }
     if (t === "north" || t === "wl") { var qn = snapPt(p, { free: t === "wl" ? false : true }); var sn = addItem(base(t, t === "north" ? { x: qn.x, y: qn.y, rot: doc().map && doc().map.rot ? (doc().map.rot + 360) % 360 : 0, s: 1 } : { x: qn.x, y: qn.y, s: 1, label: "WL ___ m AOD" })); selectAfterCreate(sn); if (t === "wl") setTimeout(function () { var el = $("skp-label"); if (el) { el.focus({ preventScroll: true }); el.select(); } }, 0); else { begin(); drag = { type: "move", orig: clone(sn), start: p }; } return; }
     if (DRAG2[t]) {
@@ -2382,7 +2392,7 @@
     }
   });
 
-  /* ---------- Image underlay ---------- */
+  /* ---------- Xref (image under the drawing) ---------- */
   function addImageFile(file, asItem) {
     if (!file || !/^image\//.test(file.type)) { status("That file isn't an image."); return; }
     var fr = new FileReader();
@@ -2402,7 +2412,7 @@
         var im = { id: newId("u"), src: src, x: r1(G.inner.x + G.inner.w / 2), y: r1(G.inner.y + G.inner.h / 2), w: r1(cw * f), h: r1(ch * f), rot: 0, op: 0.5 };
         begin(); doc().under.push(im); doc().showUnder = true; doc().lockUnder = false; commit();
         setTool("select"); sel = { k: "img", id: im.id }; renderUI(); renderProps();
-        status("Image added behind the drawing. It stays in this browser and isn't uploaded.");
+        status("Xref added behind the drawing. Drag to place it, then tick Lock xref. It stays in this browser and isn't uploaded.");
       };
       img.onerror = function () { status("Couldn't read that image."); };
       img.src = fr.result;
@@ -3525,7 +3535,7 @@
     Object.keys(layers).forEach(function (L) { tb.push("0", "LAYER", "2", L, "70", "0", "62", L === "SK-WATERMARK" ? "9" : L === "SK-HATCH" || L === "SK-HATCH-BOUNDARY" ? "8" : "7", "6", "CONTINUOUS"); });
     tb.push("0", "ENDTAB", "0", "TABLE", "2", "STYLE", "70", "1", "0", "STYLE", "2", "STANDARD", "70", "0", "40", "0", "41", "1", "50", "0", "71", "0", "42", "2.5", "3", "txt", "4", "", "0", "ENDTAB", "0", "ENDSEC");
     var all = hd.concat(tb, ["0", "SECTION", "2", "ENTITIES"], out, ["0", "ENDSEC", "0", "EOF"]);
-    var note = (d.map && d.map.osm !== false ? "The " + (d.map.base === "sat" ? "satellite" : "OpenStreetMap") + " backdrop isn't included in the DXF. " : "") + "DXF saved: " + n + " objects on " + Object.keys(layers).length + " layers, in millimetres " + (d.dscale ? "at true size (1:" + N + ")." : "at paper size (the sketch is not to scale).") + " Line weights, images and the underlay aren't included." + (insetSkipped ? " Detail windows go in as their frame and title only." : "") + (skipped ? " Concrete, sand, granular and solid hatches come out as their boundary only." : "");
+    var note = (d.map && d.map.osm !== false ? "The " + (d.map.base === "sat" ? "satellite" : "OpenStreetMap") + " backdrop isn't included in the DXF. " : "") + "DXF saved: " + n + " objects on " + Object.keys(layers).length + " layers, in millimetres " + (d.dscale ? "at true size (1:" + N + ")." : "at paper size (the sketch is not to scale).") + " Line weights, images and the xref aren't included." + (insetSkipped ? " Detail windows go in as their frame and title only." : "") + (skipped ? " Concrete, sand, granular and solid hatches come out as their boundary only." : "");
     return { text: all.join("\r\n") + "\r\n", note: note, count: n };
   }
 
@@ -3706,7 +3716,7 @@
   $("sk-tpl").addEventListener("change", function () { var v = this.value; this.value = ""; if (v !== "") insertTemplate(+v); });
 
   /* Other tools (for example the manhole generator) can send a finished SVG detail here.
-     It lands on the underlay layer as an image, sized from its viewBox in paper millimetres. */
+     It lands on the xref layer as an image, sized from its viewBox in paper millimetres. */
   function importDetail(o) {
     if (!o || !o.svg) return false;
     var m = /viewBox="\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(o.svg), G = geo();
@@ -3719,7 +3729,7 @@
     commit();
     if (location.hash !== "#sketch") location.hash = "#sketch";
     tool[mode] = "select"; renderTools(); sel = { k: "img", id: im.id }; renderUI(); renderProps();
-    status((o.title || "Detail") + " added to sheet " + (doc().tb.ref || "") + (f < 1 ? ", scaled to fit the sheet" : o.scale ? " (" + o.scale + ")" : "") + ". Tick \"Lock underlay\" to draw over it.");
+    status((o.title || "Detail") + " added to sheet " + (doc().tb.ref || "") + (f < 1 ? ", scaled to fit the sheet" : o.scale ? " (" + o.scale + ")" : "") + ". Tick \"Lock xref\" to draw over it.");
     return true;
   }
 
@@ -3729,8 +3739,8 @@
   var ctxEl = null;
   function closeCtx() { if (ctxEl) { ctxEl.remove(); ctxEl = null; } }
   function ctxMenu(e) {
-    if (tool[mode] !== "select" && e.type === "contextmenu" && !mapMode) { /* right-click with a drawing tool: finish what's in hand and go back to Select, unless the tool is locked on */
-      e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; var wasLocked = toolLock === tool[mode]; toolLock = null; setTool("select"); status(wasLocked ? "Released. Back to Select." : "Back to Select."); return; /* right-click away also releases a tool locked on by double-click */
+    if (tool[mode] !== "select" && e.type === "contextmenu" && !mapMode) { /* right-click on the drawing with a tool on: finish what's in hand and go back to Select */
+      e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; setTool("select"); status("Back to Select."); return;
     }
     var g = e.target.closest && e.target.closest("[data-id]"), it = g && svg.contains(g) ? byId(g.dataset.id) : null;
     if (it && selList().indexOf(it) < 0) setSel([it]);
@@ -3867,11 +3877,11 @@
     [null, "Welcome to the sketch pad", "A quick look round in a few steps. Skip it any time, and reopen it from the ? button in the toolbar."],
     ["#sk-tools", "Draw with the tools", "Pick a tool from the toolbar. Point at an icon to see its name. Tools are grouped: lines, shapes and fills, text and dimensions, objects and symbols."],
     ["#sk-tools", "Right-click a tool for formatting", "Right-click any tool on the toolbar to open its formatting: colour, weight, line type, text size and transparency, and its mode, such as polyline, angle dimension or erasing part of a line. Right-click the sheet to go back to Select. Double-click anything you've drawn to change it."],
-    ["#sk-tools", "Double-click to keep a tool on", "Normally the pointer goes back to Select after each thing you place. Double-click a tool to pin it on, so you can place several in a row. It shows a lock. Double-click it again, or pick another tool, to release it."],
-    ['#sk-tblay', "Layers and locks", "Hide or show the drawing and the traced image with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes."],
+    ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
+    ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button attaches an image or plan to trace over."],
     ['.sk-side > details.sk-sec[data-sec="alltools"] > summary', "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Snaps chooses which. Hold Alt to draw freely."],
-    ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Trace over a photo, or place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
+    ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
     ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss."],
     ["#sk-export", "Export", "Save as PNG, JPEG, SVG, PDF or DXF for CAD. Your drawing stays in this browser: nothing is uploaded."]
