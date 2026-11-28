@@ -2971,10 +2971,21 @@
     mapStatus((auto ? "The sketch was not to scale, so it is now 1:500; change the scale to zoom the map. " : "") + "Map centred on " + d.map.e + ", " + d.map.n + ".");
     if (d.map.cont !== false) { if (d.map.csrc !== "file") fetchContours(); } refreshLayers();
   }
+  /* When contours can't be made at the drawing scale, say so where it can't be missed, with a way to change it. */
+  var scaleAlertEl = null;
+  function scaleAlert(msg) {
+    if (!scaleAlertEl) {
+      scaleAlertEl = document.createElement("div"); scaleAlertEl.className = "sk-alert"; scaleAlertEl.setAttribute("role", "alert"); $("sk-stage").appendChild(scaleAlertEl);
+      scaleAlertEl.addEventListener("click", function (e) { var a = e.target.closest("[data-sa]"); if (!a) return; scaleAlertEl.hidden = true; if (a.dataset.sa === "go") { var ds = $("sk-dscale"); if (ds) { ds.focus(); ds.classList.add("sk-flash"); setTimeout(function () { ds.classList.remove("sk-flash"); }, 1600); try { ds.showPicker(); } catch (er) {} } } });
+      $("sk-dscale").addEventListener("change", function () { scaleAlertEl.hidden = true; });
+    }
+    scaleAlertEl.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><span><b>Contours not drawn.</b> ' + msg + '</span><button type="button" class="btn" data-sa="go">Change scale</button><button type="button" class="sk-win-b" data-sa="x" aria-label="Dismiss">×</button>';
+    scaleAlertEl.hidden = false; mapStatus("Contours not drawn. " + msg);
+  }
   function fetchContours(cb) {
-    var d = doc(), m = d.map, F = mapFrame(); if (!m) return; if (!d.dscale) { mapStatus("Set a drawing scale in Sheet first (it's on NTS): contours need the map at a scale."); return; }
+    var d = doc(), m = d.map, F = mapFrame(); if (!m) return; if (!d.dscale) { scaleAlert("The drawing is set to Not to scale, and LiDAR contours need a scale. Pick one, such as 1:500 or 1:1250, in Scale along the bottom."); return; }
     var CM = mapClipM(), Wm = CM.x1 - CM.x0, Hm = CM.y1 - CM.y0, mcx = (CM.x0 + CM.x1) / 2, mcy = (CM.y0 + CM.y1) / 2;
-    if (Math.max(Wm, Hm) > 30000) { mapStatus("The sheet covers more than 30 km at this scale, too much LiDAR to fetch. Pick a larger scale (smaller number) for contours."); return; }
+    if (Math.max(Wm, Hm) > 30000) { scaleAlert("At 1:" + d.dscale.toLocaleString("en-GB") + " the sheet covers " + Math.round(Math.max(Wm, Hm) / 1000) + " km, more LiDAR than can be fetched (30 km at most). Pick a larger scale, a smaller number such as 1:" + (SCALES.filter(function (n) { return n < d.dscale && (Math.max(Wm, Hm) * n / d.dscale) <= 30000; }).pop() || 2500).toLocaleString("en-GB") + ", in Scale along the bottom."); return; }
     /* about 300 cells across the sheet: 1 m LiDAR on small areas, thinned to a round spacing (2, 5, 10, 20, 50 or 100 m) on big ones */
     var cell = [1, 2, 5, 10, 20, 50, 100].filter(function (c0) { return c0 >= Math.max(Wm, Hm) / 300; })[0] || 100, x0 = Math.floor(mcx - Wm / 2 - cell), y0 = Math.floor(mcy - Hm / 2 - cell), nx = Math.ceil((Wm + 2 * cell) / cell), ny = Math.ceil((Hm + 2 * cell) / cell);
     var R = RO(), url = R.EA_WCS + "?service=WCS&version=2.0.1&request=GetCoverage&coverageId=" + R.EA_COVERAGE + "&subset=E(" + x0 + "," + (x0 + nx * cell) + ")&subset=N(" + y0 + "," + (y0 + ny * cell) + ")&scaleSize=i(" + nx + "),j(" + ny + ")&format=text%2Fplain";
