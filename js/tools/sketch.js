@@ -66,7 +66,7 @@
     free: [["select", "Select"], ["pen", "Pen"], ["eraser", "Eraser"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["dim", "Dimension"]],
     struct: [["select", "Select"], ["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"], ["dim", "Dimension"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["eraser", "Eraser"]],
     kit: [["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"]], /* beam and frame diagram kit, a group in All tools */
-    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "Scale figure"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
+    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
   var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
@@ -91,7 +91,7 @@
     rect: "Drag from one corner to the opposite corner.",
     circle: "Press on the centre and drag out to the radius.",
     curve: "Click points along the curve; it bends smoothly through them. Press Enter or double-click to finish, or click the first point to close it.",
-    fig: "Click to place a person, car or item of plant at true size for the drawing scale. Pick which one in its options. Sizes are typical: check the machine you'll actually use.",
+    fig: "Click to place a person, car or item of plant at true size for the drawing scale. Right-click the tool to pick which one: people, cars, vans, excavators, a backhoe loader, roller, dumper, lorries, a mixer truck, telehandler and crane, in plan or profile. Sizes are typical: check the machine you'll actually use.",
     poly: "Click each corner, then click the first point again (or press Enter, or double-click) to close the shape.",
     section: "Drag along the line of the cut. Arrows show the viewing direction; Flip side turns them round and you can set the letter.",
     veg: "Pick tree, bush, grass or planting above, then click to place one or drag to size it. Drag its square handle to resize it later.",
@@ -557,8 +557,8 @@
   }
   /* Scale figures and plant, drawn at true size for the sheet's scale. Sizes are typical, worked out from first
      principles: [length, width, x offset of the box centre, y offset] in metres. */
-  var FIG = [["personel", "Person, 1.75 m (profile, for sections)"], ["person", "Person (plan)"], ["car", "Car, 4.5 × 1.8 m (plan)"], ["exc", "Excavator, 21 t (plan)"], ["dumper", "Dumper, 9 t (plan)"], ["tipper", "Tipper lorry, 8-wheel (plan)"], ["tele", "Telehandler (plan)"], ["crane", "Mobile crane, 50 t, outriggers out (plan)"], ["carel", "Car, 4.5 × 1.5 m (profile)"], ["excel", "Excavator, 21 t (profile)"], ["tipperel", "Tipper lorry, 8-wheel (profile)"]];
-  var FIGE = { person: [0.55, 0.35], personel: [0.6, 1.8, 0, 0.9], car: [4.5, 1.8], exc: [10.2, 3.2, 2.6], dumper: [4.3, 2.3], tipper: [10, 2.55], tele: [6.4, 2.4, 0.75], crane: [11.5, 7.0], carel: [4.5, 1.5, 0, 0.75], excel: [8.3, 3.6, 1.95, 1.8], tipperel: [10, 3.3, 0, 1.65] }; /* profiles: (x, y) is on the ground, at the middle of the wheelbase */
+  var FIG = [["personel", "Person, 1.75 m (profile, for sections)"], ["person", "Person (plan)"], ["car", "Car, 4.5 × 1.8 m (plan)"], ["exc", "Excavator, 21 t (plan)"], ["dumper", "Dumper, 9 t (plan)"], ["tipper", "Tipper lorry, 8-wheel (plan)"], ["tele", "Telehandler (plan)"], ["crane", "Mobile crane, 50 t, outriggers out (plan)"], ["van", "Van, 5.4 × 2.0 m (plan)"], ["miniexc", "Mini excavator, 1.5 t (plan)"], ["midiexc", "Midi excavator, 8 t (plan)"], ["backhoe", "Backhoe loader (plan)"], ["roller", "Roller, single drum (plan)"], ["mixer", "Concrete mixer truck (plan)"], ["carel", "Car, 4.5 × 1.5 m (profile)"], ["excel", "Excavator, 21 t (profile)"], ["tipperel", "Tipper lorry, 8-wheel (profile)"]];
+  var FIGE = { person: [0.55, 0.35], personel: [0.6, 1.8, 0, 0.9], car: [4.5, 1.8], exc: [10.2, 3.2, 2.6], dumper: [4.3, 2.3], tipper: [10, 2.55], tele: [6.4, 2.4, 0.75], crane: [11.5, 7.0], van: [5.4, 2.0], miniexc: [3.0, 1.0, 0.6], midiexc: [5.7, 2.3, 1.2], backhoe: [6.1, 2.35, -0.45], roller: [4.7, 2.15, 0.05], mixer: [9.0, 2.5], carel: [4.5, 1.5, 0, 0.75], excel: [8.3, 3.6, 1.95, 1.8], tipperel: [10, 3.3, 0, 1.65] }; /* profiles: (x, y) is on the ground, at the middle of the wheelbase */
   function figStr(it, c) {
     var u = fromM(1), x = it.x, y = it.y, kd = it.kind || "person", sw = Math.max(0.8, Math.min(2, u * 0.05)), o = "";
     var S = ' fill="none" stroke="' + c + '" stroke-width="' + r1(sw) + '" stroke-linejoin="round" stroke-linecap="round"', F = ' fill="' + c + '" fill-opacity="0.08" stroke="' + c + '" stroke-width="' + r1(sw) + '" stroke-linejoin="round"';
@@ -580,6 +580,17 @@
       o += R(0, 0, 11.5, 2.75, F, 0.2) + R(4.6, 0, 1.6, 2.6, S) + C(-1.2, 0, 1.3, S) + R(1.5, 0, 6.5, 0.7, S);
       [[-3.0, -1], [-3.0, 1], [3.3, -1], [3.3, 1]].forEach(function (q) { o += L([[q[0], q[1] * 1.37], [q[0], q[1] * 3.0]], ds) + R(q[0], q[1] * 3.15, 0.6, 0.6, F); });
     }
+    else if (kd === "van") o += R(0, 0, 5.4, 2.0, F, 0.3) + R(-0.45, 0, 3.6, 1.8, S, 0.1) + L([[1.7, -0.85], [2.0, 0], [1.7, 0.85]]);
+    else if (kd === "miniexc") /* rubber tracks, round house, dozer blade at the back, arm and bucket forward */
+      o += R(0, -0.38, 1.5, 0.24, F) + R(0, 0.38, 1.5, 0.24, F) + C(-0.1, 0, 0.55, F) + R(0.95, 0, 1.7, 0.22, F) + R(1.95, 0, 0.3, 0.45, F) + R(-0.85, 0, 0.15, 1.0, F);
+    else if (kd === "midiexc")
+      o += R(0, -0.9, 2.8, 0.45, F) + R(0, 0.9, 2.8, 0.45, F) + C(-0.2, 0, 1.15, F) + R(0.3, -0.55, 0.8, 0.8, S, 0.1) + R(2.1, 0, 3.0, 0.4, F) + R(3.8, 0, 0.5, 0.9, F) + R(-1.55, 0, 0.2, 2.3, F);
+    else if (kd === "backhoe") /* loader bucket at the front (right), backhoe arm and stabilisers at the back */
+      o += R(0, 0, 3.6, 2.2, F, 0.2) + R(-0.2, 0, 1.6, 1.8, S, 0.1) + R(2.35, 0, 0.5, 2.35, F) + R(-2.5, 0, 1.5, 0.35, F) + R(-3.35, 0, 0.3, 0.7, F) + L([[-1.8, -1.1], [-2.1, -1.6]]) + L([[-1.8, 1.1], [-2.1, 1.6]]) + R(-2.1, -1.6, 0.4, 0.3, F) + R(-2.1, 1.6, 0.4, 0.3, F);
+    else if (kd === "roller") /* smooth drum at the front, tyres at the back */
+      o += R(1.8, 0, 1.2, 2.15, F, 0.1) + R(-0.6, 0, 3.4, 1.9, F, 0.2) + R(-0.5, 0, 1.2, 1.4, S, 0.1) + R(-1.5, -0.85, 1.0, 0.4, F) + R(-1.5, 0.85, 1.0, 0.4, F);
+    else if (kd === "mixer") /* cab at the front (right), drum on the chassis */
+      o += R(3.6, 0, 1.8, 2.5, F, 0.2) + R(-0.9, 0, 7.2, 2.5, S, 0.1) + R(-0.8, 0, 5.6, 2.2, F, 1.0) + L([[-3.6, -0.4], [-3.6, 0.4]]);
     else if (kd === "carel") { /* side view, typical hatchback-to-saloon size */
       o += L([[-2.25, -0.3], [-2.25, -0.85], [-1.0, -0.95], [-0.5, -1.5], [0.9, -1.5], [1.5, -0.95], [2.25, -0.85], [2.25, -0.3], [-2.25, -0.3]], F) + L([[-0.4, -0.98], [-0.25, -1.4], [0.8, -1.4], [1.25, -0.98], [-0.4, -0.98]]) + C(-1.4, -0.32, 0.32) + C(1.4, -0.32, 0.32) + L([[-2.7, 0], [2.7, 0]]);
     } else if (kd === "excel") { /* tracks, house and cab, boom and dipper reaching forward to the bucket */
