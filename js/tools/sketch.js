@@ -1927,7 +1927,16 @@
   var lastToolClick = {};
 
   var lastDown = {};
-  svg.addEventListener("pointerdown", function (e) { closeFly(); closeCtx(); if (e.button === 2) return;
+  /* A click on the drawing while a pop-up or window is open only closes it: nothing gets drawn, and the
+     pointer goes back to Select. Checked before the pop-ups' own click-away handlers close them. */
+  var swallowDown = false;
+  window.addEventListener("pointerdown", function (e) {
+    swallowDown = false; if (e.button !== 0 || !e.target || !e.target.closest || !e.target.closest("#sk-svg")) return;
+    var open = function (id) { var el = $(id); return el && !el.hidden; }, sm = app.querySelector(".sk-snapmenu");
+    var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin; });
+    if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen) swallowDown = true;
+  }, true);
+  svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); if (tool[mode] !== "select") { toolLock = null; setTool("select"); } return; } closeFly(); closeCtx(); if (e.button === 2) return;
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
        where you clicked. Detected here because the item is redrawn after the first click, so the browser's
        own dblclick event doesn't reach it. */
