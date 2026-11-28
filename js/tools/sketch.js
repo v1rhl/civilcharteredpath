@@ -2090,7 +2090,7 @@
 
   var lastDown = {};
   /* A click on the drawing while a pop-up or window is open only closes it: nothing gets drawn, and the
-     pointer goes back to Select. Checked before the pop-ups' own click-away handlers close them. */
+     tool stays on. Checked before the pop-ups' own click-away handlers close them. */
   var swallowDown = false;
   window.addEventListener("pointerdown", function (e) {
     swallowDown = false; if (e.button !== 0 || !e.target || !e.target.closest || !e.target.closest("#sk-svg")) return;
