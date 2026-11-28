@@ -644,6 +644,37 @@
     VEG.forEach(function (v) { var g = vegStr({ kind: v[0], x: 0, y: 0, r: 40, sd: "preview" }, "currentColor"); tmp.innerHTML = "<g>" + g + "</g>"; var bb; try { bb = tmp.firstChild.getBBox(); } catch (e) {} bb = bb && bb.width ? bb : { x: -45, y: -45, width: 90, height: 90 }; var pd = 4, m = Math.max(bb.width, bb.height) + 2 * pd; vegPrev[v[0]] = '<svg viewBox="' + r1(bb.x + bb.width / 2 - m / 2) + " " + r1(bb.y + bb.height / 2 - m / 2) + " " + r1(m) + " " + r1(m) + '" width="34" height="34" aria-hidden="true">' + g + "</svg>"; });
     tmp.remove(); return vegPrev;
   }
+  /* People and vehicles: the list opens with a small drawing of each beside its name */
+  var figPrev = null, figOpen = null;
+  document.addEventListener("pointerdown", function (e) { if (figOpen && !figOpen.list.contains(e.target) && !figOpen.btn.contains(e.target)) { figOpen.close(); figOpen = null; } }, true);
+  function figPreviews() {
+    if (figPrev) return figPrev; figPrev = {};
+    var tmp = document.createElementNS("http://www.w3.org/2000/svg", "svg"); tmp.setAttribute("style", "position:absolute;left:-9999px;top:0;width:400px;height:400px"); document.body.appendChild(tmp);
+    FIG.forEach(function (v) { var g = ""; try { g = figStr({ kind: v[0], x: 0, y: 0, lab: false }, "currentColor"); } catch (e) {} tmp.innerHTML = "<g>" + g + "</g>"; var bb; try { bb = tmp.firstChild.getBBox(); } catch (e) {} bb = bb && bb.width ? bb : { x: -10, y: -10, width: 20, height: 20 }; var m = Math.max(bb.width, bb.height) * 1.08, w2 = Math.max(bb.width, m), h2 = Math.max(bb.height, m);
+      figPrev[v[0]] = '<svg viewBox="' + r1(bb.x + bb.width / 2 - w2 / 2) + " " + r1(bb.y + bb.height / 2 - h2 / 2) + " " + r1(w2) + " " + r1(h2) + '" width="40" height="40" aria-hidden="true" vector-effect="non-scaling-stroke">' + g + "</svg>"; });
+    tmp.remove(); return figPrev;
+  }
+  function figPicker(selEl) {
+    if (!selEl || selEl.dataset.fp) return; selEl.dataset.fp = "1"; selEl.classList.add("sk-vegsel");
+    var P = figPreviews(), btn = document.createElement("button"); btn.type = "button"; btn.className = "sk-figdd"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-label", "Figure");
+    var nm = function (k) { var f = FIG.filter(function (x) { return x[0] === k; })[0] || FIG[0]; return f[1]; };
+    var paint = function () { btn.innerHTML = (P[selEl.value] || "") + "<span>" + nm(selEl.value) + '</span><i aria-hidden="true">▾</i>'; };
+    paint(); selEl.after(btn);
+    var list = null, close = function () { if (list) { list.remove(); list = null; btn.setAttribute("aria-expanded", "false"); } };
+    btn.addEventListener("click", function () {
+      if (list) return close();
+      list = document.createElement("div"); list.className = "sk-figlist"; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "People and vehicles");
+      list.innerHTML = FIG.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + P[v[0]] + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
+      document.body.appendChild(list); btn.setAttribute("aria-expanded", "true");
+      var r = btn.getBoundingClientRect(), lh = list.offsetHeight, lw = list.offsetWidth, top = r.bottom + 4; if (top + lh > innerHeight - 8) top = Math.max(8, r.top - lh - 4);
+      list.style.left = Math.max(8, Math.min(r.left, innerWidth - lw - 8)) + "px"; list.style.top = top + "px";
+      var on = list.querySelector('[aria-selected="true"]'); if (on) on.focus({ preventScroll: true }); if (on) on.scrollIntoView({ block: "nearest" });
+      list.addEventListener("click", function (e) { var b = e.target.closest("[data-fv]"); if (!b) return; selEl.value = b.dataset.fv; close(); paint(); selEl.dispatchEvent(new Event("change", { bubbles: true })); });
+      list.addEventListener("keydown", function (e) { var bs = [].slice.call(list.querySelectorAll("[data-fv]")), i = bs.indexOf(document.activeElement); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = bs[Math.max(0, Math.min(bs.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; if (n) n.focus(); } else if (e.key === "Escape") { e.stopPropagation(); close(); btn.focus(); } });
+    });
+    selEl.addEventListener("change", paint);
+    btn.addEventListener("click", function () { figOpen = list ? { list: list, btn: btn, close: close } : null; });
+  }
   function vegPicker(selEl) {
     if (!selEl) return; var pk = selEl.nextElementSibling && selEl.nextElementSibling.classList.contains("sk-vegpick") ? selEl.nextElementSibling : null, P = vegPreviews();
     if (!pk) { pk = document.createElement("div"); pk.className = "sk-vegpick"; pk.setAttribute("role", "group"); pk.setAttribute("aria-label", "Planting"); selEl.after(pk); selEl.classList.add("sk-vegsel");
@@ -1206,7 +1237,7 @@
         : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>"
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
-      md.hidden = !md.innerHTML;
+      md.hidden = !md.innerHTML; figPicker(md.querySelector("[data-fk]"));
       var r = btn.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, VW = window.innerWidth, VH = window.innerHeight, x, y;
       if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = r.right + 6; y = r.top; }
       else if (bar.classList.contains("sk-tbar-bottom")) { x = r.left; y = r.top - ph - 6; }
@@ -1901,7 +1932,7 @@
     liveEdit("skp-ml", function (it, el) { if (el.checked) it.ml = true; else delete it.ml; if (el.checked && !measured()) status("Set a drawing scale in Page settings to show lengths."); });
     liveEdit("skp-vt", function (it, el) { var v = parseFloat(el.value); if (!(v > 0)) { delete it.tr; return; } it.tr = r1(measured() ? fromM(v) / 2 : v * 4 / 2); });
     liveEdit("skp-vr", function (it, el) { var v = parseFloat(el.value); if (!(v > 0)) return; it.r = r1(measured() ? fromM(v) / 2 : v * 4 / 2); });
-    var fsel = $("skp-fig"); if (fsel) fsel.addEventListener("change", function () { var it = byId(sel.id); if (!it) return; begin(); it.kind = this.value; style.fig = this.value; commit(); renderProps(); });
+    var fsel = $("skp-fig"); if (fsel) figPicker(fsel); if (fsel) fsel.addEventListener("change", function () { var it = byId(sel.id); if (!it) return; begin(); it.kind = this.value; style.fig = this.value; commit(); renderProps(); });
     liveEdit("skp-flab", function (it, el) { it.lab = el.checked; });
     var vsel = $("skp-veg"); if (vsel) vegPicker(vsel); if (vsel) vsel.addEventListener("change", function () { var it = byId(sel.id); if (!it) return; begin(); it.kind = this.value; style.veg = this.value; commit(); renderProps(); });
     liveEdit("skp-mask", function (it, el) { it.mask = el.checked; });
