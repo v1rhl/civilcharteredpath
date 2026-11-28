@@ -954,8 +954,8 @@
       '<span class="sk-layers"><span class="sk-lab">Layers</span>' +
         '<span class="sk-laytogs" id="sk-laytogs">' +
         '<label class="sk-check sk-ltog" title="Show the drawing"><input type="checkbox" id="sk-show-draw">' + LTI.eye + '<span>Drawing</span></label><label class="sk-check sk-ltog" title="Lock the drawing so nothing on it can be picked or moved"><input type="checkbox" id="sk-lock-draw">' + LTI.lock + '<span>Lock drawing</span></label>' +
-        '<label class="sk-check sk-ltog" title="Show the traced image (underlay)"><input type="checkbox" id="sk-show-under">' + LTI.img + '<span>Underlay</span></label><label class="sk-check sk-ltog" title="Lock the underlay image"><input type="checkbox" id="sk-lock-under">' + LTI.lock + '<span>Lock underlay</span></label></span>' +
-        '<button type="button" class="sk-btn sk-icbtn" id="sk-img-btn" title="Add image to trace"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="14" height="14" rx="2"/><circle cx="8" cy="10" r="1.5"/><path d="M3 17l4-4 3 3 3-3 4 4M20 3v6M17 6h6"/></svg><span>Add image to trace</span></button><input type="file" id="sk-img" accept="image/*" hidden><input type="file" id="sk-img2" accept="image/*" hidden>' +
+        '<label class="sk-check sk-ltog" title="Show the xref (the image you trace over)"><input type="checkbox" id="sk-show-under">' + LTI.img + '<span>Xref</span></label><label class="sk-check sk-ltog" title="Lock the xref image"><input type="checkbox" id="sk-lock-under">' + LTI.lock + '<span>Lock xref</span></label></span>' +
+        '<button type="button" class="sk-btn sk-icbtn" id="sk-img-btn" title="Xref: attach an image or plan to trace over. It sits under the drawing and stays in this browser."><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4" stroke-dasharray="2.2 2"/><path d="M15 17.5l2 2 4-4.5"/></svg><span>Xref</span></button><input type="file" id="sk-img" accept="image/*" hidden><input type="file" id="sk-img2" accept="image/*" hidden>' +
         '<label class="sk-check" id="sk-mapshow-l" hidden><input type="checkbox" id="sk-mapshow"> Map</label><button type="button" class="sk-btn" id="sk-map-btn" aria-expanded="false">Map and contours</button></span>' +
     "</div>" +
     '<div class="sk-mappanel" id="sk-mappanel" hidden>' +
@@ -1178,6 +1178,8 @@
     if (act && side && r1w) { if (isMob()) { if (act.parentNode !== r1w) r1w.appendChild(act); act.classList.remove("sk-sideacts"); } else { if (act.parentNode !== side) side.appendChild(act); act.classList.add("sk-sideacts"); } }
     var lt = $("sk-laytogs"), ls = app.querySelector(".sk-layers"), tl = $("sk-tblay");
     if (lt && ls && tl) { if (isMob()) { if (lt.parentNode !== ls) ls.insertBefore(lt, ls.children[1] || null); } else if (lt.parentNode !== tl) tl.appendChild(lt); } /* drawing and underlay show / lock: toolbar icons on wide screens */
+    var xb = $("sk-img-btn"); /* Xref: its own button in the toolbar's Utilities on wide screens, back in the layers bar on phones */
+    if (xb && ls && tl) { if (isMob()) { if (xb.parentNode !== ls) ls.insertBefore(xb, $("sk-img")); } else if (xb.parentNode !== tl) tl.appendChild(xb); }
     var sw = $("sk-snapwrap"), gsq = $("sk-gsq"); /* snapping sits with them */
     if (sw && tl && gsq) { if (isMob()) { if (sw.previousElementSibling !== gsq) gsq.parentNode.insertBefore(sw, gsq.nextSibling); } else if (sw.parentNode !== tl) tl.appendChild(sw); }
     var vo = $("sk-viewopts"), vb = $("sk-vbar"), vin = app.querySelector('[data-sec="view"] .sk-sec-in');
@@ -1268,8 +1270,8 @@
     var close = function () { pop.hidden = true; at = null; };
     var row = function (k, label, hint) { return '<label class="sk-check" title="' + hint + '"><input type="checkbox" data-lk="' + k + '"' + (doc()[k] ? " checked" : "") + "> " + label + "</label>"; };
     var open = function (lb, under) {
-      pop.innerHTML = '<div class="sk-toolpop-h"><span>' + (under ? "Underlay" : "Drawing") + '</span><button type="button" class="sk-win-b" data-lp="x" aria-label="Close">×</button></div><div class="sk-lockrows">' +
-        (under ? row("lockUnder", "Lock the underlay", "The traced image can't be picked or moved")
+      pop.innerHTML = '<div class="sk-toolpop-h"><span>' + (under ? "Xref" : "Drawing") + '</span><button type="button" class="sk-win-b" data-lp="x" aria-label="Close">×</button></div><div class="sk-lockrows">' +
+        (under ? row("lockUnder", "Lock the xref", "The xref image can't be picked or moved")
           : row("lockDraw", "Lock everything", "Nothing on the drawing can be picked or moved") + row("lockText", "Lock text", "Text can't be picked, moved or rubbed out") + row("lockNote", "Lock notes (leaders)", "Leader notes can't be picked, moved or rubbed out")) + "</div>";
       pop.hidden = false; at = lb;
       var r = lb.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, x, y;
@@ -1279,7 +1281,7 @@
     $("sk-tbar").addEventListener("contextmenu", function (e) { var lb = e.target.closest("label.sk-ltog"); if (!lb || isMob()) return; var under = !!lb.querySelector("#sk-show-under, #sk-lock-under"); if (!under && !lb.querySelector("#sk-show-draw, #sk-lock-draw")) return; e.preventDefault(); open(lb, under); });
     pop.addEventListener("click", function (e) { if (e.target.closest('[data-lp="x"]')) close(); });
     pop.addEventListener("change", function (e) { var k = e.target.dataset.lk; if (!k) return; doc()[k] = e.target.checked; persist(); if (k === "lockUnder") { if (sel && sel.k === "img") sel = null; } else sel = null; syncControls(); renderProps(); renderAll();
-      status(e.target.checked ? (k === "lockText" ? "Text is locked." : k === "lockNote" ? "Notes are locked." : k === "lockUnder" ? "The underlay is locked." : "The drawing is locked.") + " Right-click the toggle again to unlock." : "Unlocked."); });
+      status(e.target.checked ? (k === "lockText" ? "Text is locked." : k === "lockNote" ? "Notes are locked." : k === "lockUnder" ? "The xref is locked." : "The drawing is locked.") + " Right-click the toggle again to unlock." : "Unlocked."); });
     document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target)) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
   })();
@@ -1625,6 +1627,7 @@
     return { alltools: S('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'),
       sheet: S('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 17h7"/>'),
       layers: S('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'),
+      "sk-img-btn": S('<path d="M4 7l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4" stroke-dasharray="2.2 2"/><path d="M15 17.5l2 2 4-4.5"/>'),
       "sk-maprefresh": S('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
       "sk-undo": S('<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/>'),
       "sk-redo": S('<path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/>'),
@@ -1643,11 +1646,12 @@
     var wrap = function (el, key) { if (!el || el.dataset.ib) return; el.dataset.ib = "1"; var t = el.textContent.replace(/[\u25BE\u25B8]/g, "").trim(); el.innerHTML = TBI[key] + '<span class="sk-tlab">' + el.innerHTML + "</span>"; tip(el, t); };
     bar.querySelectorAll(".sk-side > details.sk-sec > summary").forEach(function (sm) { var k = sm.parentNode.dataset.sec; if (TBI[k]) wrap(sm, k); });
     ["sk-undo", "sk-redo", "sk-clear", "sk-maprefresh", "sk-fit", "sk-full", "sk-help", "sk-tball"].forEach(function (id) { wrap($(id), id); });
+    var xr = $("sk-img-btn"); if (xr && bar.contains(xr) && !xr.dataset.ib) { xr.dataset.ib = "1"; xr.innerHTML = TBI["sk-img-btn"] + '<span class="sk-tlab">Xref</span>'; tip(xr, "Xref: attach an image or plan to trace over"); }
     var sn = bar.querySelector(".sk-snapmenu > summary"); if (sn) wrap(sn, "snaps");
     var tp = $("sk-tpl"); if (tp && bar.contains(tp)) tip(tp, "Insert a typical detail");
     var head = function (before, t) { if (!before || !before.parentNode || (before.previousElementSibling && before.previousElementSibling.classList.contains("sk-tsep"))) return; var h = document.createElement("span"); h.className = "sk-tsep sk-tsep-x"; h.setAttribute("aria-hidden", "true"); h.textContent = t; before.parentNode.insertBefore(h, before); };
     var side = bar.querySelector(":scope > .sk-side"); if (side) { head(side.querySelector(':scope > details.sk-sec[data-sec="alltools"]'), "Sheet"); head(side.querySelector(":scope > .sk-sideacts"), "Actions"); }
-    var lay = $("sk-tblay"); if (lay && lay.firstElementChild && !lay.querySelector(".sk-tsep")) { var hl = document.createElement("span"); hl.className = "sk-tsep sk-tsep-x"; hl.setAttribute("aria-hidden", "true"); hl.textContent = "Layers"; lay.insertBefore(hl, lay.firstElementChild); }
+    var lay = $("sk-tblay"); if (lay && lay.firstElementChild && !lay.querySelector(".sk-tsep")) { var hl = document.createElement("span"); hl.className = "sk-tsep sk-tsep-x"; hl.setAttribute("aria-hidden", "true"); hl.textContent = "Utilities"; lay.insertBefore(hl, lay.firstElementChild); }
     var ex = $("sk-export"); if (ex) { ex.setAttribute("data-tip", "Export"); ex.removeAttribute("title"); }
   }
   setTimeout(iconBar, 0);
@@ -1661,7 +1665,7 @@
       var t = el.dataset && el.dataset.tool;
       if (t && vis("sk-toolpop") && t === tool[mode]) return true;
       if (t === "legend" && document.querySelector(".sk-legpop")) return true;
-      if (el.matches("label.sk-ltog") && vis("sk-lockpop")) { var h = (document.querySelector("#sk-lockpop .sk-toolpop-h span") || {}).textContent; if (el.querySelector(h === "Underlay" ? "#sk-show-under, #sk-lock-under" : "#sk-show-draw, #sk-lock-draw")) return true; }
+      if (el.matches("label.sk-ltog") && vis("sk-lockpop")) { var h = (document.querySelector("#sk-lockpop .sk-toolpop-h span") || {}).textContent; if (el.querySelector(h === "Xref" ? "#sk-show-under, #sk-lock-under" : "#sk-show-draw, #sk-lock-draw")) return true; }
       return false;
     };
     var show = function (el) {
@@ -1836,7 +1840,7 @@
     if (im) {
       p.innerHTML = '<span class="sk-lab">Image</span><label class="sk-check">Opacity <input type="range" id="skp-op" min="0.1" max="1" step="0.05" value="' + (im.op == null ? 0.5 : im.op) + '"></label>' +
         '<button type="button" class="sk-btn" data-act="irot90">Rotate 90°</button><button type="button" class="sk-btn" data-act="ireset">Straighten</button><button type="button" class="sk-btn danger" data-act="del">Remove image</button>' +
-        '<span class="small">Drag to move, the square handle to scale, the round one to rotate. Tick "Lock underlay" when it is in place.</span>';
+        '<span class="small">Drag to move, the square handle to scale, the round one to rotate. Tick "Lock xref" when it is in place.</span>';
       return;
     }
     if (isSet()) {
@@ -3718,7 +3722,7 @@
     commit();
     if (location.hash !== "#sketch") location.hash = "#sketch";
     tool[mode] = "select"; renderTools(); sel = { k: "img", id: im.id }; renderUI(); renderProps();
-    status((o.title || "Detail") + " added to sheet " + (doc().tb.ref || "") + (f < 1 ? ", scaled to fit the sheet" : o.scale ? " (" + o.scale + ")" : "") + ". Tick \"Lock underlay\" to draw over it.");
+    status((o.title || "Detail") + " added to sheet " + (doc().tb.ref || "") + (f < 1 ? ", scaled to fit the sheet" : o.scale ? " (" + o.scale + ")" : "") + ". Tick \"Lock xref\" to draw over it.");
     return true;
   }
 
@@ -3867,7 +3871,7 @@
     ["#sk-tools", "Draw with the tools", "Pick a tool from the toolbar. Point at an icon to see its name. Tools are grouped: lines, shapes and fills, text and dimensions, objects and symbols."],
     ["#sk-tools", "Right-click a tool for formatting", "Right-click any tool on the toolbar to open its formatting: colour, weight, line type, text size and transparency, and its mode, such as polyline, angle dimension or erasing part of a line. Right-click the sheet to go back to Select. Double-click anything you've drawn to change it."],
     ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
-    ['#sk-tblay', "Layers and locks", "Hide or show the drawing and the traced image with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes."],
+    ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button attaches an image or plan to trace over."],
     ['.sk-side > details.sk-sec[data-sec="alltools"] > summary', "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Snaps chooses which. Hold Alt to draw freely."],
     ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Trace over a photo, or place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
