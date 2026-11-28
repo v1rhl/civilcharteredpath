@@ -39,7 +39,7 @@ Put the script in `js/tools/<id>.js`, load it before `js/site.js` in `index.html
 `window.CP_TOOLS = (window.CP_TOOLS || []).concat([{ id: "<id>", label: "Name", blurb: "One line for the hub card" }]);`
 and `js/site.js` adds it to the routes, the Tools menu, the subnav and the hub. Keep its CSS scoped under `#view-<id>`.
 Other tools can send a drawing to the sketch pad with `window.CPSketch.importDetail({ svg, title, scale, source })`
-(an SVG whose viewBox is in paper millimetres); it lands on the sheet's underlay layer.
+(an SVG whose viewBox is in paper millimetres); it lands on the sheet's xref layer.
 
 ## Things that need a decision or a service before going public
 1. **Name.** The site is called "Civil Chartered Path". To rename it, change `SITE.name` in `js/content.js` and the title in `index.html`.

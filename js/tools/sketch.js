@@ -999,7 +999,7 @@
     '<div class="sk-stage" id="sk-stage">' +
       '<svg id="sk-svg" xmlns="' + NS + '" role="img" aria-label="Sketch sheet"><defs id="sk-defs"></defs><rect id="sk-bg" fill="#fff"/><g id="sk-mapg" pointer-events="none"></g><g id="sk-under"></g><g id="sk-gridg"></g><g id="sk-content"></g><g id="sk-frame"></g><g id="sk-warng"></g><g id="sk-live"></g><g id="sk-ui"></g><g id="sk-snapg" pointer-events="none"></g></svg>' +
       '<input type="text" id="sk-tb-edit" class="sk-tb-edit" spellcheck="true" lang="en-GB" hidden aria-label="Title block field">' +
-      '<div class="sk-drop" id="sk-drop" hidden>Drop the image to trace over it</div>' +
+      '<div class="sk-drop" id="sk-drop" hidden>Drop the image to add it as an xref</div>' +
       '<aside class="sk-warnbar" id="sk-warnbar" aria-label="Drawing checklist warnings" hidden></aside>' +
     "</div>" +
     '<div class="sk-props" id="sk-props" aria-live="polite"></div>' +
@@ -1070,7 +1070,7 @@
       if (it.type === "hatch") pats[patId(it.pat, it.c, it.ps, it.ha)] = patDef(it.pat, it.c, it.ps, it.ha);
       if (it.type === "inset") s += forExport ? insetBody(it) : '<g pointer-events="none">' + insetBody(it) + "</g>";
       var opA = it.op != null && it.op < 1 ? ' opacity="' + it.op + '"' : "";
-      var rt = rotT(it), dr = rt ? "<g" + rt + ">" + draw(it) + "</g>" : draw(it), ht = locked(it) ? "" : rt ? "<g" + rt + ">" + hit(it) + "</g>" : hit(it);
+      var rt = rotT(it), dr = rt ? "<g" + rt + ">" + draw(it) + "</g>" : draw(it), ht = rt ? "<g" + rt + ">" + hit(it) + "</g>" : hit(it);
       s += forExport ? (opA ? "<g" + opA + ">" + dr + "</g>" : dr) : '<g data-id="' + it.id + '"' + (isOn(it) ? ' class="sk-on"' : "") + '><g class="v"' + opA + ">" + dr + "</g>" + ht + "</g>";
     });
     return { s: s, defs: Object.keys(pats).map(function (p) { return pats[p]; }).join("") };
@@ -1265,8 +1265,8 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
   })();
-  /* Right-click the Drawing or Underlay toggle on the toolbar for its locks: the whole drawing, just text,
-     just notes (leaders), or the underlay. These replace the separate lock buttons. */
+  /* Right-click the Drawing or Xref toggle on the toolbar for its locks: the whole drawing, just text,
+     just notes (leaders), or the xref. These replace the separate lock buttons. */
   (function () {
     var pop = document.createElement("div"); pop.className = "sk-toolpop sk-lockpop"; pop.id = "sk-lockpop"; pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Layer options");
     app.appendChild(pop); var at = null;
@@ -1841,7 +1841,7 @@
   function renderProps0() {
     var p = $("sk-props"), it = sel && sel.k === "item" ? byId(sel.id) : null, im = sel && sel.k === "img" ? imgById(sel.id) : null;
     if (im) {
-      p.innerHTML = '<span class="sk-lab">Image</span><label class="sk-check">Opacity <input type="range" id="skp-op" min="0.1" max="1" step="0.05" value="' + (im.op == null ? 0.5 : im.op) + '"></label>' +
+      p.innerHTML = '<span class="sk-lab">Xref</span><label class="sk-check">Opacity <input type="range" id="skp-op" min="0.1" max="1" step="0.05" value="' + (im.op == null ? 0.5 : im.op) + '"></label>' +
         '<button type="button" class="sk-btn" data-act="irot90">Rotate 90°</button><button type="button" class="sk-btn" data-act="ireset">Straighten</button><button type="button" class="sk-btn danger" data-act="del">Remove image</button>' +
         '<span class="small">Drag to move, the square handle to scale, the round one to rotate. Tick "Lock xref" when it is in place.</span>';
       return;
@@ -1908,7 +1908,7 @@
     }
     if (it.type === "image") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + '</span><button type="button" class="sk-btn" data-act="mklabel">Label area</button>'; }
-    h += ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="lock" title="Stop this item being moved by accident">Lock</button><button type="button" class="sk-btn danger" data-act="del">Delete</button>';
+    h += ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="lock" title="Lock it so it cannot be picked or moved by accident. Right-click it to unlock">Lock</button><button type="button" class="sk-btn danger" data-act="del">Delete</button>';
     p.innerHTML = h;
     if ($("skp-kind")) $("skp-kind").value = it.kind;
   }
@@ -2014,7 +2014,7 @@
     else if (a === "flip") { if (it.type === "udl" || it.type === "section" || it.type === "slope") it.side = it.side === -1 ? 1 : -1; else it.o = -(it.o == null ? 30 : it.o); }
     else if (a === "dir") it.dir = it.dir === "ccw" ? "cw" : "ccw";
     else if (a === "detach") it.att = null;
-    else if (a === "lock") it.lock = true;
+    else if (a === "lock") { it.lock = true; status("Locked: it can't be picked or moved now. Right-click it to unlock."); }
     else if (a === "unlock") it.lock = false;
     else if (a === "del") { removeItem(it.id); sel = null; }
     commit(); renderProps();
@@ -2135,6 +2135,10 @@
     }
     if (t === "select" || t === "xform") {
       var g = e.target.closest("[data-id]"), u = e.target.closest("[data-uid]");
+      if (g && locked(byId(g.dataset.id))) { /* locked items can't be picked with a click: it goes to whatever unlocked item is under them, or starts a drag box. Right-click one to unlock it. */
+        g = null; var under = document.elementsFromPoint(e.clientX, e.clientY);
+        for (var ui = 0; ui < under.length; ui++) { var ug = under[ui].closest && under[ui].closest("[data-id]"); if (ug && gContent.contains(ug) && !locked(byId(ug.dataset.id))) { g = ug; break; } }
+      }
       var add = e.shiftKey || e.ctrlKey || e.metaKey;
       if (g && d.showDraw && add) { /* Shift or Ctrl click adds or removes an item (or its whole group) */
         var ti = byId(g.dataset.id); if (locked(ti) && !locked(selList()[0])) { status("That item is locked."); return; }
@@ -2388,7 +2392,7 @@
     }
   });
 
-  /* ---------- Image underlay ---------- */
+  /* ---------- Xref (image under the drawing) ---------- */
   function addImageFile(file, asItem) {
     if (!file || !/^image\//.test(file.type)) { status("That file isn't an image."); return; }
     var fr = new FileReader();
@@ -2408,7 +2412,7 @@
         var im = { id: newId("u"), src: src, x: r1(G.inner.x + G.inner.w / 2), y: r1(G.inner.y + G.inner.h / 2), w: r1(cw * f), h: r1(ch * f), rot: 0, op: 0.5 };
         begin(); doc().under.push(im); doc().showUnder = true; doc().lockUnder = false; commit();
         setTool("select"); sel = { k: "img", id: im.id }; renderUI(); renderProps();
-        status("Image added behind the drawing. It stays in this browser and isn't uploaded.");
+        status("Xref added behind the drawing. Drag to place it, then tick Lock xref. It stays in this browser and isn't uploaded.");
       };
       img.onerror = function () { status("Couldn't read that image."); };
       img.src = fr.result;
@@ -3531,7 +3535,7 @@
     Object.keys(layers).forEach(function (L) { tb.push("0", "LAYER", "2", L, "70", "0", "62", L === "SK-WATERMARK" ? "9" : L === "SK-HATCH" || L === "SK-HATCH-BOUNDARY" ? "8" : "7", "6", "CONTINUOUS"); });
     tb.push("0", "ENDTAB", "0", "TABLE", "2", "STYLE", "70", "1", "0", "STYLE", "2", "STANDARD", "70", "0", "40", "0", "41", "1", "50", "0", "71", "0", "42", "2.5", "3", "txt", "4", "", "0", "ENDTAB", "0", "ENDSEC");
     var all = hd.concat(tb, ["0", "SECTION", "2", "ENTITIES"], out, ["0", "ENDSEC", "0", "EOF"]);
-    var note = (d.map && d.map.osm !== false ? "The " + (d.map.base === "sat" ? "satellite" : "OpenStreetMap") + " backdrop isn't included in the DXF. " : "") + "DXF saved: " + n + " objects on " + Object.keys(layers).length + " layers, in millimetres " + (d.dscale ? "at true size (1:" + N + ")." : "at paper size (the sketch is not to scale).") + " Line weights, images and the underlay aren't included." + (insetSkipped ? " Detail windows go in as their frame and title only." : "") + (skipped ? " Concrete, sand, granular and solid hatches come out as their boundary only." : "");
+    var note = (d.map && d.map.osm !== false ? "The " + (d.map.base === "sat" ? "satellite" : "OpenStreetMap") + " backdrop isn't included in the DXF. " : "") + "DXF saved: " + n + " objects on " + Object.keys(layers).length + " layers, in millimetres " + (d.dscale ? "at true size (1:" + N + ")." : "at paper size (the sketch is not to scale).") + " Line weights, images and the xref aren't included." + (insetSkipped ? " Detail windows go in as their frame and title only." : "") + (skipped ? " Concrete, sand, granular and solid hatches come out as their boundary only." : "");
     return { text: all.join("\r\n") + "\r\n", note: note, count: n };
   }
 
@@ -3712,7 +3716,7 @@
   $("sk-tpl").addEventListener("change", function () { var v = this.value; this.value = ""; if (v !== "") insertTemplate(+v); });
 
   /* Other tools (for example the manhole generator) can send a finished SVG detail here.
-     It lands on the underlay layer as an image, sized from its viewBox in paper millimetres. */
+     It lands on the xref layer as an image, sized from its viewBox in paper millimetres. */
   function importDetail(o) {
     if (!o || !o.svg) return false;
     var m = /viewBox="\s*([-\d.]+)[\s,]+([-\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(o.svg), G = geo();
@@ -3877,7 +3881,7 @@
     ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button attaches an image or plan to trace over."],
     ['.sk-side > details.sk-sec[data-sec="alltools"] > summary', "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Snaps chooses which. Hold Alt to draw freely."],
-    ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Trace over a photo, or place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
+    ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
     ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss."],
     ["#sk-export", "Export", "Save as PNG, JPEG, SVG, PDF or DXF for CAD. Your drawing stays in this browser: nothing is uploaded."]
