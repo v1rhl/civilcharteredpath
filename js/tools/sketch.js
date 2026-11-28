@@ -3722,7 +3722,7 @@
   function closeCtx() { if (ctxEl) { ctxEl.remove(); ctxEl = null; } }
   function ctxMenu(e) {
     if (tool[mode] !== "select" && e.type === "contextmenu" && !mapMode) { /* right-click with a drawing tool: finish what's in hand and go back to Select, unless the tool is locked on */
-      e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; if (toolLock === tool[mode]) { if (pend && pend.poly) finishPoly(); else if (pend && !pend.adim) finishHatch(); else if (pend) { pend = null; renderLive(); } status("The tool is locked on. Double-click it on the toolbar to release it."); return; } setTool("select"); status("Back to Select."); return;
+      e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; var wasLocked = toolLock === tool[mode]; toolLock = null; setTool("select"); status(wasLocked ? "Released. Back to Select." : "Back to Select."); return; /* right-click away also releases a tool locked on by double-click */
     }
     var g = e.target.closest && e.target.closest("[data-id]"), it = g && svg.contains(g) ? byId(g.dataset.id) : null;
     if (it && selList().indexOf(it) < 0) setSel([it]);
