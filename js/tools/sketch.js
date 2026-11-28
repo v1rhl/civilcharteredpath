@@ -634,8 +634,8 @@
     if (it.lab !== false) { var nm = (FIG.filter(function (f) { return f[0] === kd; })[0] || [0, ""])[1].replace(/ \((plan|elevation|profile)(, for sections)?\)/, "").replace(/, outriggers out/, ""), ext = FIGE[kd] || [1, 1]; o += txt(x + (ext[2] || 0) * u, y + (ext[1] / 2 - (ext[3] || 0)) * u + 12, nm, c, 9, "middle", ' stroke="#fff" stroke-width="3" paint-order="stroke"'); }
     return o;
   }
-  /* the trunk in plan: a dot, or a circle at its true diameter when one is set */
-  function trunkStr(it, x, y, r0, c, sw) { return it.tr ? '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(it.tr) + '" fill="#fff" stroke="' + c + '" stroke-width="' + r1(sw) + '"/>' : '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(Math.max(2, r0)) + '" fill="' + c + '"/>'; }
+  /* the trunk in plan: a dot, or a solid circle at its true diameter when one is set */
+  function trunkStr(it, x, y, r0, c, sw) { return it.tr ? '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(it.tr) + '" fill="' + c + '" stroke="' + c + '" stroke-width="' + r1(sw) + '"/>' : '<circle cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(Math.max(2, r0)) + '" fill="' + c + '"/>'; }
   /* The planting list shows each stamp as a small picture: the select stays (hidden) and holds the value. */
   var vegPrev = null;
   function vegPreviews() {
@@ -703,7 +703,7 @@
       o += '<path d="' + dd + '"' + S0 + ' stroke-width="' + r1(sw * 0.7) + '"/>';
     } else if (kind === "treel") { /* (x, y) is the foot of the trunk */
       var cy2 = y - R * 1.9, th = it.tr ? Math.min(it.tr, R * 0.6) : R * 0.09, tt = th * 0.7; /* trunk half-width at the foot and where it meets the canopy */
-      o += '<path d="M' + r1(x - th) + " " + r1(y) + "Q" + r1(x - tt * 0.9) + " " + r1(y - R * 0.6) + " " + r1(x - tt) + " " + r1(y - R * 1.2) + "M" + r1(x + th) + " " + r1(y) + "Q" + r1(x + tt * 0.9) + " " + r1(y - R * 0.6) + " " + r1(x + tt) + " " + r1(y - R * 1.2) + '"' + S0 + "/>";
+      o += '<path d="M' + r1(x - th) + " " + r1(y) + "Q" + r1(x - tt * 0.9) + " " + r1(y - R * 0.6) + " " + r1(x - tt) + " " + r1(y - R * 1.2) + "L" + r1(x + tt) + " " + r1(y - R * 1.2) + "Q" + r1(x + tt * 0.9) + " " + r1(y - R * 0.6) + " " + r1(x + th) + " " + r1(y) + 'Z" fill="' + c + '" stroke="' + c + '" stroke-width="' + r1(sw) + '" stroke-linejoin="round"/>'; /* a solid trunk */
       o += '<path d="' + vegBlob(x, cy2, R, R * 1.05, Math.max(10, Math.round(R / 7)), rnd, 1.15) + '"' + F + "/>";
       o += '<path d="M' + r1(x) + " " + r1(y - R * 1.1) + "L" + r1(x) + " " + r1(cy2 - R * 0.2) + "M" + r1(x) + " " + r1(cy2 + R * 0.3) + "L" + r1(x - R * 0.45) + " " + r1(cy2 - R * 0.15) + "M" + r1(x) + " " + r1(cy2 + R * 0.1) + "L" + r1(x + R * 0.5) + " " + r1(cy2 - R * 0.3) + '"' + S0 + ' stroke-width="' + r1(sw * 0.7) + '"/>';
       o += '<path d="M' + r1(x - R * 0.5) + " " + r1(y) + "L" + r1(x + R * 0.5) + " " + r1(y) + '"' + S0 + "/>";
