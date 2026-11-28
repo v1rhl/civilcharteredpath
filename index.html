@@ -945,6 +945,8 @@ html.sk-lock .sk-main > *:not(.sk-stage), .sk-app:fullscreen .sk-main > *:not(.s
 .sk-tbar-vert .sk-tools { flex-direction: column; flex-wrap: nowrap; max-height: calc(100vh - 150px); overflow-y: auto; scrollbar-width: thin; }
 .sk-tbar-vert .sk-tbar-end { flex-direction: column; }
 .sk-tbdocks { display: inline-flex; gap: 1px; }
+.sk-tpmode { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; } /* the tool options row: room between each option */
+.sk-tpmode[hidden] { display: none; }
 .sk-tbdocks .sk-win-b[aria-pressed="true"] { background: var(--line); }
 .sk-layout.sk-tl { grid-template-columns: 340px auto minmax(0, 1fr); }
 html.sk-lock .sk-layout.sk-tl, .sk-app:fullscreen .sk-layout.sk-tl, .sk-app.sk-full .sk-layout.sk-tl { grid-template-columns: 210px auto minmax(0, 1fr); }
@@ -1609,7 +1611,7 @@ html:not(.sk-mob) #sk-tbar .sk-ltog:not(.sk-sec-body *):has(#sk-snap:checked) { 
 html:not(.sk-mob) #sk-tbar .sk-sideacts .sk-actions > :disabled { opacity: .4; }
 html:not(.sk-mob) #sk-tbar #sk-export { color: var(--accent) !important; }
 /* the dock arrows: small, in one row, so the toolbar column doesn't need to scroll */
-html:not(.sk-mob) #sk-tbar .sk-tbdocks { display: flex; justify-content: center; gap: 2px; padding-top: 2px; }
+html:not(.sk-mob) #sk-tbar .sk-tbdocks { display: none !important; } /* docking is by dragging the grip to an edge of the drawing */
 html:not(.sk-mob) #sk-tbar .sk-tbdocks .sk-win-b { width: 18px; height: 16px; font-size: 0.72rem; border-radius: 3px; }
 /* the locks live in the Drawing and Underlay toggles' right-click options */
 html:not(.sk-mob) #sk-tbar label.sk-ltog:is(:has(#sk-lock-draw), :has(#sk-lock-under)) { display: none !important; }
@@ -3252,9 +3254,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261202l"></script>
-<script src="js/tools/sketch.js?v=20261202l"></script>
-<script src="js/tools/drawing-check.js?v=20261202l"></script>
+<script src="js/tools/sketch-templates.js?v=20261202n"></script>
+<script src="js/tools/sketch.js?v=20261202n"></script>
+<script src="js/tools/drawing-check.js?v=20261202n"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3266,7 +3268,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261202l"></script>
+<script src="js/site.js?v=20261202n"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>
