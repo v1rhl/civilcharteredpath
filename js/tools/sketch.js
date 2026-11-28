@@ -22,7 +22,22 @@
   /* a hatch can also have a solid fill under its pattern, in any colour and strength */
   var HFILLS = [["", "No fill"]].concat(COLORS).concat([["#ffffff", "White"], ["#f2d16b", "Yellow"], ["#9ec5e8", "Light blue"], ["#b9d9a5", "Light green"], ["#d9c2a5", "Buff"]]);
   var HOPS = [[1, "Solid"], [0.75, "75%"], [0.5, "50%"], [0.3, "30%"], [0.15, "15%"]];
-  function hfillOpts(v) { return HFILLS.map(function (x) { return '<option value="' + x[0] + '"' + ((v || "") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join(""); }
+  function hfillOpts(v) { var L = HFILLS.slice(); if (v && !HFILLS.some(function (x) { return x[0] === v; })) L.push([v, "Custom " + v]); return L.map(function (x) { return '<option value="' + x[0] + '"' + ((v || "") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '<option value="*pick">Any colour…</option>'; }
+  /* "Any colour…" in a colour list opens the browser's colour picker (any RGB or hex value); the chosen
+     colour is added to the list and applied as if it had been picked there. Cancelling puts the old value back. */
+  (function () {
+    var inp = null, target = null;
+    document.addEventListener("focusin", function (e) { if (e.target.tagName === "SELECT" && e.target.querySelector('option[value="*pick"]') && e.target.value !== "*pick") e.target.dataset.prev = e.target.value; }, true);
+    document.addEventListener("pointerdown", function (e) { var t = e.target.closest && e.target.closest("select"); if (t && t.querySelector('option[value="*pick"]') && t.value !== "*pick") t.dataset.prev = t.value; }, true);
+    document.addEventListener("change", function (e) {
+      var sl = e.target; if (sl.tagName !== "SELECT" || sl.value !== "*pick") return;
+      e.stopImmediatePropagation(); target = sl; sl.value = sl.dataset.prev || "";
+      if (!inp) { inp = document.createElement("input"); inp.type = "color"; inp.className = "sk-anypick"; inp.setAttribute("aria-label", "Pick any colour"); inp.style.cssText = "position:fixed;opacity:0;width:1px;height:1px;pointer-events:none;"; document.body.appendChild(inp);
+        inp.addEventListener("change", function () { if (!target) return; var v = inp.value, sel2 = target; target = null; var op = sel2.querySelector('option[value="' + v + '"]'); if (!op) { op = document.createElement("option"); op.value = v; op.textContent = "Custom " + v; sel2.insertBefore(op, sel2.querySelector('option[value="*pick"]')); } sel2.value = v; sel2.dataset.prev = v; sel2.dispatchEvent(new Event("change", { bubbles: true })); }); }
+      var r = sl.getBoundingClientRect(); inp.style.left = r.left + "px"; inp.style.top = r.bottom + "px"; inp.value = /^#[0-9a-f]{6}$/i.test(sl.dataset.prev || "") ? sl.dataset.prev : "#9ec5e8";
+      try { inp.showPicker(); } catch (er) { inp.click(); }
+    }, true);
+  })();
   function hopOpts(v) { return HOPS.map(function (x) { return '<option value="' + x[0] + '"' + ((v == null ? 1 : v) === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join(""); }
   var SEG = { member: 1, line: 1, udl: 1, dim: 1, arrow: 1, rect: 1, circle: 1, section: 1, brk: 1, cloud: 1, slope: 1 }, PTS = { stroke: 1, hatch: 1, poly: 1 };
   /* Tools placed by dragging from one point to another */
@@ -855,7 +870,7 @@
       '<label class="sk-check" id="sk-ermode" hidden>Erase <select id="sk-erm"><option value="whole">Whole item</option><option value="part">Part of a line</option></select></label>' +
       '<label class="sr-only" for="sk-tpl">Insert a typical detail</label><select id="sk-tpl" class="sk-tpl"></select></div>' +
     '<div class="sk-style">' +
-      '<div class="sk-group"><span class="sk-lab">Colour</span><div class="sk-swatches" id="sk-swatches"></div><label class="sk-pick" title="Pick any colour"><span class="sr-only">Custom colour</span><input type="color" id="sk-color"></label></div>' +
+      '<div class="sk-group"><span class="sk-lab">Colour</span><div class="sk-swatches" id="sk-swatches"></div><label class="sk-pick" title="Pick any colour"><span class="sr-only">Custom colour</span><input type="color" id="sk-color"></label><label class="sr-only" for="sk-hex">Colour as hex</label><input type="text" id="sk-hex" class="sk-hex" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#rrggbb" title="Type any colour as a hex code, such as #3f6fd1"></div>' +
       '<div class="sk-group"><label class="sk-lab" for="sk-op">Transparency</label><select id="sk-op"><option value="1">None</option><option value="0.75">25%</option><option value="0.5">50%</option><option value="0.25">75%</option></select></div>' +
       '<div class="sk-group" data-ctx="line"><span class="sk-lab">Weight</span><div class="sk-chips" id="sk-widths"></div></div>' +
       '<div class="sk-group" data-ctx="line"><label class="sk-lab" for="sk-ls">Line</label><select id="sk-ls">' + LINES.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + "</option>"; }).join("") + "</select></div>" +
@@ -1613,7 +1628,7 @@
     Array.prototype.forEach.call(app.querySelectorAll("[data-color]"), function (b) { b.setAttribute("aria-pressed", b.dataset.color === style.c); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-w]"), function (b) { b.setAttribute("aria-pressed", +b.dataset.w === style.w); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-orient]"), function (b) { b.setAttribute("aria-pressed", b.dataset.orient === d.orient); });
-    $("sk-color").value = style.c; $("sk-ls").value = style.ls; $("sk-op").value = String(style.op || 1); $("sk-pat").value = style.pat;
+    $("sk-color").value = style.c; if (document.activeElement !== $("sk-hex")) $("sk-hex").value = style.c; $("sk-ls").value = style.ls; $("sk-op").value = String(style.op || 1); $("sk-pat").value = style.pat;
     $("sk-grid").checked = d.grid; $("sk-chkw").checked = S.chkw !== false; $("sk-spell").checked = S.spell !== false; $("sk-snap").checked = d.snap; $("sk-scale").value = d.scale; $("sk-dscale").value = d.dscale || 0; $("sk-sbar-l").hidden = !d.dscale; $("sk-sbar").checked = d.sbar !== false;
     $("sk-gsq").hidden = !!d.dscale || !kitOn(); $("sk-mapshow-l").hidden = !d.map; if (d.map) { $("sk-mapshow").checked = d.map.show !== false; $("sk-mapleg").checked = !!d.map.leg; $("sk-mapbase").value = d.map.base || "osm"; $("sk-mapflow").checked = !!d.map.fl && d.map.flow !== false; $("sk-mapflow").disabled = !d.map.fl; $("sk-maplegpos").value = d.map.legpos || "br"; $("sk-maposm").checked = d.map.osm !== false; $("sk-mapcont").checked = d.map.cont !== false; $("sk-mapgrey").checked = d.map.grey !== false; if (document.activeElement !== $("sk-maprot")) $("sk-maprot").value = d.map.rot || 0; $("sk-maprot-r").value = d.map.rot || 0; $("sk-mapop").value = d.map.op || 0.55; $("sk-mapcop").value = d.map.cop || 1; $("sk-mapclab").checked = d.map.clab !== false; if (!(terrain && terrain.sheet === d)) $("sk-ivprev").hidden = true; $("sk-maphs").checked = !!d.map.hsOn; $("sk-maphsu").checked = !!d.map.hsUnder; $("sk-maphop").value = d.map.hop || 0.5; }
     renderMapExtra();
@@ -1667,6 +1682,8 @@
   $("sk-wm").addEventListener("change", function () { var v = this.value; $("sk-wmtext").hidden = v !== "*"; begin(); doc().wm = v === "*" ? ($("sk-wmtext").value || "COPY") : v; doc().wmc = v === "*"; commit(); if (v === "*") $("sk-wmtext").focus({ preventScroll: true }); });
   $("sk-wmtext").addEventListener("input", function () { doc().wm = this.value; persist(); renderAll(); });
   $("sk-color").addEventListener("input", function () { style.c = this.value; syncControls(); });
+  $("sk-hex").addEventListener("change", function () { var v = this.value.trim().replace(/^#?/, "#"); if (/^#[0-9a-f]{3}$/i.test(v)) v = "#" + v[1] + v[1] + v[2] + v[2] + v[3] + v[3]; if (!/^#[0-9a-f]{6}$/i.test(v)) { this.value = style.c; status("Type a colour as six hex digits, such as #3f6fd1."); return; } v = v.toLowerCase(); this.value = v; var ci = $("sk-color"); ci.value = v; ci.dispatchEvent(new Event("change")); });
+  $("sk-hex").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); this.blur(); } });
   $("sk-color").addEventListener("change", function () { style.c = this.value; restyle(function (it) { it.c = style.c; }); });
   app.addEventListener("change", function (e) { if (e.target.id !== "sk-kit") return; var p = pinsFor(mode).slice(), on = e.target.checked; KIT.forEach(function (k) { var i = p.indexOf(k); if (on && i < 0) p.push(k); if (!on && i > -1) p.splice(i, 1); }); S.pins[mode] = p; persist(); renderTools(); syncControls(); status(on ? "Beam and frame kit added to the toolbar: members, supports and loads. Lengths read from the grid square until you set a drawing scale." : "Beam and frame kit taken off the toolbar."); });
   $("sk-op").addEventListener("change", function () { style.op = +this.value; restyle(function (it) { if (style.op < 1) it.op = style.op; else delete it.op; }); });
@@ -2271,7 +2288,9 @@
 
   document.addEventListener("keydown", function (e) {
     if (view.hidden) return;
-    var tag = (e.target.tagName || "").toLowerCase(); if (tag === "input" || tag === "textarea" || tag === "select") return;
+    var tag = (e.target.tagName || "").toLowerCase(), typing = tag === "textarea" || e.target.isContentEditable || (tag === "input" && !/^(checkbox|radio|button|color|range|submit|reset)$/.test(e.target.type));
+    if (typing) return;
+    if (tag === "input" || tag === "select") { if (!((e.key === "Delete" || e.key === "Backspace") && sel)) return; } /* a focused checkbox or list still lets Delete or Backspace remove the selection */
     var mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
@@ -3653,7 +3672,7 @@
     e.preventDefault(); closeCtx(); renderProps();
     var has = function (re) { return l.some(function (x) { return re.test(x.type); }); };
     var o = '<div class="sk-ctx-h">' + esc(l.length === 1 ? (NAMES_ALL[l[0].type] || l[0].type) : l.length + " items") + "</div>";
-    o += '<div class="sk-ctx-row"><span>Colour</span>' + COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-cc="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("") + '<input type="color" data-cin value="' + (l[0].c || style.c) + '" aria-label="Any colour"></div>';
+    o += '<div class="sk-ctx-row"><span>Colour</span>' + COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-cc="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("") + '<input type="color" data-cin value="' + (l[0].c || style.c) + '" aria-label="Any colour"><input type="text" class="sk-hex" data-chex maxlength="7" spellcheck="false" autocomplete="off" value="' + (l[0].c || style.c) + '" aria-label="Colour as hex" title="Type any colour as a hex code"></div>';
     if (l.some(function (x) { return "w" in x; })) o += '<div class="sk-ctx-row"><span>Weight</span>' + WIDTHS.map(function (w) { return '<button type="button" class="sk-chip' + (l[0].w === w[0] ? " on" : "") + '" data-cw="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("") + "</div>";
     if (has(/^(stroke|line|member|hatch|arrow|rect|circle|poly)$/)) o += '<div class="sk-ctx-row"><span>Line</span><select data-cs="sk-ls">' + LINES.map(function (x) { return '<option value="' + x[0] + '"' + ((l[0].ls || "solid") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></div>";
     if (l.some(function (x) { return x.type === "text" || x.type === "leader" || x.type === "dim" || x.label != null; })) o += '<div class="sk-ctx-row"><span>Text size</span><select data-cs="sk-fs">' + [8, 10, 12, 14, 16, 18, 24, 32].map(function (v) { var cur = l[0].size || l[0].fs || style.fs; return '<option value="' + v + '"' + (cur === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>";
@@ -3673,7 +3692,8 @@
     ctxEl.addEventListener("change", function (ev) {
       var t = ev.target;
       if (t.dataset.cs) { var c = $(t.dataset.cs); c.value = t.value; c.dispatchEvent(new Event("change")); }
-      else if (t.hasAttribute("data-cin")) { var ci = $("sk-color"); ci.value = t.value; ci.dispatchEvent(new Event("change")); }
+      else if (t.hasAttribute("data-cin")) { var ci = $("sk-color"); ci.value = t.value; ci.dispatchEvent(new Event("change")); var hx = ctxEl.querySelector("[data-chex]"); if (hx) hx.value = t.value; }
+      else if (t.hasAttribute("data-chex")) { var hb = $("sk-hex"); hb.value = t.value; hb.dispatchEvent(new Event("change")); t.value = style.c; var cn2 = ctxEl.querySelector("[data-cin]"); if (cn2) cn2.value = style.c; }
     });
   }
   /* Legend editor: the line types and hatches used on the drawing, to add to the legend with your own words. */
