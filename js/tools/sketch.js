@@ -56,6 +56,7 @@
     window: '<rect x="3" y="4" width="18" height="13"/><path d="M3 20h8M3 18.5v3M11 18.5v3"/>',
     inset: '<circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L21 21M10 7.5v5M7.5 10h5"/>',
     image: '<rect x="3" y="5" width="18" height="14" rx="1"/><circle cx="9" cy="10" r="1.8"/><path d="M3 17l5-5 4 4 3-3 6 6"/>',
+    clab: '<path d="M2 16c2-1 3-2 5-2M17 12c2-1 3-2 5-3"/><rect x="8" y="9" width="8" height="7" rx="1"/><path d="M10.5 11.5h3M12 11.5v3" stroke-width="1.4"/>',
     contour: '<path d="M3 17c3-4 6 2 9-2s6-6 9-3"/><path d="M3 10c4-3 7 1 10-2s5-3 8-2" stroke-dasharray="0"/><path d="M13 5h4" stroke-width="1.2"/>',
     legend: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M6 9h4M13 9h5M13 15h5"/><rect x="6" y="13" width="4" height="4" fill="currentColor" fill-opacity="0.3"/>',
     roller: '<path d="M12 5l-6 9h12z"/><circle cx="9" cy="17" r="1.6"/><circle cx="15" cy="17" r="1.6"/><path d="M4 20h16"/>',
@@ -82,10 +83,10 @@
     free: [["select", "Select"], ["pen", "Pen"], ["eraser", "Eraser"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["dim", "Dimension"]],
     struct: [["select", "Select"], ["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"], ["dim", "Dimension"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["eraser", "Eraser"]],
     kit: [["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"]], /* beam and frame diagram kit, a group in All tools */
-    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
+    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
-  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "contour", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
+  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
     ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "image", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
@@ -118,6 +119,7 @@
     xform: "Click or box-select items, then drag them to move, or drag a corner handle to resize them all together (Shift to stretch). Works on typical details and groups too.",
     window: "Drag a box for a new viewport on the sheet, such as a cross-section or detail, at its own scale with its own scale bar. Dimensions and areas inside it are measured at that scale.",
     inset: "Drag a box round the part of the drawing or map to enlarge. A detail window at a larger scale is added: move it with Select, resize it from its square handle, and drag its round handle to change what it shows.",
+    clab: "Click on a contour, hand-drawn or from the map, to put its level there. The label sits along the line on a mask, so the line breaks round it.",
     contour: "Draw a contour by hand: click points along it, then press Enter or double-click to finish. Each one gets its level, labelled on the line. Right-click the tool to set the level of the next one and the step between them.",
     legend: "Open the legend editor: the line types and hatches on the drawing, to put in the legend with your own words.",
     image: "Add a picture or screenshot to the drawing. You can also paste a screenshot straight in with Ctrl+V.",
@@ -519,6 +521,9 @@
       case "north":
         var ns = it.s || 1;
         return '<g transform="translate(' + it.x + " " + it.y + ") rotate(" + (it.rot || 0) + ") scale(" + ns + ')"><circle r="24" fill="none" stroke="' + c + '" stroke-width="1.4"/><path d="M0 -30L11 14L0 5L-11 14Z" fill="#fff" stroke="' + c + '" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 -30L0 5L-11 14Z" fill="' + c + '"/>' + txt(0, -36, "N", c, 16, "middle", ' font-weight="bold"') + "</g>";
+      case "clab": /* a contour level placed by hand: along the line, on a white mask so the line breaks round it */
+        var cz = it.fs || 11, ct2 = fmtLev(it.lev), cw = tw(ct2, cz) + 6;
+        return '<g transform="rotate(' + r1(it.ang || 0) + " " + r1(it.x) + " " + r1(it.y) + ')"><rect x="' + r1(it.x - cw / 2) + '" y="' + r1(it.y - cz * 0.6) + '" width="' + r1(cw) + '" height="' + r1(cz * 1.2) + '" fill="#fff"/>' + txt(it.x, it.y + cz * 0.35, ct2, c, cz, "middle") + "</g>";
       case "wl":
         var ws = it.s || 1;
         o = '<g transform="translate(' + it.x + " " + it.y + ") scale(" + ws + ')" stroke="' + c + '" fill="none" stroke-linecap="round"><path d="M-9 -15H9L0 0Z" stroke-width="1.6" stroke-linejoin="round"/><path d="M-12 5H12M-7 10H7M-3 15H3" stroke-width="1.6"/></g>';
@@ -638,6 +643,37 @@
     var tmp = document.createElementNS("http://www.w3.org/2000/svg", "svg"); tmp.setAttribute("style", "position:absolute;left:-9999px;top:0;width:200px;height:200px"); document.body.appendChild(tmp);
     VEG.forEach(function (v) { var g = vegStr({ kind: v[0], x: 0, y: 0, r: 40, sd: "preview" }, "currentColor"); tmp.innerHTML = "<g>" + g + "</g>"; var bb; try { bb = tmp.firstChild.getBBox(); } catch (e) {} bb = bb && bb.width ? bb : { x: -45, y: -45, width: 90, height: 90 }; var pd = 4, m = Math.max(bb.width, bb.height) + 2 * pd; vegPrev[v[0]] = '<svg viewBox="' + r1(bb.x + bb.width / 2 - m / 2) + " " + r1(bb.y + bb.height / 2 - m / 2) + " " + r1(m) + " " + r1(m) + '" width="34" height="34" aria-hidden="true">' + g + "</svg>"; });
     tmp.remove(); return vegPrev;
+  }
+  /* People and vehicles: the list opens with a small drawing of each beside its name */
+  var figPrev = null, figOpen = null;
+  document.addEventListener("pointerdown", function (e) { if (figOpen && !figOpen.list.contains(e.target) && !figOpen.btn.contains(e.target)) { figOpen.close(); figOpen = null; } }, true);
+  function figPreviews() {
+    if (figPrev) return figPrev; figPrev = {};
+    var tmp = document.createElementNS("http://www.w3.org/2000/svg", "svg"); tmp.setAttribute("style", "position:absolute;left:-9999px;top:0;width:400px;height:400px"); document.body.appendChild(tmp);
+    FIG.forEach(function (v) { var g = ""; try { g = figStr({ kind: v[0], x: 0, y: 0, lab: false }, "currentColor"); } catch (e) {} tmp.innerHTML = "<g>" + g + "</g>"; var bb; try { bb = tmp.firstChild.getBBox(); } catch (e) {} bb = bb && bb.width ? bb : { x: -10, y: -10, width: 20, height: 20 }; var m = Math.max(bb.width, bb.height) * 1.08, w2 = Math.max(bb.width, m), h2 = Math.max(bb.height, m);
+      figPrev[v[0]] = '<svg viewBox="' + r1(bb.x + bb.width / 2 - w2 / 2) + " " + r1(bb.y + bb.height / 2 - h2 / 2) + " " + r1(w2) + " " + r1(h2) + '" width="40" height="40" aria-hidden="true" vector-effect="non-scaling-stroke">' + g + "</svg>"; });
+    tmp.remove(); return figPrev;
+  }
+  function figPicker(selEl) {
+    if (!selEl || selEl.dataset.fp) return; selEl.dataset.fp = "1"; selEl.classList.add("sk-vegsel");
+    var P = figPreviews(), btn = document.createElement("button"); btn.type = "button"; btn.className = "sk-figdd"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-label", "Figure");
+    var nm = function (k) { var f = FIG.filter(function (x) { return x[0] === k; })[0] || FIG[0]; return f[1]; };
+    var paint = function () { btn.innerHTML = (P[selEl.value] || "") + "<span>" + nm(selEl.value) + '</span><i aria-hidden="true">▾</i>'; };
+    paint(); selEl.after(btn);
+    var list = null, close = function () { if (list) { list.remove(); list = null; btn.setAttribute("aria-expanded", "false"); } };
+    btn.addEventListener("click", function () {
+      if (list) return close();
+      list = document.createElement("div"); list.className = "sk-figlist"; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "People and vehicles");
+      list.innerHTML = FIG.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + P[v[0]] + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
+      document.body.appendChild(list); btn.setAttribute("aria-expanded", "true");
+      var r = btn.getBoundingClientRect(), lh = list.offsetHeight, lw = list.offsetWidth, top = r.bottom + 4; if (top + lh > innerHeight - 8) top = Math.max(8, r.top - lh - 4);
+      list.style.left = Math.max(8, Math.min(r.left, innerWidth - lw - 8)) + "px"; list.style.top = top + "px";
+      var on = list.querySelector('[aria-selected="true"]'); if (on) on.focus({ preventScroll: true }); if (on) on.scrollIntoView({ block: "nearest" });
+      list.addEventListener("click", function (e) { var b = e.target.closest("[data-fv]"); if (!b) return; selEl.value = b.dataset.fv; close(); paint(); selEl.dispatchEvent(new Event("change", { bubbles: true })); });
+      list.addEventListener("keydown", function (e) { var bs = [].slice.call(list.querySelectorAll("[data-fv]")), i = bs.indexOf(document.activeElement); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = bs[Math.max(0, Math.min(bs.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; if (n) n.focus(); } else if (e.key === "Escape") { e.stopPropagation(); close(); btn.focus(); } });
+    });
+    selEl.addEventListener("change", paint);
+    btn.addEventListener("click", function () { figOpen = list ? { list: list, btn: btn, close: close } : null; });
   }
   function vegPicker(selEl) {
     if (!selEl) return; var pk = selEl.nextElementSibling && selEl.nextElementSibling.classList.contains("sk-vegpick") ? selEl.nextElementSibling : null, P = vegPreviews();
@@ -800,6 +836,23 @@
   }
   function replaceItem(n) { var a = doc().items; for (var i = 0; i < a.length; i++) if (a[i].id === n.id) { a[i] = n; return; } }
   function removeItem(id) { syncLeaders(); doc().items = doc().items.filter(function (it) { return it.id !== id; }); }
+  /* The contour nearest a point, from hand-drawn contours and the map's LiDAR contours: where on it, its direction and level. */
+  function nearContour(p, far) {
+    var best = null, tol = Math.max(8, 12 * k) * (far || 1);
+    var seg = function (a, b, lev, c) { var dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, f = L2 ? Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / L2)) : 0, x = a[0] + dx * f, y = a[1] + dy * f, dd = Math.hypot(p.x - x, p.y - y);
+      if (dd < tol && (!best || dd < best.d)) { var an = Math.atan2(dy, dx) * 180 / Math.PI; if (an > 90) an -= 180; if (an < -90) an += 180; best = { d: dd, x: x, y: y, ang: an, lev: lev, c: c }; } };
+    doc().items.forEach(function (it) {
+      if (it.type !== "poly" || it.lev == null) return; var el = gContent.querySelector('[data-id="' + it.id + '"] .v path'), q = [];
+      if (el && el.getTotalLength) { var L = el.getTotalLength(), n = Math.min(600, Math.max(8, Math.ceil(L / 3))); for (var k = 0; k <= n; k++) { var pt = el.getPointAtLength(L * k / n); q.push([pt.x, pt.y]); } } else q = it.open ? it.pts : it.pts.concat([it.pts[0]]);
+      for (var i = 1; i < q.length; i++) seg(q[i - 1], q[i], it.lev, it.c);
+    });
+    var m = doc().map;
+    if (m && m.show !== false && m.cont !== false && m.c && m.c.lines.length) {
+      var F = mapFrame(), cO = cOff(m, m.c), W = function (q2) { var w = rotS(F, F.cx + (q2[0] + cO[0]) / F.mu, F.cy - (q2[1] + cO[1]) / F.mu); return [w.x, w.y]; };
+      m.c.lines.forEach(function (l) { var q = l.p.map(W); for (var i = 1; i < q.length; i++) seg(q[i - 1], q[i], +l.z.toFixed(2), "#8a5a2b"); });
+    }
+    return best;
+  }
   function locked(it) { var d = doc(); return !!(it && (it.lock || d.lockDraw || (d.lockText && it.type === "text") || (d.lockNote && it.type === "leader"))); }
   function groupItems(g) { return doc().items.filter(function (it) { return it.g === g; }); }
   function isOn(it) { return sel && ((sel.k === "item" && sel.id === it.id) || (sel.k === "group" && it.g === sel.g) || (sel.k === "multi" && sel.ids.indexOf(it.id) > -1)); }
@@ -863,7 +916,7 @@
       '<div class="sk-seg" role="group" aria-label="Mode"><button type="button" data-mode="free">Freehand</button><button type="button" data-mode="struct">Beam and frame diagram</button></div>' +
 
       '<div class="sk-actions"><button type="button" class="sk-btn" id="sk-undo" title="Undo (Ctrl+Z)">Undo</button><button type="button" class="sk-btn" id="sk-redo" title="Redo (Ctrl+Y)">Redo</button>' +
-        '<button type="button" class="sk-btn" id="sk-clear">Clear</button>' +
+        '<button type="button" class="sk-btn" id="sk-clear">Clear</button><button type="button" class="sk-btn" id="sk-maprefresh" title="Refresh the map: fetch the map tiles, contours and layers again">Refresh map</button>' +
         '<select id="sk-fmt" hidden aria-hidden="true" tabindex="-1">' + EXPF.map(function (f) { return '<option value="' + f[0] + '">' + f[1] + "</option>"; }).join("") + '</select><button type="button" class="btn" id="sk-export" aria-haspopup="menu" aria-expanded="false" aria-controls="sk-expmenu" title="Export" aria-label="Export"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button></div>' +
     "</div>" +
     '<div class="sk-toolrow"><div class="sk-tools" id="sk-tools" role="toolbar" aria-label="Drawing tools"></div><div class="sk-tools sk-tools2" id="sk-tools2" role="toolbar" aria-label="Shapes and symbols"></div>' +
@@ -1181,10 +1234,11 @@
         : t === "curve" ? '<label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
         : t === "text" ? '<label class="sk-check"><input type="checkbox" data-tborder' + (style.tborder ? " checked" : "") + "> Border round the text</label>"
         : t === "contour" ? '<label class="sk-check">Next level <input type="number" data-clev step="0.1" value="' + (style.clev == null ? 100 : style.clev) + '" style="width:6em"> m</label><label class="sk-check">Step <select data-cstep>' + [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10].map(function (v) { return '<option value="' + v + '"' + ((style.cstep || 0.5) === v ? " selected" : "") + ">" + v + " m</option>"; }).join("") + "</select></label>"
+        : t === "veg" ? '<label class="sk-check" style="margin-right:12px" title="Size of each new stamp: its canopy across for a tree, or its spread. Leave blank to drag each one out.">Canopy diameter <input type="number" data-vcan min="0" step="any" style="width:5.5em" value="' + (style.vcan || "") + '" placeholder="drag"> ' + (measured() ? "m" : "mm") + '</label><label class="sk-check" title="Trees only. Leave blank for a simple dot at the centre.">Trunk diameter <input type="number" data-vtr min="0" step="any" style="width:5em" value="' + (style.vtr || "") + '" placeholder="dot"> ' + (measured() ? "m" : "mm") + "</label>"
         : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>"
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
-      md.hidden = !md.innerHTML;
+      md.hidden = !md.innerHTML; figPicker(md.querySelector("[data-fk]"));
       var r = btn.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, VW = window.innerWidth, VH = window.innerHeight, x, y;
       if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = r.right + 6; y = r.top; }
       else if (bar.classList.contains("sk-tbar-bottom")) { x = r.left; y = r.top - ph - 6; }
@@ -1199,7 +1253,8 @@
       var em = e.target.closest("[data-em]"); if (em) { $("sk-erm").value = em.dataset.em; pop.querySelectorAll("[data-em]").forEach(function (b) { b.setAttribute("aria-pressed", b === em); }); status(em.dataset.em === "part" ? "Drag across a line to rub out just that part of it." : HINTS.eraser); }
       if (dm) { style.dmode = dm.dataset.dm; pop.querySelectorAll("[data-dm]").forEach(function (b) { b.setAttribute("aria-pressed", b === dm); }); status(style.dmode === "ang" ? "Angle: click the end of the first line, then the corner, then the end of the second line." : HINTS.dim); }
     });
-    pop.addEventListener("change", function (e) { if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-tborder]")) { style.tborder = e.target.checked; var ti = sel && byId(sel.id); if (ti && ti.type === "text" && !locked(ti)) { begin(); if (style.tborder) ti.border = true; else delete ti.border; commit(); renderProps(); } } if (e.target.matches("[data-clev]") && e.target.value !== "") style.clev = +e.target.value; if (e.target.matches("[data-cstep]")) style.cstep = +e.target.value; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
+    pop.addEventListener("change", function (e) { if (e.target.matches("[data-vcan], [data-vtr]")) { var vv = parseFloat(e.target.value), vkey = e.target.matches("[data-vcan]") ? "vcan" : "vtr"; if (vv > 0) style[vkey] = vv; else { delete style[vkey]; e.target.value = ""; } }
+      if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-tborder]")) { style.tborder = e.target.checked; var ti = sel && byId(sel.id); if (ti && ti.type === "text" && !locked(ti)) { begin(); if (style.tborder) ti.border = true; else delete ti.border; commit(); renderProps(); } } if (e.target.matches("[data-clev]") && e.target.value !== "") style.clev = +e.target.value; if (e.target.matches("[data-cstep]")) style.cstep = +e.target.value; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
     document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target))) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
@@ -1569,6 +1624,7 @@
     return { alltools: S('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'),
       sheet: S('<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 17h7"/>'),
       layers: S('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'),
+      "sk-maprefresh": S('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
       "sk-undo": S('<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/>'),
       "sk-redo": S('<path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h2"/>'),
       "sk-clear": S('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
@@ -1585,7 +1641,7 @@
     bar.querySelectorAll(".sk-ltog").forEach(function (l) { var sp = l.querySelector("span"); if (sp) tip(l, sp.textContent + (l.querySelector("#sk-show-draw, #sk-show-under") ? " (right-click to lock)" : "")); });
     var wrap = function (el, key) { if (!el || el.dataset.ib) return; el.dataset.ib = "1"; var t = el.textContent.replace(/[\u25BE\u25B8]/g, "").trim(); el.innerHTML = TBI[key] + '<span class="sk-tlab">' + el.innerHTML + "</span>"; tip(el, t); };
     bar.querySelectorAll(".sk-side > details.sk-sec > summary").forEach(function (sm) { var k = sm.parentNode.dataset.sec; if (TBI[k]) wrap(sm, k); });
-    ["sk-undo", "sk-redo", "sk-clear", "sk-fit", "sk-full", "sk-help", "sk-tball"].forEach(function (id) { wrap($(id), id); });
+    ["sk-undo", "sk-redo", "sk-clear", "sk-maprefresh", "sk-fit", "sk-full", "sk-help", "sk-tball"].forEach(function (id) { wrap($(id), id); });
     var sn = bar.querySelector(".sk-snapmenu > summary"); if (sn) wrap(sn, "snaps");
     var tp = $("sk-tpl"); if (tp && bar.contains(tp)) tip(tp, "Insert a typical detail");
     var head = function (before, t) { if (!before || !before.parentNode || (before.previousElementSibling && before.previousElementSibling.classList.contains("sk-tsep"))) return; var h = document.createElement("span"); h.className = "sk-tsep sk-tsep-x"; h.setAttribute("aria-hidden", "true"); h.textContent = t; before.parentNode.insertBefore(h, before); };
@@ -1674,7 +1730,7 @@
     if (b.dataset.paper) { if ((doc().paper || "A4") !== b.dataset.paper) setOrient(null, b.dataset.paper); return; }
     if (b.dataset.orient) { if (doc().orient !== b.dataset.orient) setOrient(b.dataset.orient); return; }
   });
-  $("sk-fs").addEventListener("change", function () { style.fs = +this.value; restyle(function (it) { if (it.type === "text") it.size = style.fs; else if (it.type === "leader" || it.label != null || it.type === "dim") keepTL(it, function (x) { x.fs = style.fs; }); }); renderProps(); });
+  $("sk-fs").addEventListener("change", function () { style.fs = +this.value; restyle(function (it) { if (it.type === "text") it.size = style.fs; else if (it.type === "clab") it.fs = style.fs; else if (it.type === "leader" || it.label != null || it.type === "dim") keepTL(it, function (x) { x.fs = style.fs; }); }); renderProps(); });
   $("sk-hbg").addEventListener("change", function () { style.hbg = this.value; restyle(function (it) { if (it.type === "hatch") { if (style.hbg) { it.bg = style.hbg; it.bo = style.hbo == null ? 1 : style.hbo; } else { delete it.bg; delete it.bo; } } }); renderProps(); });
   $("sk-hbo").addEventListener("change", function () { style.hbo = +this.value; restyle(function (it) { if (it.type === "hatch" && it.bg) it.bo = style.hbo; }); renderProps(); });
   $("sk-hang").addEventListener("change", function () { style.ha = +this.value; restyle(function (it) { if (it.type === "hatch") { if (style.ha) it.ha = style.ha; else delete it.ha; } }); renderProps(); });
@@ -1795,7 +1851,7 @@
     }
     if (!it) { p.innerHTML = ""; return; }
     updateCtx();
-    var NAMES = { inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", veg: "Vegetation", north: "North arrow", wl: "Water level", stroke: "Pen stroke", line: "Line", member: "Member", support: "Support", pload: "Point load", udl: "Distributed load", moment: "Moment", dim: "Dimension", text: "Text", leader: "Leader note", hatch: "Hatched area" };
+    var NAMES = { inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level", stroke: "Pen stroke", line: "Line", member: "Member", support: "Support", pload: "Point load", udl: "Distributed load", moment: "Moment", dim: "Dimension", text: "Text", leader: "Leader note", hatch: "Hatched area" };
     var h = '<span class="sk-lab">' + (it.type === "poly" && it.lev != null ? "Contour" : NAMES[it.type]) + "</span>";
     if (locked(it)) {
       h += '<span class="small">' + (doc().lockDraw ? "The drawing is locked. Right-click the Drawing toggle (the eye) to unlock it." : "Locked in place.") + "</span>";
@@ -1808,10 +1864,11 @@
     if (measured() && /^(line|member|arrow|dim|section|slope|brk)$/.test(it.type)) h += '<label class="sk-check">Length <input type="number" id="skp-len" step="0.01" min="0" style="width:6.5em" value="' + r3(toM(Math.hypot(it.x2 - it.x1, it.y2 - it.y1))) + '"> m</label>';
     if (measured() && (it.type === "rect" || it.type === "cloud")) h += '<label class="sk-check">W <input type="number" id="skp-rw" step="0.01" min="0" style="width:6em" value="' + r3(toM(Math.abs(it.x2 - it.x1))) + '"></label><label class="sk-check">H <input type="number" id="skp-rh" step="0.01" min="0" style="width:6em" value="' + r3(toM(Math.abs(it.y2 - it.y1))) + '"> m</label>';
     if (measured() && it.type === "circle") h += '<label class="sk-check">Radius <input type="number" id="skp-rad" step="0.01" min="0" style="width:6em" value="' + r3(toM(Math.hypot(it.x2 - it.x1, it.y2 - it.y1))) + '"> m</label>';
-    if (it.type === "poly" && it.lev != null) h += '<label class="sk-check">Level <input type="number" id="skp-lev" step="0.1" value="' + it.lev + '" style="width:6em"> m</label>';
+    if ((it.type === "poly" && it.lev != null) || it.type === "clab") h += '<label class="sk-check">Level <input type="number" id="skp-lev" step="0.1" value="' + it.lev + '" style="width:6em"> m</label>';
+    if (it.type === "poly" && it.lev != null) h += '<button type="button" class="sk-btn" data-act="clab" title="Then click on the contour wherever you want its level shown">Add label</button>';
     if (it.type === "section" || it.type === "wl") h += '<input type="text" id="skp-label" spellcheck="true" lang="en-GB" value="' + esc(it.label || "") + '" aria-label="Label" style="width:' + (it.type === "wl" ? 11 : 4) + 'em">';
     if (it.type === "fig") h += '<select id="skp-fig" aria-label="Figure">' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "person") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check"><input type="checkbox" id="skp-flab"' + (it.lab !== false ? " checked" : "") + "> Label</label>";
-    if (it.type === "veg") h += '<select id="skp-veg" aria-label="Planting type">' + VEG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "tree") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check">' + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? "Canopy" : measured() ? "Spread" : "Size") + ' <input type="number" id="skp-vr" min="0.01" step="any" style="width:5.5em" value="' + (measured() ? r3(toM(2 * (it.r || 40))) : Math.round(2 * (it.r || 40) / 4)) + '"> ' + (measured() ? "m" : "mm") + "</label>" + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? '<label class="sk-check" title="Leave blank for a simple dot">Trunk diameter <input type="number" id="skp-vt" min="0" step="any" style="width:5em" value="' + (it.tr ? (measured() ? r3(toM(2 * it.tr)) : Math.round(2 * it.tr / 4)) : "") + '" placeholder="' + (measured() ? "m" : "mm") + '"> ' + (measured() ? "m" : "mm") + "</label>" : "");
+    if (it.type === "veg") h += '<select id="skp-veg" aria-label="Planting type">' + VEG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "tree") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check">' + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? "Canopy diameter" : measured() ? "Spread" : "Size") + ' <input type="number" id="skp-vr" min="0.01" step="any" style="width:5.5em" value="' + (measured() ? r3(toM(2 * (it.r || 40))) : Math.round(2 * (it.r || 40) / 4)) + '"> ' + (measured() ? "m" : "mm") + "</label>" + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? '<label class="sk-check" title="Leave blank for a simple dot">Trunk diameter <input type="number" id="skp-vt" min="0" step="any" style="width:5em" value="' + (it.tr ? (measured() ? r3(toM(2 * it.tr)) : Math.round(2 * it.tr / 4)) : "") + '" placeholder="' + (measured() ? "m" : "mm") + '"> ' + (measured() ? "m" : "mm") + "</label>" : "");
     if (/^(slope|north|wl|brk|section)$/.test(it.type)) { var sv = [0.5, 0.75, 1, 1.5, 2, 3], scur = it.s || 1; if (sv.indexOf(scur) < 0) sv = sv.concat([scur]).sort(function (a, b) { return a - b; }); h += '<label class="sk-check" title="' + (it.type === "brk" ? "Size of the zigzag. You can also drag its square grip." : it.type === "section" ? "Size of the arrows and end bars. You can also drag the square grip on the arrow tip." : "Size") + '">' + (it.type === "brk" ? "Zigzag" : "Size") + ' <select id="skp-s">' + sv.map(function (v) { return '<option value="' + v + '"' + (scur === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + "</select></label>"; }
     if (it.type === "section" || it.type === "slope") h += '<button type="button" class="sk-btn" data-act="flip">Flip side</button>';
     if (it.type === "leader" || it.type === "arrow") h += '<label class="sk-check">Arrowhead <select id="skp-ah">' + (it.type === "leader" ? [[0, "None"], [-1, "Dot"], [7, "Small"], [11, "Medium"], [16, "Large"]] : [[8, "Small"], [11, "Medium"], [16, "Large"], [22, "Extra large"]]).map(function (x) { var cur = it.ah == null ? (it.type === "leader" ? 11 : 11) : it.ah; return '<option value="' + x[0] + '"' + (cur === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>";
@@ -1878,7 +1935,7 @@
     liveEdit("skp-ml", function (it, el) { if (el.checked) it.ml = true; else delete it.ml; if (el.checked && !measured()) status("Set a drawing scale in Page settings to show lengths."); });
     liveEdit("skp-vt", function (it, el) { var v = parseFloat(el.value); if (!(v > 0)) { delete it.tr; return; } it.tr = r1(measured() ? fromM(v) / 2 : v * 4 / 2); });
     liveEdit("skp-vr", function (it, el) { var v = parseFloat(el.value); if (!(v > 0)) return; it.r = r1(measured() ? fromM(v) / 2 : v * 4 / 2); });
-    var fsel = $("skp-fig"); if (fsel) fsel.addEventListener("change", function () { var it = byId(sel.id); if (!it) return; begin(); it.kind = this.value; style.fig = this.value; commit(); renderProps(); });
+    var fsel = $("skp-fig"); if (fsel) figPicker(fsel); if (fsel) fsel.addEventListener("change", function () { var it = byId(sel.id); if (!it) return; begin(); it.kind = this.value; style.fig = this.value; commit(); renderProps(); });
     liveEdit("skp-flab", function (it, el) { it.lab = el.checked; });
     var vsel = $("skp-veg"); if (vsel) vegPicker(vsel); if (vsel) vsel.addEventListener("change", function () { var it = byId(sel.id); if (!it) return; begin(); it.kind = this.value; style.veg = this.value; commit(); renderProps(); });
     liveEdit("skp-mask", function (it, el) { it.mask = el.checked; });
@@ -1947,6 +2004,7 @@
     begin();
     if (a === "rot" && it.type === "north") it.rotSet = true;
     if (a === "rot") it[it.type === "pload" ? "ang" : "rot"] = (((it.type === "pload" ? (it.ang == null ? 90 : it.ang) : (it.rot || 0)) + ROT_TYPES[it.type]) % 360);
+    else if (a === "clab") { setTool("clab"); status(HINTS.clab); return; }
     else if (a === "flip") { if (it.type === "udl" || it.type === "section" || it.type === "slope") it.side = it.side === -1 ? 1 : -1; else it.o = -(it.o == null ? 30 : it.o); }
     else if (a === "dir") it.dir = it.dir === "ccw" ? "cw" : "ccw";
     else if (a === "detach") it.att = null;
@@ -2042,7 +2100,7 @@
     var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin && d.dataset.sec !== "alltools"; }); /* a tool picked from All tools is meant to be used straight away */
     if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen || (legDlg && legAt)) swallowDown = true;
   }, true);
-  svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); if (tool[mode] !== "select") { toolLock = null; setTool("select"); } return; } closeFly(); closeCtx(); if (e.button === 2) return;
+  svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); if (tool[mode] !== "select" && toolLock !== tool[mode]) setTool("select"); return; } /* a tool locked on by double-click stays on: only double-clicking it again releases it */ closeFly(); closeCtx(); if (e.button === 2) return;
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
        where you clicked. Detected here because the item is redrawn after the first click, so the browser's
        own dblclick event doesn't reach it. */
@@ -2119,8 +2177,9 @@
       }
       pend = { pts: [[pp.x, pp.y]], cur: pp, poly: true, curve: t === "curve" || t === "contour", cont: t === "contour", pl: t === "line" }; if (t === "line") status("Polyline: click each point, then press Enter or double-click to finish."); renderLive(); return;
     }
-    if (t === "veg") { var qv = snapPt(p, { free: true }); drag = { type: "veg0", start: qv, temp: base("veg", { kind: style.veg || "tree", x: r1(qv.x), y: r1(qv.y), r: 40, sd: String(Math.floor(Math.random() * 1e9)), c: style.c === COLORS[0][0] ? "#2e7d32" : style.c }) }; drag.temp.id = "vtmp"; renderLive(); return; }
+    if (t === "veg") { var qv = snapPt(p, { free: true }); drag = { type: "veg0", start: qv, temp: base("veg", { kind: style.veg || "tree", x: r1(qv.x), y: r1(qv.y), r: style.vcan ? r1(measured() ? fromM(style.vcan) / 2 : style.vcan * 2) : 40, sd: String(Math.floor(Math.random() * 1e9)), c: style.c === COLORS[0][0] ? "#2e7d32" : style.c }) }; if (style.vcan) drag.fixed = true; if (style.vtr && /^(tree|conifer|treel)$/.test(drag.temp.kind)) drag.temp.tr = r1(measured() ? fromM(style.vtr) / 2 : style.vtr * 2); drag.temp.id = "vtmp"; renderLive(); return; }
     if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", { x: qf.x, y: qf.y, kind: style.fig || "personel" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
+    if (t === "clab") { var cf = nearContour(p); if (!cf) { status("Click on a contour line to label it there."); return; } selectAfterCreate(addItem(base("clab", { x: r1(cf.x), y: r1(cf.y), ang: r1(cf.ang), lev: cf.lev, c: cf.c, fs: style.fs && style.fs !== 14 ? style.fs : 11 }))); status("Labelled at " + fmtLev(cf.lev) + " m. Drag the label to move it along the contour."); return; }
     if (t === "north" || t === "wl") { var qn = snapPt(p, { free: t === "wl" ? false : true }); var sn = addItem(base(t, t === "north" ? { x: qn.x, y: qn.y, rot: doc().map && doc().map.rot ? (doc().map.rot + 360) % 360 : 0, s: 1 } : { x: qn.x, y: qn.y, s: 1, label: "WL ___ m AOD" })); selectAfterCreate(sn); if (t === "wl") setTimeout(function () { var el = $("skp-label"); if (el) { el.focus({ preventScroll: true }); el.select(); } }, 0); else { begin(); drag = { type: "move", orig: clone(sn), start: p }; } return; }
     if (DRAG2[t]) {
       var a = snapPt(p), ex = { x1: a.x, y1: a.y, x2: a.x, y2: a.y };
@@ -2201,7 +2260,7 @@
       case "seg":
         var b = snapPt(p); if (e.shiftKey) b = constrain(drag.a, b);
         drag.temp.x2 = b.x; drag.temp.y2 = b.y; renderLive(); lenStatus(drag.a, b, drag.temp.type); return;
-      case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * Math.max(k, 1)) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
+      case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * Math.max(k, 1) && !drag.fixed) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
       case "hatch0": if (dist(p, drag.start) > 8 * Math.max(k, 1)) drag.type = "hatchR";
       /* falls through */
       case "hatchR":
@@ -2274,7 +2333,9 @@
         pend = { pts: [[d.start.x, d.start.y]], cur: d.start }; renderLive(); return;
       case "hatchR": renderLive(); var w = Math.abs(d.temp.pts[2][0] - d.temp.pts[0][0]), h = Math.abs(d.temp.pts[2][1] - d.temp.pts[0][1]); if (w > 4 && h > 4) selectAfterCreate(addItem(d.temp)); return;
       case "leader": renderLive(); selectAfterCreate(addItem(d.temp)); focusText(); return;
-      default: commit(); renderProps();
+      default:
+        if (d.type === "move" && d.orig && d.orig.type === "clab") { var cl = byId(d.orig.id), cf2 = cl && nearContour({ x: cl.x, y: cl.y }, 4); if (cf2) { cl.x = r1(cf2.x); cl.y = r1(cf2.y); cl.ang = r1(cf2.ang); renderContent(); } } /* a moved contour label settles back onto the nearest contour, turned to follow it */
+        commit(); renderProps();
     }
   });
   window.addEventListener("pointercancel", function () { if (drag && drag.el) drag.el.remove(); drag = null; renderLive(); if (before !== null) commit(); });
@@ -2564,6 +2625,11 @@
       if (L.announce) { delete L.announce; mlMsg(feats.length ? "ok" : "none", (feats.length ? "Added " + L.name + ": " : "Added " + L.name + ". ") + okMsg.replace(/^No .*? in the map area\./, "Nothing from it in the map area yet.")); }
     }).catch(function (err) { var why = netWhy(err); mapStatus("Couldn't fetch " + L.name + ": " + why + "."); setLSt(L.id, "err", "failed"); layerSt[L.id].why = why; badges(); if (L.announce) { delete L.announce; mlMsg("err", "Added " + L.name + " to the list, but its features didn't load: " + why + "."); } });
   }
+  $("sk-maprefresh").addEventListener("click", function () {
+    var m = doc().map; if (!m) { status("There's no map on this sheet to refresh."); return; }
+    tileCache = {}; tilePending = {}; if (typeof layerSt === "object") for (var lk in layerSt) delete layerSt[lk]; /* fetch everything afresh rather than from what's held */
+    mapKeyV = ""; renderAll(); afterMapMove(); status("Refreshing the map: tiles, contours and layers."); mapStatus("Refreshing the map.");
+  });
   function refreshLayers() { var m = doc().map; if (!m || !m.on) return; mapLayers().forEach(function (L) { if (m.on[L.id] && L.kind !== "wms" && !L.local) fetchLayer(L); }); }
   function merc(lat, lon, z) { var n = 256 * Math.pow(2, z), la = lat * Math.PI / 180; return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(la) + 1 / Math.cos(la)) / Math.PI) / 2 * n]; }
   function cacheTile(url, cb) {
@@ -3663,8 +3729,8 @@
   var ctxEl = null;
   function closeCtx() { if (ctxEl) { ctxEl.remove(); ctxEl = null; } }
   function ctxMenu(e) {
-    if (tool[mode] !== "select" && e.type === "contextmenu" && !mapMode) { /* right-click with a drawing tool: finish what's in hand and go back to Select */
-      e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; toolLock = null; setTool("select"); status("Back to Select."); return;
+    if (tool[mode] !== "select" && e.type === "contextmenu" && !mapMode) { /* right-click with a drawing tool: finish what's in hand and go back to Select, unless the tool is locked on */
+      e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; var wasLocked = toolLock === tool[mode]; toolLock = null; setTool("select"); status(wasLocked ? "Released. Back to Select." : "Back to Select."); return; /* right-click away also releases a tool locked on by double-click */
     }
     var g = e.target.closest && e.target.closest("[data-id]"), it = g && svg.contains(g) ? byId(g.dataset.id) : null;
     if (it && selList().indexOf(it) < 0) setSel([it]);
@@ -3761,7 +3827,7 @@
   $("sk-legedit").addEventListener("click", openLeg);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && legDlg) closeLeg(); });
   document.addEventListener("pointerdown", function (e) { if (legDlg && legAt && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"]'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
-  var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", veg: "Vegetation", north: "North arrow", wl: "Water level" };
+  var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level" };
   svg.addEventListener("contextmenu", ctxMenu);
   document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ctxEl) closeCtx(); }, true);
