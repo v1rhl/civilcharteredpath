@@ -951,16 +951,16 @@
       '<label class="sk-check" title="Flags words in your text, labels and title block that aren\'t in the British English dictionary. The dictionary is part of this site, so nothing is sent anywhere."><input type="checkbox" id="sk-spell"> Check spelling</label>' +
       '<label class="sk-check">Scale <select id="sk-dscale"><option value="0">Not to scale</option>' + SCALES.map(function (n) { return '<option value="' + n + '">' + nS(n) + "</option>"; }).join("") + '</select></label><span class="small" id="sk-gridinfo"></span><label class="sk-check" id="sk-sbar-l"><input type="checkbox" id="sk-sbar"> Scale bar</label>' +
       '<label class="sk-check" id="sk-gsq">Grid square = <input type="number" id="sk-scale" min="0.01" step="0.05" style="width:5.5em"> m</label>' +
-      '<span class="sk-snapwrap" id="sk-snapwrap"><label class="sk-check sk-ltog" title="Snap to the grid and to points on the drawing"><input type="checkbox" id="sk-snap">' + LTI.mag + '<span>Snap</span></label><details class="sk-snapmenu"><summary title="Choose what to snap to">Snaps ▾</summary><div>' +
+      '<span class="sk-snapwrap" id="sk-snapwrap"><label class="sk-check sk-ltog" title="Snap to the grid and to points on the drawing. Right-click for what to snap to"><input type="checkbox" id="sk-snap">' + LTI.mag + '<span>Snap</span></label><details class="sk-snapmenu"><summary title="Choose what to snap to">Snaps ▾</summary><div>' +
         SNAPS.map(function (x) { return '<label class="sk-check"><input type="checkbox" data-snap="' + x[0] + '"> ' + x[1] + "</label>"; }).join("") + '<p class="small">Hold Alt to draw without snapping.</p></div></details></span>' +
       '<span class="sk-layers"><span class="sk-lab">Layers</span>' +
         '<span class="sk-laytogs" id="sk-laytogs">' +
         '<label class="sk-check sk-ltog" title="Show the drawing"><input type="checkbox" id="sk-show-draw">' + LTI.eye + '<span>Drawing</span></label><label class="sk-check sk-ltog" title="Lock the drawing so nothing on it can be picked or moved"><input type="checkbox" id="sk-lock-draw">' + LTI.lock + '<span>Lock drawing</span></label>' +
         '<label class="sk-check sk-ltog" title="Show the xref (the image you trace over)"><input type="checkbox" id="sk-show-under">' + LTI.img + '<span>Xref</span></label><label class="sk-check sk-ltog" title="Lock the xref image"><input type="checkbox" id="sk-lock-under">' + LTI.lock + '<span>Lock xref</span></label></span>' +
         '<button type="button" class="sk-btn sk-icbtn" id="sk-img-btn" title="Xref: attach an image or plan to trace over. It sits under the drawing and stays in this browser."><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4" stroke-dasharray="2.2 2"/><path d="M15 17.5l2 2 4-4.5"/></svg><span>Xref</span></button><input type="file" id="sk-img" accept="image/*" hidden><input type="file" id="sk-img2" accept="image/*" hidden>' +
-        '<label class="sk-check" id="sk-mapshow-l" hidden><input type="checkbox" id="sk-mapshow"> Map</label><button type="button" class="sk-btn" id="sk-map-btn" aria-expanded="false">Map and contours</button></span>' +
+        '<label class="sk-check" id="sk-mapshow-l" hidden><input type="checkbox" id="sk-mapshow"> Map</label><button type="button" class="sk-btn" id="sk-map-btn" aria-expanded="true" hidden>Map and contours</button></span>' +
     "</div>" +
-    '<div class="sk-mappanel" id="sk-mappanel" hidden>' +
+    '<div class="sk-mappanel" id="sk-mappanel">' +
       mgO("place", "Location and placement", true) +
       '<div class="sk-maprow"><label class="sk-check sk-wide">Location <input type="text" id="sk-maploc" placeholder="Postcode, grid ref, E, N or lat, long, then Enter" enterkeyhint="go" title="Type a postcode, grid ref (SK 012 813), E, N or lat, long and press Enter to place the map here, or recentre it"></label>' +
         '<button type="button" class="btn" id="sk-mapgo" hidden>Place map</button></div>' +
@@ -987,7 +987,7 @@
         '<label class="sk-check sk-wide">ArcGIS layer URL <input type="url" id="sk-mlurl" placeholder="FeatureServer/0 or Hub dataset link"></label><button type="button" class="sk-btn sk-ibtn" id="sk-mladd" title="Add layer" aria-label="Add layer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="sk-btn sk-ibtn" id="sk-mlgj-b" title="Load GeoJSON" aria-label="Load GeoJSON"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 15v5h16v-5"/></svg></button><input type="file" id="sk-mlgj" accept=".geojson,.json" hidden></div>' +
       '<p id="sk-mlmsg" class="sk-mlmsg" role="status" hidden></p><div id="sk-mlextra" class="sk-maprow"></div>' +
       "</div></details>" +
-      mgO("leg", "Legend", false) +
+      mgO("leg", "Legend", false).replace("<details ", "<details hidden ") + /* the Legend button covers this now */
       '<div class="sk-maprow"><label class="sk-check"><input type="checkbox" id="sk-mapleg"> Legend for the layers</label><label class="sk-check">at <select id="sk-maplegpos"><option value="br">bottom right</option><option value="bl">bottom left</option><option value="tr">top right</option><option value="tl">top left</option></select></label></div>' +
       "</div></details>" +
       mgO("about", "Data sources and licences", false) +
@@ -1292,10 +1292,11 @@
   (function () {
     var sm = app.querySelector(".sk-snapmenu"); if (!sm) return;
     document.addEventListener("pointerdown", function (e) { if (sm.open && !sm.contains(e.target)) sm.open = false; }, true); /* clicking anywhere else closes the Snaps list */
+    $("sk-tbar").addEventListener("contextmenu", function (e) { var lb = e.target.closest("label.sk-ltog"); if (!lb || !lb.querySelector("#sk-snap") || isMob()) return; e.preventDefault(); sm.open = !sm.open; }); /* right-click the magnet for what to snap to */
     sm.addEventListener("toggle", function () {
       var dv = sm.querySelector(":scope > div"); if (!dv) return;
       if (!sm.open || !sm.closest("#sk-tbar")) { dv.style.position = dv.style.left = dv.style.top = dv.style.right = dv.style.bottom = ""; return; }
-      var r = sm.querySelector("summary").getBoundingClientRect(), bar = $("sk-tbar"), VW = window.innerWidth, VH = window.innerHeight;
+      var smr = sm.querySelector("summary"), mag = $("sk-snap") && $("sk-snap").closest("label"), r = (smr && smr.offsetParent ? smr : mag || smr).getBoundingClientRect(), bar = $("sk-tbar"), VW = window.innerWidth, VH = window.innerHeight;
       dv.style.position = "fixed"; dv.style.right = "auto"; dv.style.bottom = "auto"; var w = dv.offsetWidth || 220, h = dv.offsetHeight || 320, x, y;
       if (bar.classList.contains("sk-tbar-left")) { x = bar.getBoundingClientRect().right + 6; y = r.bottom - h; } else if (bar.classList.contains("sk-tbar-bottom")) { x = r.right - w; y = r.top - h - 4; } else { x = r.right - w; y = r.bottom + 4; }
       dv.style.left = Math.max(8, Math.min(x, VW - w - 8)) + "px"; dv.style.top = Math.max(8, Math.min(y, VH - h - 8)) + "px";
@@ -2915,6 +2916,7 @@
     return RO().parseLocation(t);
   }
   function mapStatus(msg) { status(msg); }
+  (function () { var ly = app.querySelector('details.sk-sec[data-sec="layers"]'); if (ly) ly.addEventListener("toggle", function () { var m = doc().map; if (ly.open && m && !$("sk-maploc").value) $("sk-maploc").value = Math.round(m.e) + ", " + Math.round(m.n); }); })();
   $("sk-map-btn").addEventListener("click", function () { var pn = $("sk-mappanel"); pn.hidden = !pn.hidden; this.setAttribute("aria-expanded", !pn.hidden); if (!pn.hidden) { var m = doc().map; if (m && !$("sk-maploc").value) $("sk-maploc").value = Math.round(m.e) + ", " + Math.round(m.n); fitSheet(); } });
   $("sk-mapgeo").addEventListener("click", function () {
     if (!navigator.geolocation || !RO()) { mapStatus("This browser can't share its location. Type a grid reference instead."); return; }
@@ -3880,7 +3882,7 @@
     ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
     ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button attaches an image or plan to trace over."],
     ['.sk-side > details.sk-sec[data-sec="alltools"] > summary', "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
-    ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Snaps chooses which. Hold Alt to draw freely."],
+    ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Right-click the magnet to choose which. Hold Alt to draw freely."],
     ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
     ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss."],
