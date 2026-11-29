@@ -4,6 +4,9 @@
      (arrows, boxes, rings, freehand, text) and given a commentary. Plans can be marked up the same way.
    - Everything is kept on this device in IndexedDB (falling back to memory if that's blocked). Nothing is uploaded.
      pdf.js and jsPDF are fetched from cdnjs the first time they're needed; the files themselves never leave the browser.
+   - Note fields have a microphone button for voice typing, using the browser's own speech recognition (Web Speech API).
+     The site never records or keeps audio, but the browser's speech service may (Chrome sends it to Google, Safari to Apple).
+     Browsers without it get a pointer to the keyboard's own dictation key instead.
    - A visit exports to a single .json file (images inlined) and imports back, and to a PDF report via jsPDF,
      or the browser's print dialog if jsPDF can't load. */
 (function () {
@@ -270,11 +273,13 @@
     text: '<path d="M5 6V4h14v2M12 4v16M9 20h6" fill="none"/>',
     undo: '<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" fill="none" transform="translate(0 -3)"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" fill="none"/>',
-    cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none"/><circle cx="12" cy="13" r="3.5" fill="none"/>'
+    cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z" fill="none"/><circle cx="12" cy="13" r="3.5" fill="none"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3" fill="none"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21M8.5 21h7" fill="none"/>',
+    stop: '<rect x="7" y="7" width="10" height="10" rx="1.5" stroke="none"/>'
   };
   function ico(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="currentColor">' + ICON[k] + "</svg>"; }
   var TOOLS = [["select", "Select"], ["arrow", "Arrow"], ["box", "Box"], ["ell", "Ring"], ["pen", "Draw"], ["text", "Text"]];
-  var LOCAL_NOTE = "Your photos, plans and notes stay in this browser on this device. Nothing is uploaded. Save a visit file to back a visit up or move it to another device; clearing this site's data in your browser deletes it.";
+  var LOCAL_NOTE = "Your photos, plans and notes stay in this browser on this device. Nothing is uploaded (voice typing is the one exception: see the note by the microphone). Save a visit file to back a visit up or move it to another device; clearing this site's data in your browser deletes it.";
 
   app.innerHTML =
     '<div class="sd-bar">' +
@@ -329,7 +334,7 @@
           '<label class="field" id="sd-ed-textwrap" hidden><span class="sd-lab">Label text</span><textarea id="sd-ed-text" rows="2"></textarea></label>' +
           '<p class="small sd-ed-hint" id="sd-ed-hint"></p>' +
           '<div id="sd-ed-photo" class="sd-ed-photo">' +
-            '<label class="field"><span class="sd-lab">Commentary</span><textarea id="sd-ed-note" rows="4" placeholder="What does this show? Anything that needs doing, and by whom?"></textarea></label>' +
+            '<div class="field"><label class="sd-lab" for="sd-ed-note">Commentary</label>' + dictWrap('<textarea id="sd-ed-note" rows="4" placeholder="What does this show? Anything that needs doing, and by whom? Type, or tap the microphone and speak."></textarea>') + "</div>" +
             '<p class="small" id="sd-ed-meta"></p>' +
             '<div class="sd-row"><button type="button" class="sd-btn" id="sd-ed-place">Pin on plan</button><button type="button" class="sd-btn danger" id="sd-ed-delph">Delete photo</button></div>' +
           "</div>" +
@@ -359,6 +364,7 @@
     ["sd-save", "sd-del"].forEach(function (id) { $(id).disabled = !V; });
   }
   function openVisit(v) {
+    dictStop(true);
     if (saveT) saveNow();
     V = v; ui = { tab: ui.tab || "details", plan: v && v.plans[0] ? v.plans[0].id : null, sel: null, placing: null };
     if (!V) { $("sd-main").hidden = true; $("sd-empty").hidden = false; renderList(); return Promise.resolve(); }
@@ -386,6 +392,7 @@
 
   /* ---------- tabs ---------- */
   function showTab(t) {
+    dictStop(true);
     ui.tab = t;
     Array.prototype.forEach.call(app.querySelectorAll(".sd-tabs [data-tab]"), function (b) { var on = b.dataset.tab === t; b.setAttribute("aria-selected", on ? "true" : "false"); });
     ["details", "plan", "photos", "report"].forEach(function (k) { $("sd-pane-" + k).hidden = k !== t; });
@@ -396,6 +403,126 @@
   }
   app.querySelector(".sd-tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-tab]"); if (b) { showTab(b.dataset.tab); if (window.innerWidth <= 760) { var tb = document.querySelector(".topbar"), top = $("sd-status").getBoundingClientRect().top + window.scrollY - (tb ? tb.offsetHeight : 60) - 8; window.scrollTo(0, Math.max(0, top)); } } });
   $("sd-shoot").addEventListener("click", function () { $("sd-in-cam").click(); });
+
+  /* ---------- voice typing: a microphone button on each notes box ----------
+     Uses the browser's speech recognition (SpeechRecognition / webkitSpeechRecognition). Text lands at the cursor and
+     the last few words may change while they're still being recognised. Saying "full stop", "comma", "question mark", "new line" or
+     "new paragraph" puts the mark in. Tap the mic again, tap the box, or leave the screen to stop.
+     Chrome on Android can repeat earlier words in later results; segments that restate what came before replace it. */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  var D = null;          /* the live session: {ta, btn, msg, rec, head, tail, sep, tsep, cap, done, sess, interim, quiet, stopping} */
+  var DICT_PRIVACY = "Voice typing uses your browser's speech service to turn speech into text, so it needs a signal. In Chrome the audio goes to Google, in Safari to Apple; this site never records or keeps it.";
+  function dictWrap(ta) {
+    return '<div class="sd-dict">' + ta + '<button type="button" class="sd-mic" aria-pressed="false" aria-label="Speak instead of typing" title="Speak instead of typing">' + ico("mic") + "</button>" +
+      '<p class="small sd-dict-msg" aria-live="polite"></p></div>';
+  }
+  function dictLang() { var l = document.documentElement.lang || navigator.language || "en-GB"; return /^en(-|$)/i.test(l) && !/-/.test(l) ? "en-GB" : l; }
+  var SPOKEN = [[/\s*\b(full stop|period)\b/gi, "."], [/\s*\bcomma\b/gi, ","], [/\s*\bquestion mark\b/gi, "?"], [/\s*\bexclamation mark\b/gi, "!"],
+    [/\s*\bnew paragraph\b\s*/gi, "\n\n"], [/\s*\bnew line\b\s*/gi, "\n"]];
+  function dictFormat(raw, cap) {
+    var t = String(raw || "").replace(/\s+/g, " ").trim();
+    SPOKEN.forEach(function (r) { t = t.replace(r[0], r[1]); });
+    t = t.replace(/ *\n */g, "\n").replace(/([.,?!])(?=[^\s.,?!])/g, "$1 ").replace(/^[ .,]+/, "");
+    t = t.replace(/([.?!]\s+|\n)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); });
+    if (cap) t = t.replace(/^[a-z]/, function (c) { return c.toUpperCase(); });
+    return t;
+  }
+  function dictShow(withInterim) {
+    if (!D) return;
+    var said = D.done + (D.done && D.sess ? " " : "") + D.sess, live = withInterim && D.interim ? D.interim : "";
+    var body = dictFormat(said + (said && live ? " " : "") + live, D.cap);
+    D.ta.value = D.head + (body ? D.sep : "") + body + (body ? D.tsep : "") + D.tail;
+    var end = D.head.length + (body ? D.sep.length + body.length : 0);
+    try { D.ta.setSelectionRange(end, end); } catch (e) {}
+    D.ta.scrollTop = D.ta.scrollHeight * (end / Math.max(1, D.ta.value.length)) - D.ta.clientHeight / 2;
+  }
+  function dictSave() { if (D && D.ta.isConnected) D.ta.dispatchEvent(new Event("input", { bubbles: true })); }
+  function dictMsg(el, t, warn) { if (!el) return; el.textContent = t || ""; el.classList.toggle("warn", !!warn); }
+  function dictUi(on) {
+    if (!D) return;
+    D.btn.setAttribute("aria-pressed", on ? "true" : "false"); D.btn.classList.toggle("on", on);
+    D.btn.setAttribute("aria-label", on ? "Stop voice typing" : "Speak instead of typing"); D.btn.innerHTML = ico(on ? "stop" : "mic");
+    D.ta.classList.toggle("sd-listening", on);
+  }
+  function dictStart(ta, btn) {
+    var msg = btn.parentNode.querySelector(".sd-dict-msg");
+    if (!SR) {
+      dictMsg(msg, "This browser can't turn speech into text. Tap in the box and use the microphone key on your phone's keyboard instead (iPhone and Android keyboards both have one).", true);
+      ta.focus(); return;
+    }
+    dictStop(true);
+    var v = ta.value, at = ta._caret != null ? Math.min(ta._caret, v.length) : v.length;
+    var head = v.slice(0, at), tail = v.slice(at);
+    D = { ta: ta, btn: btn, msg: msg, rec: null, head: head, tail: tail, sep: head && !/\s$/.test(head) ? " " : "", tsep: tail && !/^\s/.test(tail) ? " " : "",
+      cap: !head.trim() || /[.?!]\s*$|\n\s*$/.test(head), done: "", sess: "", interim: "", quiet: 0, stopping: false, heard: false };
+    dictUi(true);
+    var first = !lsGet("cp-site-diary-voice-ok");
+    dictMsg(msg, "Listening. Speak, then tap the square to stop." + (first ? " " + DICT_PRIVACY : ""));
+    if (first) lsSet("cp-site-diary-voice-ok", "1");
+    dictRun();
+  }
+  function dictRun() {
+    var s = D, rec;
+    try { rec = new SR(); } catch (e) { dictFail("Voice typing couldn't start in this browser. Use the microphone key on your keyboard instead."); return; }
+    s.rec = rec; s.sess = ""; s.interim = ""; s.heard = false;
+    rec.lang = dictLang(); rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+    rec.onresult = function (e) {
+      if (D !== s) return;
+      var fin = "", live = "";
+      for (var i = 0; i < e.results.length; i++) {
+        var t = (e.results[i][0] && e.results[i][0].transcript || "").trim(); if (!t) continue;
+        if (e.results[i].isFinal) { if (fin && t.toLowerCase().indexOf(fin.toLowerCase()) === 0) fin = t; else fin = fin ? fin + " " + t : t; }
+        else live = live ? live + " " + t : t;
+      }
+      if (fin && live.toLowerCase().indexOf(fin.toLowerCase()) === 0) live = live.slice(fin.length).trim();
+      var changed = fin !== s.sess; s.sess = fin; s.interim = live; s.heard = true; s.quiet = 0;
+      dictShow(true); if (changed) dictSave();
+    };
+    rec.onerror = function (e) {
+      if (D !== s) return;
+      var c = e.error;
+      if (c === "no-speech" || c === "aborted") return;
+      dictFail({ "not-allowed": "The microphone is blocked for this site. Allow it in your browser's site settings, or use the microphone key on your keyboard.",
+        "service-not-allowed": "This browser won't let the site use speech recognition. Use the microphone key on your keyboard instead.",
+        "audio-capture": "No microphone was found.",
+        "network": "Voice typing needs a signal, and the speech service couldn't be reached. Your keyboard's own dictation may still work offline.",
+        "language-not-supported": "Speech recognition isn't available for this language in this browser." }[c] || "Voice typing stopped (" + c + ").");
+    };
+    rec.onend = function () {
+      if (D !== s) return;
+      s.done = s.done + (s.done && s.sess ? " " : "") + s.sess; s.sess = ""; s.interim = "";
+      if (s.stopping) { dictFinish(); return; }
+      s.quiet = s.heard ? 0 : s.quiet + 1;
+      if (s.quiet >= 2) { dictFinish("Stopped after a quiet spell. Tap the microphone to carry on."); return; }
+      dictShow(false); dictSave(); dictRun();   /* the browser ended the session after a pause: keep listening */
+    };
+    try { rec.start(); } catch (e) { dictFail("Voice typing couldn't start. Try again in a moment."); }
+  }
+  function dictFinish(note) {
+    var s = D; if (!s) return;
+    dictShow(false); dictSave(); dictUi(false); D = null;
+    dictMsg(s.msg, note || "");
+    if (s.rec) { s.rec.onresult = s.rec.onerror = s.rec.onend = null; }
+  }
+  function dictFail(t) { var s = D; if (!s) return; s.stopping = true; try { s.rec && s.rec.abort(); } catch (e) {} s.done = s.done + (s.done && s.sess ? " " : "") + s.sess; s.sess = ""; s.interim = ""; dictFinish(); dictMsg(s.msg, t, true); }
+  /* soft: let the browser hand over its last words first. hard: keep what's showing, now (leaving the screen). */
+  function dictStop(hard) {
+    var s = D; if (!s) return;
+    if (hard) { if (s.interim) { s.sess = s.sess + (s.sess ? " " : "") + s.interim; } s.done = s.done + (s.done && s.sess ? " " : "") + s.sess; s.sess = ""; s.interim = ""; s.stopping = true; try { s.rec && s.rec.abort(); } catch (e) {} dictFinish(); return; }
+    s.stopping = true; dictMsg(s.msg, "Finishing…");
+    try { s.rec.stop(); } catch (e) { dictFinish(); return; }
+    setTimeout(function () { if (D === s) { if (s.interim) s.sess = s.sess + (s.sess ? " " : "") + s.interim; s.interim = ""; s.done = s.done + (s.done && s.sess ? " " : "") + s.sess; s.sess = ""; dictFinish(); } }, 2500);
+  }
+  app.addEventListener("click", function (e) {
+    var b = e.target.closest(".sd-mic"); if (!b) return;
+    var ta = b.parentNode.querySelector("textarea");
+    if (D && D.btn === b) dictStop(false); else dictStart(ta, b);
+  });
+  /* Remember where the cursor was so dictation goes there, and stop listening when the person goes back to typing. */
+  app.addEventListener("focusout", function (e) { if (e.target.tagName === "TEXTAREA") e.target._caret = e.target.selectionStart; }, true);
+  app.addEventListener("pointerdown", function (e) { if (D && e.target === D.ta) dictStop(true); }, true);
+  app.addEventListener("keydown", function (e) { if (D && e.target === D.ta) dictStop(true); }, true);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) dictStop(true); });
 
   /* ---------- details ---------- */
   var FIELDS = [
@@ -409,11 +536,11 @@
   ];
   function renderDetails() {
     $("sd-pane-details").innerHTML = '<form class="panel tool sd-form" id="sd-form" autocomplete="off">' + FIELDS.map(function (f) {
-      var id = "sd-f-" + f[0], v = esc(V[f[0]]), inp = f[2] === "area" ? '<textarea id="' + id + '" data-k="' + f[0] + '" rows="' + (f[0] === "notes" ? 5 : 3) + '" placeholder="' + esc(f[3]) + '">' + v + "</textarea>"
+      var id = "sd-f-" + f[0], v = esc(V[f[0]]), inp = f[2] === "area" ? dictWrap('<textarea id="' + id + '" data-k="' + f[0] + '" rows="' + (f[0] === "notes" ? 5 : 3) + '" placeholder="' + esc(f[3]) + '">' + v + "</textarea>")
         : '<input id="' + id + '" data-k="' + f[0] + '" type="' + f[2] + '" value="' + v + '"' + (f[3] ? ' placeholder="' + esc(f[3]) + '"' : "") + (f[0] === "weather" ? ' list="sd-weather"' : "") + (f[2] === "number" ? ' inputmode="decimal" step="any"' : "") + ">";
       return '<div class="field sd-f-' + f[0] + (f[2] === "area" ? " wide" : "") + '"><label for="' + id + '">' + f[1] + "</label>" + inp + "</div>";
     }).join("") + '<datalist id="sd-weather">' + ["Dry and sunny", "Dry, overcast", "Light rain", "Heavy rain", "Showers", "Windy", "Frost", "Snow", "Fog"].map(function (w) { return '<option value="' + w + '">'; }).join("") + "</datalist>" +
-      '<p class="small wide" style="margin:0">Saved as you type.</p></form>';
+      '<p class="small wide" style="margin:0">Saved as you type. ' + (SR ? "Tap the microphone in a notes box to speak instead of typing; tap it again to stop." : "To speak instead of typing, tap in a notes box and use the microphone key on your phone's keyboard.") + "</p></form>";
   }
   $("sd-pane-details").addEventListener("input", function (e) {
     var k = e.target.dataset && e.target.dataset.k; if (!k || !V) return;
@@ -670,6 +797,7 @@
     $("sd-ed-done").focus({ preventScroll: true });
   }
   function closeEditor() {
+    dictStop(true);
     if (ED.kind === "photo") saveNote();
     pruneEmptyText();
     $("sd-ed").hidden = true; lockScroll(false); touch();
@@ -686,7 +814,7 @@
     else if (!typing && (e.key === "Delete" || e.key === "Backspace") && ED.sel >= 0) { e.preventDefault(); removeSel(); }
     else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
   });
-  function step(d) { saveNote(); pruneEmptyText(); var i = V.photos.indexOf(ED.item) + d; if (i >= 0 && i < V.photos.length) openEditor("photo", V.photos[i]); }
+  function step(d) { dictStop(true); saveNote(); pruneEmptyText(); var i = V.photos.indexOf(ED.item) + d; if (i >= 0 && i < V.photos.length) openEditor("photo", V.photos[i]); }
   $("sd-ed-prev").addEventListener("click", function () { step(-1); });
   $("sd-ed-next").addEventListener("click", function () { step(1); });
   $("sd-ed-note").addEventListener("input", saveNote);
