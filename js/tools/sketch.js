@@ -1231,10 +1231,11 @@
     var pop = document.createElement("div"); pop.className = "sk-toolpop"; pop.id = "sk-toolpop"; pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Tool options");
     pop.innerHTML = '<div class="sk-toolpop-h"><span id="sk-toolpop-t"></span><button type="button" class="sk-win-b" data-tp="x" aria-label="Close">×</button></div>';
     app.appendChild(pop); var stEl = app.querySelector(".sk-style:not(.sk-sheetopts)"), home = null, at = null;
-    var close = function () { if (pop.hidden) return; pop.hidden = true; if (home && stEl.parentNode === pop) home.appendChild(stEl); at = null; };
+    var close = function () { if (pop.hidden) return; pop.hidden = true; stEl.classList.remove("sk-nostyle"); if (home && stEl.parentNode === pop) home.appendChild(stEl); at = null; };
     var open = function (btn) {
       var t = btn.dataset.tool; if (t !== tool[mode]) { setTool(t); btn = $("sk-tbar").querySelector('.sk-tool[data-tool="' + t + '"]') || btn; } updateCtx(); /* the toolbar redraws when the tool changes */
       if (stEl.parentNode !== pop) { home = stEl.parentNode; pop.appendChild(stEl); }
+      stEl.classList.toggle("sk-nostyle", /^(eraser|window)$/.test(t)); /* nothing to colour or weigh: only the tool's own options show */
       $("sk-toolpop-t").textContent = (btn.textContent || "").trim() + (t === "select" || t === "xform" ? ": selected items" : ""); pop.hidden = false; at = btn;
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
@@ -1252,7 +1253,7 @@
       else { x = r.left; y = r.bottom + 6; }
       pop.style.left = Math.max(8, Math.min(x, VW - pw - 8)) + "px"; pop.style.top = Math.max(8, Math.min(y, VH - ph - 8)) + "px";
     };
-    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (b.dataset.tool === "legend") { e.preventDefault(); openLeg(true); return; } if (b.dataset.tool === "image" || b.dataset.tool === "select") { e.preventDefault(); return; } /* Select has nothing to format */ e.preventDefault(); open(b); });
+    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (b.dataset.tool === "legend") { e.preventDefault(); openLeg(true); return; } if (/^(image|select|window)$/.test(b.dataset.tool)) { e.preventDefault(); return; } /* nothing to format */ e.preventDefault(); open(b); });
     pop.addEventListener("click", function (e) {
       if (e.target.closest('[data-tp="x"]')) return close();
       var lm = e.target.closest("[data-lm]"), dm = e.target.closest("[data-dm]");
