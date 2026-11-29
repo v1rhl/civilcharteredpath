@@ -105,8 +105,9 @@
     moment: "Click to place an applied moment. Reverse it below.",
     dim: "Drag between two points to dimension them. The length is measured for you; type your own text below to override it.",
     arrow: "Drag from the tail to the point. Arrowhead size is in the panel below once it's drawn.",
-    rect: "Drag from one corner to the opposite corner.",
+    rect: "Drag from one corner to the opposite corner. Hold Shift for a square, or pick Square in its right-click options.",
     circle: "Press on the centre and drag out to the radius.",
+    arc: "Arc: click where it starts, then where it ends, then move to bend it and click. The radius shows as you go.",
     curve: "Click points along the curve; it bends smoothly through them. Press Enter or double-click to finish, or click the first point to close it.",
     fig: "Click to place a person, car or item of plant at true size for the drawing scale. Right-click the tool to pick which one: people, cars, vans, excavators, a backhoe loader, roller, dumper, lorries, a mixer truck, telehandler and crane, in plan or profile. Sizes are typical: check the machine you'll actually use.",
     poly: "Click each corner, then click the first point again (or press Enter, or double-click) to close the shape.",
@@ -1257,12 +1258,13 @@
       $("sk-toolpop-t").textContent = (btn.textContent || "").trim() + (t === "select" || t === "xform" ? ": selected items" : ""); pop.hidden = false; at = btn;
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
-        : t === "curve" ? '<label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
+        : t === "curve" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Curve type"><button type="button" data-cm="curve" aria-pressed="' + (style.cmode !== "arc") + '">Curve</button><button type="button" data-cm="arc" aria-pressed="' + (style.cmode === "arc") + '">Arc</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
         : t === "text" || t === "leader" ? (t === "text" ? '<label class="sk-check"><input type="checkbox" data-tborder' + (style.tborder ? " checked" : "") + "> Border round the text</label>" : "")
         : t === "contour" ? '<label class="sk-check">Next level <input type="number" data-clev step="0.1" value="' + (style.clev == null ? 100 : style.clev) + '" style="width:6em"> m</label><label class="sk-check">Step <select data-cstep>' + [0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10].map(function (v) { return '<option value="' + v + '"' + ((style.cstep || 0.5) === v ? " selected" : "") + ">" + v + " m</option>"; }).join("") + "</select></label>"
         : t === "veg" ? '<label class="sk-check" title="Size of each new stamp: its canopy across for a tree, or its spread. Leave blank to drag each one out.">Canopy diameter <input type="number" data-vcan min="0" step="any" style="width:5.5em" value="' + (style.vcan || "") + '" placeholder="drag"> ' + (measured() ? "m" : "mm") + '</label><label class="sk-check" title="Trees only. Leave blank for a simple dot at the centre.">Trunk diameter <input type="number" data-vtr min="0" step="any" style="width:5em" value="' + (style.vtr || "") + '" placeholder="dot"> ' + (measured() ? "m" : "mm") + "</label>"
         : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" + '<label class="sk-check" title="The name under each figure or vehicle. Changing this sets it for new ones and for all already on this sheet."><input type="checkbox" data-flab' + (style.flab === false ? "" : " checked") + '> Name labels</label>'
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
+        : t === "rect" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Shape"><button type="button" data-rm="rect" aria-pressed="' + (style.rmode !== "sq") + '">Rectangle</button><button type="button" data-rm="sq" aria-pressed="' + (style.rmode === "sq") + '">Square</button></div>'
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
       md.hidden = !md.innerHTML; figPicker(md.querySelector("[data-fk]"));
       var r = btn.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, VW = window.innerWidth, VH = window.innerHeight, x, y;
@@ -1276,6 +1278,8 @@
       if (e.target.closest('[data-tp="x"]')) return close();
       var lm = e.target.closest("[data-lm]"), dm = e.target.closest("[data-dm]");
       if (lm) { style.lmode = lm.dataset.lm; pop.querySelectorAll("[data-lm]").forEach(function (b) { b.setAttribute("aria-pressed", b === lm); }); status(style.lmode === "poly" ? "Polyline: click each point, then press Enter or double-click to finish." : HINTS.line); }
+      var cm = e.target.closest("[data-cm]"); if (cm) { style.cmode = cm.dataset.cm === "arc" ? "arc" : ""; pop.querySelectorAll("[data-cm]").forEach(function (b) { b.setAttribute("aria-pressed", b === cm); }); status(style.cmode === "arc" ? HINTS.arc : HINTS.curve); }
+      var rm = e.target.closest("[data-rm]"); if (rm) { style.rmode = rm.dataset.rm === "sq" ? "sq" : ""; pop.querySelectorAll("[data-rm]").forEach(function (b) { b.setAttribute("aria-pressed", b === rm); }); status(style.rmode === "sq" ? "Square: drag from one corner. The sides stay equal (hold Shift for any rectangle)." : HINTS.rect); }
       var em = e.target.closest("[data-em]"); if (em) { $("sk-erm").value = em.dataset.em; pop.querySelectorAll("[data-em]").forEach(function (b) { b.setAttribute("aria-pressed", b === em); }); status(em.dataset.em === "part" ? "Drag across a line to rub out just that part of it." : HINTS.eraser); }
       if (dm) { style.dmode = dm.dataset.dm; pop.querySelectorAll("[data-dm]").forEach(function (b) { b.setAttribute("aria-pressed", b === dm); }); status(style.dmode === "ang" ? "Angle: click the end of the first line, then the corner, then the end of the second line." : HINTS.dim); }
     });
@@ -1583,7 +1587,8 @@
         if (!locked(it)) {
           if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (SEG[it.type]) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
-          if ((it.type === "hatch" && !it.seed) || it.type === "poly") it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]); });
+          if (it.type === "poly" && it.arc && it.pts.length >= 3) [0, (it.pts.length - 1) / 2 | 0, it.pts.length - 1].forEach(function (i) { o += hnd("v" + i, it.pts[i][0], it.pts[i][1]); }); /* an arc: its two ends and its middle */
+          else if ((it.type === "hatch" && !it.seed) || it.type === "poly") it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]); });
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
           if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="1"/>' + hnd("nrot", hx, hy); }
           if (it.type === "image" || it.type === "inset") o += hnd("isz", it.x + it.w, it.y + it.h, "sq");
@@ -1596,7 +1601,7 @@
     }
     xbox = null;
     if (sel && sel.k !== "img" && (tool[mode] === "select" || tool[mode] === "xform")) { /* Select moves, resizes and rotates: a box with corner grips and a rotate grip */
-      var xl = selList(), one = !isSet() && xl.length === 1 ? xl[0] : null, boxGrips = !one || /^(stroke|hatch|poly|cloud)$/.test(one.type);
+      var xl = selList(), one = !isSet() && xl.length === 1 ? xl[0] : null, boxGrips = !one || (/^(stroke|hatch|poly|cloud)$/.test(one.type) && !one.arc); /* an arc resizes from its own end and middle handles, or its radius */
       if (xl.length && !xl.some(locked) && !(one && one.type === "inset")) {
         var xb = null; xl.forEach(function (gi) { var e3 = gContent.querySelector('[data-id="' + gi.id + '"] .v'); if (!e3) return; try { var b3 = e3.getBBox(); if (!xb) xb = { x1: b3.x, y1: b3.y, x2: b3.x + b3.width, y2: b3.y + b3.height }; else { xb.x1 = Math.min(xb.x1, b3.x); xb.y1 = Math.min(xb.y1, b3.y); xb.x2 = Math.max(xb.x2, b3.x + b3.width); xb.y2 = Math.max(xb.y2, b3.y + b3.height); } } catch (er) {} });
         if (xb && xb.x2 - xb.x1 + xb.y2 - xb.y1 > 2) {
@@ -1616,6 +1621,7 @@
     if (pend && pend.pts.length) {
       var pts = pend.pts.concat(pend.cur ? [[pend.cur.x, pend.cur.y]] : []);
       o += '<path d="' + (pend.curve ? cmr(pts, false) : "M" + pts.map(function (p) { return p[0] + " " + p[1]; }).join("L")) + '" fill="' + (pend.curve || pend.adim ? "none" : style.c) + '" fill-opacity="0.08" stroke="' + style.c + '" stroke-width="' + r1(1.5 * Math.max(k, 1)) + '" stroke-dasharray="6 4"/>';
+      if (pend.arc && pts.length === 3) { var lp3 = arcThrough(pts[0], pts[2], pts[1]); if (lp3) o = '<path d="M' + lp3.map(function (q) { return q[0] + " " + q[1]; }).join("L") + '" fill="none" stroke="' + style.c + '" stroke-width="' + r1(Math.max(style.w, 1.5) * Math.max(k, 1) * 0.8) + '" stroke-dasharray="6 4"/>' + hnd("first", pts[1][0], pts[1][1]); }
       if (pend.adim && pts.length === 3) o += '<g opacity="0.7">' + adimStr({ pts: [pts[1], pts[0], pts[2]], w: 1.2 }, style.c) + "</g>"; /* live angle while placing the third point */
       o += hnd("first", pend.pts[0][0], pend.pts[0][1]);
     }
@@ -1745,7 +1751,7 @@
     $("sk-undo").disabled = !H().u.length; $("sk-redo").disabled = !H().r.length;
   }
   function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
-  function setTool(t) { if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && pend.adim) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
+  function setTool(t) { if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
 
   /* Turning the sheet keeps everything on it, shifted so it stays centred on the new sheet. */
   function setOrient(o, paper) {
@@ -1888,7 +1894,7 @@
     Array.prototype.forEach.call(pe.querySelectorAll("button[data-act]"), function (b) { var k = b.dataset.act.replace(/^g(?=del|lock|unlock)/, ""); if (!PI[k] || b.dataset.ib) return; var t = b.textContent.trim(); b.dataset.ib = "1"; b.dataset.tip = !b.title ? t : b.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? b.title : t + ": " + b.title; b.removeAttribute("title"); b.setAttribute("aria-label", t); b.innerHTML = PI[k]; b.classList.add("sk-ibtn", "sk-pib"); if (k === "del") b.classList.add("sk-pdel"); });
     Array.prototype.forEach.call(pe.querySelectorAll("label.sk-check"), function (l) { var cb = l.querySelector('input[type="checkbox"]'); if (!cb || !PI[cb.id] || l.dataset.ib) return; var t = l.textContent.trim(); l.dataset.ib = "1"; l.dataset.tip = l.title ? (l.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? l.title : t + ": " + l.title) : t; l.removeAttribute("title"); cb.setAttribute("aria-label", t); Array.prototype.slice.call(l.childNodes).forEach(function (n) { if (n.nodeType === 3) l.removeChild(n); }); l.insertAdjacentHTML("beforeend", PI[cb.id]); l.classList.add("sk-picheck"); });
   }
-  function renderProps() { updateCtx(); renderProps0(); var pe = $("sk-props"); if (ctxEl && pe.closest(".sk-ctx") && !selList().length && !(sel && sel.k === "img")) closeCtx(); iconProps(pe); if (!pe.innerHTML) pe.innerHTML = '<span class="sk-props-none">Nothing selected. Click an item to change it, or drag a box round several.</span>'; pe.hidden = false; var hn = $("sk-hint"); if (hn) { hn.textContent = HINTS[tool[mode]] || ""; hn.title = hn.textContent; } if (window.innerWidth > 1000) fitSheet(); }
+  function renderProps() { updateCtx(); renderProps0(); var pe = $("sk-props"); if (ctxEl && pe.closest(".sk-ctx") && !selList().length && !(sel && sel.k === "img")) closeCtx(); iconProps(pe); if (!pe.innerHTML) pe.innerHTML = '<span class="sk-props-none">Nothing selected. Click an item to change it, or drag a box round several.</span>'; pe.hidden = false; var hn = $("sk-hint"); if (hn) { hn.textContent = HINTS[tool[mode] === "curve" && style.cmode === "arc" ? "arc" : tool[mode]] || ""; hn.title = hn.textContent; } if (window.innerWidth > 1000) fitSheet(); }
   function renderProps0() {
     var p = $("sk-props"), it = sel && sel.k === "item" ? byId(sel.id) : null, im = sel && sel.k === "img" ? imgById(sel.id) : null;
     if (im) {
@@ -1909,7 +1915,8 @@
     if (!it) { p.innerHTML = ""; return; }
     updateCtx();
     var NAMES = { inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level", stroke: "Pen stroke", line: "Line", member: "Member", support: "Support", pload: "Point load", udl: "Distributed load", moment: "Moment", dim: "Dimension", text: "Text", leader: "Leader note", hatch: "Hatched area" };
-    var h = '<span class="sk-lab">' + (it.type === "poly" && it.lev != null ? "Contour" : NAMES[it.type]) + "</span>";
+    var h = '<span class="sk-lab">' + itemName(it) + "</span>";
+    if (it.type === "poly" && it.arc) { var AF = arcOf(it); if (AF) h += '<label class="sk-check" title="Type a radius: the arc keeps its two ends and bends to suit">Radius <input type="number" id="skp-arcr" step="any" min="0" style="width:6.5em" value="' + (measured() ? r3(toM(AF.r)) : Math.round(AF.r * 10) / 10) + '"> ' + (measured() ? "m" : "units") + '</label><span class="small">' + Math.round(Math.abs(AF.sw) * 180 / Math.PI) + "°, " + (measured() ? fmtM(toM(AF.r * Math.abs(AF.sw))) + " long" : "") + "</span>"; }
     if (locked(it)) {
       h += '<span class="small">' + (doc().lockDraw ? "The drawing is locked. Right-click the Drawing toggle (the eye) to unlock it." : "Locked in place. Click the padlock to unlock it.") + "</span>";
       if (it.lock && !doc().lockDraw) h += '<button type="button" class="sk-btn" data-act="unlock">Unlock</button>';
@@ -1987,6 +1994,7 @@
   new MutationObserver(function () {
     liveEdit("skp-text", function (it, el) { it.text = el.value; });
     liveEdit("skp-label", function (it, el) { it.label = el.value; });
+    liveEdit("skp-arcr", function (it, el) { var v = parseFloat(el.value); if (v > 0 && it.arc) arcSetR(it, measured() ? fromM(v) : v); });
     liveEdit("skp-lev", function (it, el) { if (el.value !== "" && isFinite(+el.value)) it.lev = +el.value; });
     liveEdit("skp-size", function (it, el) { it.size = +el.value; });
     liveEdit("skp-s", function (it, el) { it.s = +el.value; });
@@ -2133,13 +2141,38 @@
   function addItem(it) { begin(); doc().items.push(it); commit(); return it; }
   function constrain(a, p) { var dx = p.x - a.x, dy = p.y - a.y, ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), L = Math.hypot(dx, dy); return { x: r1(a.x + Math.cos(ang) * L), y: r1(a.y + Math.sin(ang) * L) }; }
   function nextSectionLetter() { var used = doc().items.filter(function (x) { return x.type === "section"; }).map(function (x) { return x.label; }), L = "ABCDEFGHJKLMNPQRSTUVWXYZ"; for (var i = 0; i < L.length; i++) if (used.indexOf(L[i]) < 0) return L[i]; return "A"; }
+  /* Arcs: a true circular arc through a start, an end and a point on the arc. Kept as an open polyline of
+     points evenly spaced round the circle (an odd number, so the middle point is the arc's midpoint); its
+     ends and middle are the handles, and its radius can be typed in. */
+  function itemName(it) { if (it.type === "poly") { if (it.lev != null) return "Contour"; if (it.arc) return "Arc"; if (it.curve) return "Curve"; if (it.open) return "Polyline"; } return NAMES_ALL[it.type] || NAMES[it.type] || it.type; }
+  function arcFit(a, m, b) {
+    var ax = a[0], ay = a[1], bx = m[0], by = m[1], cx = b[0], cy = b[1], d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+    if (Math.abs(d) < 1e-6) return null;
+    var a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy, ox = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d, oy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
+    var r = Math.hypot(ax - ox, ay - oy), t0 = Math.atan2(ay - oy, ax - ox), tm = Math.atan2(by - oy, bx - ox), t1 = Math.atan2(cy - oy, cx - ox), TP = 2 * Math.PI;
+    var ccw = function (f, t) { return ((t - f) % TP + TP) % TP; }, sw = ccw(t0, t1); if (ccw(t0, tm) > sw) sw = sw - TP; /* go the way that passes the middle point */
+    return { cx: ox, cy: oy, r: r, t0: t0, sw: sw };
+  }
+  function arcPts(F) { var n = Math.max(8, Math.min(120, Math.ceil(Math.abs(F.sw) * 180 / Math.PI / 3))); if (n % 2) n++; var o = []; for (var i = 0; i <= n; i++) { var t = F.t0 + F.sw * i / n; o.push([r1(F.cx + F.r * Math.cos(t)), r1(F.cy + F.r * Math.sin(t))]); } return o; }
+  function arcThrough(a, m, b) { var F = arcFit(a, m, b); return F ? arcPts(F) : null; }
+  function arcOf(it) { var P = it.pts, n = P.length; return n >= 3 ? arcFit(P[0], P[(n - 1) / 2 | 0], P[n - 1]) : null; }
+  /* a new radius keeps the two ends and the side the arc bulges to (and whether it's more than a half circle) */
+  function arcSetR(it, R) {
+    var F = arcOf(it); if (!F) return; var P = it.pts, a = P[0], b = P[P.length - 1], c = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!(R > c / 2 + 1e-6)) R = c / 2 + 1e-6;
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ux = (b[0] - a[0]) / c, uy = (b[1] - a[1]) / c, nx = -uy, ny = ux, m0 = P[(P.length - 1) / 2 | 0], side = (m0[0] - mx) * nx + (m0[1] - my) * ny < 0 ? -1 : 1, big = Math.abs(F.sw) > Math.PI;
+    var h = Math.sqrt(R * R - c * c / 4), sag = big ? R + h : R - h; it.pts = arcThrough(a, [mx + nx * side * sag, my + ny * side * sag], b) || it.pts;
+  }
+  function arcKeepR(O, A0, B0) { var F = arcFit(O[0], O[(O.length - 1) / 2 | 0], O[O.length - 1]); if (!F) return null; var t = { pts: [A0, [(A0[0] + B0[0]) / 2, (A0[1] + B0[1]) / 2], B0] }, m0 = O[(O.length - 1) / 2 | 0], a = O[0], b = O[O.length - 1], c = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, side = ((m0[0] - (a[0] + b[0]) / 2) * -(b[1] - a[1]) + (m0[1] - (a[1] + b[1]) / 2) * (b[0] - a[0])) / c < 0 ? -1 : 1, c2 = Math.hypot(B0[0] - A0[0], B0[1] - A0[1]) || 1;
+    var R = Math.max(F.r, c2 / 2 + 0.5), h = Math.sqrt(Math.max(0, R * R - c2 * c2 / 4)), big = Math.abs(F.sw) > Math.PI, sag = big ? R + h : R - h, nx = -(B0[1] - A0[1]) / c2, ny = (B0[0] - A0[0]) / c2;
+    return arcThrough(A0, [(A0[0] + B0[0]) / 2 + nx * side * sag, (A0[1] + B0[1]) / 2 + ny * side * sag], B0); }
+  function arcStatus(it) { var F = arcOf(it); if (F) status("Arc radius " + (measured() ? fmtM(toM(F.r)) : Math.round(F.r) + " units") + ", length " + (measured() ? fmtM(toM(F.r * Math.abs(F.sw))) : Math.round(F.r * Math.abs(F.sw))) + ", " + Math.round(Math.abs(F.sw) * 180 / Math.PI) + "°."); }
   function finishPoly(close) { if (!pend) return; var pts = pend.pts, cv = pend.curve, pl = pend.pl, ct = pend.cont; pend = null; renderLive();
     if (ct) { if (pts.length >= 2) { var lv = style.clev == null ? 100 : style.clev, ci = addItem(base("poly", { pts: pts, w: Math.min(style.w, 1.5), ls: style.ls, curve: true, open: !close, lev: lv, c: style.c === COLORS[0][0] ? "#8a5a2b" : style.c })); style.clev = Math.round((lv + (style.cstep || 0.5)) * 1000) / 1000; selectAfterCreate(ci); status("Contour at " + fmtLev(lv) + " m. The next one will be " + fmtLev(style.clev) + " m: right-click the Contour tool to change it."); } return; }
     if (cv) { if (pts.length >= 2) selectAfterCreate(addItem(base("poly", { pts: pts, w: style.w, ls: style.ls, curve: true, open: !close, ml: style.ml || undefined }))); return; }
     if (pl) { if (pts.length >= 2) selectAfterCreate(addItem(base("poly", { pts: pts, w: style.w, ls: style.ls, open: !close, ml: style.ml || undefined }))); return; }
     if (pts.length >= 3) selectAfterCreate(addItem(base("poly", { pts: pts, w: style.w, ls: style.ls }))); }
   function finishHatch() {
-    if (!pend || pend.adim) return; var pts = pend.pts; pend = null; renderLive();
+    if (!pend || pend.adim || pend.arc) return; var pts = pend.pts; pend = null; renderLive();
     if (pts.length >= 3) { var it = addItem(base("hatch", { pts: pts, pat: style.pat, outline: true, w: Math.min(style.w, 4), ls: style.ls })); selectAfterCreate(it); }
   }
   function selectAfterCreate(it) { sel = { k: "item", id: it.id }; renderContent(); renderProps(); backToSelect(); }
@@ -2237,6 +2270,15 @@
       if (pend && pend.adim) { pend.pts.push([pq.x, pq.y]); if (pend.pts.length === 3) { var ap = pend.pts; pend = null; renderLive(); selectAfterCreate(addItem(base("adim", { pts: [ap[1], ap[0], ap[2]], w: Math.min(style.w, 1.5) }))); return; } status(pend.pts.length === 2 ? "Now click the end of the second line." : ""); renderLive(); return; }
       pend = { pts: [[pq.x, pq.y]], cur: pq, adim: true }; status("Angle: now click the corner, where the two lines meet."); renderLive(); return;
     }
+    if (t === "curve" && style.cmode === "arc") { /* three clicks: start, end, then a point the arc passes through */
+      var qa = snapPt(p);
+      if (pend && pend.arc) {
+        if (pend.pts.length === 1) { if (dist(qa, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 2) return; pend.pts.push([qa.x, qa.y]); status("Now move to bend the arc and click to set it. Its radius shows as you go."); renderLive(); return; }
+        var A3 = pend.pts, ap3 = arcThrough(A3[0], [qa.x, qa.y], A3[1]); if (!ap3) { status("That point is in line with the ends: move off the line to bend the arc."); return; }
+        pend = null; renderLive(); var ai = addItem(base("poly", { pts: ap3, w: style.w, ls: style.ls, open: true, arc: true, ml: style.ml || undefined })); selectAfterCreate(ai); arcStatus(ai); return;
+      }
+      pend = { pts: [[qa.x, qa.y]], cur: qa, arc: true }; status("Arc: click where it ends."); renderLive(); return;
+    }
     if (t === "poly" || t === "curve" || t === "contour" || (t === "line" && style.lmode === "poly")) {
       var pp = snapPt(p);
       if (pend && pend.poly) {
@@ -2269,6 +2311,7 @@
   var SNAP_TOOLS = { curve: 1, line: 1, arrow: 1, rect: 1, circle: 1, poly: 1, member: 1, dim: 1, udl: 1, section: 1, brk: 1, slope: 1, cloud: 1, pin: 1, roller: 1, fixed: 1, pload: 1, moment: 1, wl: 1, hatch: 1, leader: 1 };
   /* while drawing to scale, the status line reads out the true length */
   function lenStatus(a, b, type) {
+    if (pend && pend.arc && pend.pts.length === 2) { var Fa = arcFit(pend.pts[0], [b.x, b.y], pend.pts[1]); if (Fa) status("Arc radius " + (measured() ? fmtM(toM(Fa.r)) : Math.round(Fa.r) + " units") + ", length " + (measured() ? fmtM(toM(Fa.r * Math.abs(Fa.sw))) : Math.round(Fa.r * Math.abs(Fa.sw))) + ", " + Math.round(Math.abs(Fa.sw) * 180 / Math.PI) + "°. Click to set it."); return; }
     if (pend && pend.adim && pend.pts.length) { /* angle dimension: report the angle between the two lines at the corner, not the bearing of the leg */
       var P = pend.pts; if (P.length === 1) { status("First line: click the corner where it meets the second line."); return; }
       var v0 = P[1], t1 = Math.atan2(P[0][1] - v0[1], P[0][0] - v0[0]), t2 = Math.atan2(b.y - v0[1], b.x - v0[0]), dd = Math.abs(t2 - t1); if (dd > Math.PI) dd = 2 * Math.PI - dd;
@@ -2326,7 +2369,8 @@
         drag.el.innerHTML = draw(drag.item); return;
       case "erase": eraseAt(e); return;
       case "seg":
-        var b = snapPt(p); if (e.shiftKey) b = constrain(drag.a, b);
+        var b = snapPt(p); if (drag.temp.type === "rect" && (style.rmode === "sq") !== !!e.shiftKey) { var sdx = b.x - drag.a.x, sdy = b.y - drag.a.y, sz = Math.max(Math.abs(sdx), Math.abs(sdy)); b = { x: r1(drag.a.x + (sdx < 0 ? -sz : sz)), y: r1(drag.a.y + (sdy < 0 ? -sz : sz)) }; } /* Square: equal sides (Shift swaps) */
+        else if (e.shiftKey && drag.temp.type !== "rect") b = constrain(drag.a, b);
         drag.temp.x2 = b.x; drag.temp.y2 = b.y; renderLive(); lenStatus(drag.a, b, drag.temp.type); return;
       case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * Math.max(k, 1) && !drag.fixed) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
       case "hatch0": if (dist(p, drag.start) > 8 * Math.max(k, 1)) drag.type = "hatchR";
@@ -2354,6 +2398,8 @@
         else if (hh === "isrc") { it.sx = r1(p.x); it.sy = r1(p.y); }
         else if (hh === "isrs") { var hw = Math.max(Math.abs(p.x - it.sx), Math.abs(p.y - it.sy) * it.w / it.h, 3); it.k = Math.round(Math.min(40, Math.max(1, it.w / (2 * hw))) * 100) / 100; }
         else if (hh === "isz") { var ar0 = drag.orig.h / drag.orig.w, nw = Math.max(10, p.x - it.x); it.w = r1(nw); it.h = r1(e.shiftKey ? Math.max(10, p.y - it.y) : nw * ar0); }
+        else if (hh[0] === "v" && it.arc && it.pts.length >= 3) { var qv2 = snapPt(p), O = drag.orig.pts, on = O.length, vi = +hh.slice(1), A0 = vi === 0 ? [qv2.x, qv2.y] : O[0], B0 = vi === on - 1 ? [qv2.x, qv2.y] : O[on - 1], M0 = vi !== 0 && vi !== on - 1 ? [qv2.x, qv2.y] : O[(on - 1) / 2 | 0];
+          var np = vi === 0 || vi === on - 1 ? arcKeepR(O, A0, B0) : arcThrough(A0, M0, B0); if (np) { it.pts = np; arcStatus(it); } }
         else if (hh[0] === "v") { var qv = snapPt(p); it.pts[+hh.slice(1)] = [qv.x, qv.y]; }
         replaceItem(it); renderContent(); return;
       case "xrot":
@@ -3879,7 +3925,7 @@
     var l = selList(); if (!l.length) { closeCtx(); return; }
     e.preventDefault(); closeCtx(); renderProps();
     var has = function (re) { return l.some(function (x) { return re.test(x.type); }); };
-    var o = '<div class="sk-ctx-h">' + esc(l.length === 1 ? (NAMES_ALL[l[0].type] || l[0].type) : l.length + " items") + "</div>";
+    var o = '<div class="sk-ctx-h">' + esc(l.length === 1 ? itemName(l[0]) : l.length + " items") + "</div>";
     o += '<div class="sk-ctx-row"><span>Colour</span>' + COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-cc="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("") + '<input type="color" data-cin value="' + (l[0].c || style.c) + '" aria-label="Any colour"><input type="text" class="sk-hex" data-chex maxlength="7" spellcheck="false" autocomplete="off" value="' + (l[0].c || style.c) + '" aria-label="Colour as hex" title="Type any colour as a hex code"></div>';
     if (l.some(function (x) { return "w" in x; })) o += '<div class="sk-ctx-row"><span>Weight</span>' + WIDTHS.map(function (w) { return '<button type="button" class="sk-chip' + (l[0].w === w[0] ? " on" : "") + '" data-cw="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("") + "</div>";
     if (has(/^(stroke|line|member|hatch|arrow|rect|circle|poly)$/)) o += '<div class="sk-ctx-row"><span>Line</span><select data-cs="sk-ls">' + LINES.map(function (x) { return '<option value="' + x[0] + '"' + ((l[0].ls || "solid") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></div>";
