@@ -949,6 +949,7 @@
       '<label class="sk-check"><input type="checkbox" id="sk-grid"> Grid</label>' +
       '<label class="sk-check" title="A small bar at the right of the sheet listing drawing checklist items the sheet seems to miss, numbered like the checklist. Point at one to see where. Never exported."><input type="checkbox" id="sk-chkw"> Checklist warnings</label>' +
       '<label class="sk-check" title="Flags words in your text, labels and title block that aren\'t in the British English dictionary. The dictionary is part of this site, so nothing is sent anywhere."><input type="checkbox" id="sk-spell"> Check spelling</label>' +
+      '<label class="sk-check" title="Colour check: can the drawing be read by people with colour blindness? Flags colours that look alike or are faint, with fixes, and previews the sheet as they see it"><input type="checkbox" id="sk-cvd"> Colour check</label>' +
       '<label class="sk-check">Scale <select id="sk-dscale"><option value="0">Not to scale</option>' + SCALES.map(function (n) { return '<option value="' + n + '">' + nS(n) + "</option>"; }).join("") + '</select></label><span class="small" id="sk-gridinfo"></span><label class="sk-check" id="sk-sbar-l"><input type="checkbox" id="sk-sbar"> Scale bar</label>' +
       '<label class="sk-check" id="sk-gsq">Grid square = <input type="number" id="sk-scale" min="0.01" step="0.05" style="width:5.5em"> m</label>' +
       '<span class="sk-snapwrap" id="sk-snapwrap"><label class="sk-check sk-ltog" title="Snap to the grid and to points on the drawing. Right-click for what to snap to"><input type="checkbox" id="sk-snap">' + LTI.mag + '<span>Snap</span></label><details class="sk-snapmenu"><summary title="Choose what to snap to">Snaps ▾</summary><div>' +
@@ -1037,7 +1038,7 @@
     viewEl.id = "sk-viewopts";
     var VI = function (d) { return '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; };
     [["sk-grid", "Grid", VI('<path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/>')], ["sk-chkw", "Checks", VI('<path d="M9 6h11M9 12h11M9 18h11M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>')],
-     ["sk-spell", "Spelling", VI('<path d="M3 15l3.2-9 3.2 9M4.2 12h4M12 6v9h2.6a2.2 2.2 0 0 0 0-4.5H12M14.4 10.5a2.2 2.2 0 0 0 0-4.5H12"/><path d="M14 19l2 2 5-5"/>')], ["sk-sbar", "Scale bar", VI('<path d="M3 15h18v4H3zM3 15v-3M9 15v-2M15 15v-2M21 15v-3M9 15v4M15 15v4"/>')]].forEach(function (x) {
+     ["sk-cvd", "Colours", VI('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>')], ["sk-spell", "Spelling", VI('<path d="M3 15l3.2-9 3.2 9M4.2 12h4M12 6v9h2.6a2.2 2.2 0 0 0 0-4.5H12M14.4 10.5a2.2 2.2 0 0 0 0-4.5H12"/><path d="M14 19l2 2 5-5"/>')], ["sk-sbar", "Scale bar", VI('<path d="M3 15h18v4H3zM3 15v-3M9 15v-2M15 15v-2M21 15v-3M9 15v4M15 15v4"/>')]].forEach(function (x) {
       var cb = viewEl.querySelector("#" + x[0]), lb = cb && cb.closest("label"); if (!lb) return;
       lb.classList.add("sk-ltog", "sk-vt"); Array.prototype.slice.call(lb.childNodes).forEach(function (n) { if (n !== cb && n.nodeType === 3) lb.removeChild(n); });
       lb.insertAdjacentHTML("beforeend", x[2] + "<span>" + x[1] + "</span>");
@@ -3988,6 +3989,102 @@
   }
   $("sk-help").addEventListener("click", function () { tourStart(true); });
   (function () { var seen = null; try { seen = localStorage.getItem("cp-sketch-tour"); } catch (e) {} if (!seen) setTimeout(function () { if (app.offsetParent || document.fullscreenElement === app) tourStart(); }, 900); })();
+  /* ---------- Colour check: can the drawing be read with colour blindness? ----------
+     Every colour on the sheet is run through simulations of the three kinds of colour blindness (Machado,
+     Oliveira and Fernandes 2009, full strength). Pairs that look clearly different to normal vision but close
+     together in a simulation are flagged, as are colours too faint against white paper, with a fix for each.
+     The preview tints the view only: exports are untouched. Everything is worked out in this browser. */
+  var CVD = (function () {
+    var M = { protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998], deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881], tritan: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900] };
+    var NAMES = { protan: "red-blind (protanopia)", deutan: "green-blind (deuteranopia)", tritan: "blue-blind (tritanopia)" };
+    var SAFE = ["#0072b2", "#d55e00", "#009e73", "#e69f00", "#cc79a7", "#56b4e9"].concat(COLORS.map(function (c) { return c[0]; })); /* the Okabe and Ito set, made for colour blindness, then the sheet's own colours, in order of preference */
+    var CN = {}; COLORS.forEach(function (c) { CN[c[0]] = c[1]; }); CN["#0072b2"] = "Strong blue"; CN["#d55e00"] = "Vermilion"; CN["#009e73"] = "Bluish green"; CN["#cc79a7"] = "Pink"; CN["#e69f00"] = "Orange"; CN["#56b4e9"] = "Sky blue"; CN["#000000"] = "Black";
+    function hex(h) { h = String(h || "").toLowerCase(); if (/^#[0-9a-f]{3}$/.test(h)) h = "#" + h[1] + h[1] + h[2] + h[2] + h[3] + h[3]; return /^#[0-9a-f]{6}$/.test(h) ? h : null; }
+    function lin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    function rgbL(h) { return [lin(parseInt(h.slice(1, 3), 16)), lin(parseInt(h.slice(3, 5), 16)), lin(parseInt(h.slice(5, 7), 16))]; }
+    function sim(L, k) { if (!k) return L; var m = M[k]; return [0, 1, 2].map(function (i) { return Math.max(0, Math.min(1, m[i * 3] * L[0] + m[i * 3 + 1] * L[1] + m[i * 3 + 2] * L[2])); }); }
+    function lab(L) { var X = (0.4124 * L[0] + 0.3576 * L[1] + 0.1805 * L[2]) / 0.95047, Y = 0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2], Z = (0.0193 * L[0] + 0.1192 * L[1] + 0.9505 * L[2]) / 1.08883; var f = function (t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }; return [116 * f(Y) - 16, 500 * (f(X) - f(Y)), 200 * (f(Y) - f(Z))]; }
+    function dE(a, b, k) { var p = lab(sim(rgbL(a), k)), q = lab(sim(rgbL(b), k)); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
+    function contrast(h) { var L = rgbL(h), Y = 0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2]; return 1.05 / (Y + 0.05); } /* against white paper */
+    function toHex(L) { return "#" + L.map(function (v) { v = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; return ("0" + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2); }).join(""); }
+    function darken(h) { var L = rgbL(h), s = 1; while (s > 0.05 && contrast(toHex(L.map(function (v) { return v * s; }))) < 4.5) s -= 0.05; return toHex(L.map(function (v) { return v * s; })); }
+    function cname(h) { return CN[h] || h; }
+    function worst(a, b) { var w = null; ["protan", "deutan", "tritan"].forEach(function (k) { var d = dE(a, b, k); if (!w || d < w.d) w = { k: k, d: d }; }); return w; }
+    function used() {
+      var m = {}, add = function (h, it, how) { h = hex(h); if (!h) return; var u = m[h] || (m[h] = { c: h, items: [], line: {}, n: 0 }); if (u.items.indexOf(it) < 0) u.items.push(it); u.n++; if (how) u.line[how] = 1; };
+      doc().items.forEach(function (it) { if (it.type === "image") return; add(it.c || "#15233a", it, /^(stroke|line|member|arrow|rect|circle|poly|cloud|brk)$/.test(it.type) ? it.ls || "solid" : null); if (it.type === "hatch" && it.bg) add(it.bg, it); if (it.oc) add(it.oc, it); });
+      return Object.keys(m).map(function (k) { return m[k]; });
+    }
+    function suggest(bad, others) { /* the colour that stays furthest apart from every other colour on the sheet, for normal vision and all three simulations: a real colour first, black only if nothing else works */
+      var sc = SAFE.filter(function (c) { return c !== bad && contrast(c) >= 3 && others.indexOf(c) < 0; }).map(function (c) { var L = lab(rgbL(c)); return { c: c, chroma: Math.hypot(L[1], L[2]), s: Math.min.apply(null, others.map(function (o) { return Math.min(dE(c, o), worst(c, o).d); }).concat([99])) }; });
+      var pick = function (l) { return l.reduce(function (a, b) { return !a || b.s > a.s ? b : a; }, null); }, col = pick(sc.filter(function (x) { return x.chroma >= 20; }));
+      if (col && col.s >= 15) return col.c; var any = pick(sc); return any && any.s >= 12 ? any.c : null; }
+    function findings() {
+      var U = used(), out = [], cols = U.map(function (u) { return u.c; });
+      for (var i = 0; i < U.length; i++) for (var j = i + 1; j < U.length; j++) {
+        var a = U[i], b = U[j], d0 = dE(a.c, b.c), w = worst(a.c, b.c);
+        if (d0 >= 15 && w.d < 12) {
+          var sameLine = Object.keys(a.line).some(function (k) { return b.line[k]; }), lo = a.n <= b.n ? a : b, hi = lo === a ? b : a;
+          out.push({ kind: "pair", a: hi, b: lo, k: w.k, d: w.d, same: sameLine, fix: suggest(lo.c, cols.filter(function (c) { return c !== lo.c; })) });
+        }
+      }
+      U.forEach(function (u) { var r = contrast(u.c); if (r < 3) out.push({ kind: "faint", a: u, r: r, fix: darken(u.c) }); });
+      var lineCols = U.filter(function (u) { return Object.keys(u.line).length; });
+      if (lineCols.length >= 3 && !(doc().legItems || []).length) out.push({ kind: "legend", n: lineCols.length });
+      return out;
+    }
+    /* The preview: SVG colour-matrix filters on the view, in linear light like the simulation above. */
+    var fs = document.createElementNS(NS, "svg"); fs.setAttribute("width", "0"); fs.setAttribute("height", "0"); fs.setAttribute("aria-hidden", "true"); fs.style.position = "absolute";
+    fs.innerHTML = Object.keys(M).map(function (k) { var m = M[k]; return '<filter id="sk-cvd-' + k + '" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="' + [m[0], m[1], m[2], 0, 0, m[3], m[4], m[5], 0, 0, m[6], m[7], m[8], 0, 0, 0, 0, 0, 1, 0].join(" ") + '"/></filter>'; }).join("") + '<filter id="sk-cvd-grey" color-interpolation-filters="linearRGB"><feColorMatrix type="saturate" values="0"/></filter>';
+    app.appendChild(fs);
+    var dl = null, view = "";
+    function setView(k) { view = k; ["protan", "deutan", "tritan", "grey"].forEach(function (x) { stage.classList.toggle("sk-cvd-" + x, x === k); }); if (dl) Array.prototype.forEach.call(dl.querySelectorAll("[data-cv]"), function (b) { b.setAttribute("aria-pressed", b.dataset.cv === k); }); }
+    function sw(h) { return '<i class="sk-cvd-sw" style="background:' + h + '" title="' + h + '"></i>'; }
+    function render() {
+      var F = findings(), U = used();
+      var h = '<div class="sk-dlg-h"><b>Colour check</b><button type="button" class="sk-win-b" data-cx="x" aria-label="Close">×</button></div>' +
+        '<p class="small">Checks whether the colours on this sheet can still be told apart by people with colour blindness (about 1 in 12 men), and whether any are too faint on white paper. Worked out in this browser.</p>' +
+        '<h4>Preview the sheet as</h4><div class="sk-seg sk-seg-sm sk-cvd-seg" role="group" aria-label="Preview">' + [["", "Normal"], ["protan", "Red-blind"], ["deutan", "Green-blind"], ["tritan", "Blue-blind"], ["grey", "Greyscale"]].map(function (x) { return '<button type="button" data-cv="' + x[0] + '" aria-pressed="' + (view === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
+        '<p class="small">The preview changes only what you see here. Exports keep the real colours.</p>';
+      if (!U.length) h += "<h4>Results</h4><p>Nothing is drawn yet. Run the check when the drawing is finished.</p>";
+      else if (!F.length) h += "<h4>Results</h4><p><b>No problems found.</b> The " + U.length + " colour" + (U.length > 1 ? "s" : "") + " on this sheet stay distinct for all three kinds of colour blindness, and all show clearly on white.</p>";
+      else {
+        h += "<h4>" + F.length + " thing" + (F.length > 1 ? "s" : "") + " to look at</h4>";
+        F.forEach(function (f, i) {
+          if (f.kind === "pair") h += '<div class="sk-cvd-row">' + sw(f.a.c) + sw(f.b.c) + '<div><b>' + esc(cname(f.a.c)) + " and " + esc(cname(f.b.c)) + "</b> look almost the same to someone " + NAMES[f.k] + "." + (f.same ? " They're also drawn with the same line type, so nothing else tells them apart." : " Their line types differ, which helps, but text and fills in these colours may still be confused.") +
+            '<div class="sk-cvd-acts">' + (f.fix ? '<button type="button" class="sk-btn" data-cf="' + i + '" data-how="colour">Change ' + esc(cname(f.b.c)) + " to " + sw(f.fix) + " " + esc(cname(f.fix)) + "</button>" : "") +
+            (f.same && Object.keys(f.b.line).length ? '<button type="button" class="sk-btn" data-cf="' + i + '" data-how="dash">Make ' + esc(cname(f.b.c)) + " lines dashed</button>" : "") +
+            '<button type="button" class="sk-btn" data-cf="' + i + '" data-how="sel">Select the ' + esc(cname(f.b.c)) + " items</button></div></div></div>";
+          else if (f.kind === "faint") h += '<div class="sk-cvd-row">' + sw(f.a.c) + '<div><b>' + esc(cname(f.a.c)) + "</b> is faint on white (contrast " + f.r.toFixed(1) + ":1, aim for at least 3:1). It may disappear for people with low vision or on a poor print." +
+            '<div class="sk-cvd-acts"><button type="button" class="sk-btn" data-cf="' + i + '" data-how="colour">Darken it to ' + sw(f.fix) + " " + f.fix + '</button><button type="button" class="sk-btn" data-cf="' + i + '" data-how="sel">Select those items</button></div></div></div>';
+          else h += '<div class="sk-cvd-row"><i class="sk-cvd-sw sk-cvd-i">i</i><div>' + f.n + " line colours are used and the sheet has no legend. Say what each one means in a legend, and where you can, vary the line type or add a label too, so the drawing doesn't rely on colour alone." +
+            '<div class="sk-cvd-acts"><button type="button" class="sk-btn" data-cf="' + i + '" data-how="legend">Open the legend editor</button></div></div></div>';
+        });
+      }
+      dl.innerHTML = h; dl._F = F;
+    }
+    function open() {
+      closeCtx(); closeFly();
+      if (!dl) {
+        dl = document.createElement("div"); dl.className = "sk-dlg sk-cvd"; dl.setAttribute("role", "dialog"); dl.setAttribute("aria-label", "Colour check"); app.appendChild(dl);
+        dl.addEventListener("click", function (e) {
+          var b = e.target.closest("button"); if (!b) return;
+          if (b.dataset.cx === "x") return close();
+          if (b.dataset.cv != null) return setView(b.dataset.cv);
+          var f = dl._F[+b.dataset.cf]; if (!f) return; var how = b.dataset.how, tgt = f.kind === "pair" ? f.b : f.a;
+          if (how === "legend") { openLeg(); return; }
+          if (how === "sel") { var ls = tgt.items.filter(function (it) { return !locked(it); }); setTool("select"); setSel(ls); status(ls.length + " item" + (ls.length === 1 ? "" : "s") + " in " + cname(tgt.c) + " selected."); return; }
+          begin();
+          tgt.items.forEach(function (it) { if (locked(it)) return; if (how === "colour") { if (hex(it.c || "#15233a") === tgt.c) it.c = f.fix; if (hex(it.bg) === tgt.c) it.bg = f.fix; if (hex(it.oc) === tgt.c) it.oc = f.fix; } else if (how === "dash" && /^(stroke|line|member|arrow|rect|circle|poly)$/.test(it.type) && (it.ls || "solid") === "solid") it.ls = "dashed"; });
+          commit(); renderAll(); renderProps(); status(how === "dash" ? "Those lines are dashed now." : "Colour changed. Undo with Ctrl+Z."); render();
+        });
+      }
+      render(); dl.hidden = false; $("sk-cvd").checked = true;
+    }
+    function close() { if (dl) dl.hidden = true; setView(""); $("sk-cvd").checked = false; }
+    return { open: open, close: close, findings: findings, refresh: function () { if (dl && !dl.hidden) render(); } };
+  })();
+  $("sk-cvd").addEventListener("change", function () { if (this.checked) CVD.open(); else CVD.close(); });
   /* ---------- Phone: a simplified, full-screen sketch pad for drawing on site ----------
      The sheet fills the screen. Along the top: back, undo, redo, the sheet name (tap for sheets and more),
      a camera button that takes a photo to trace over, and a menu. Along the bottom: four colours and three
