@@ -87,7 +87,7 @@
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
   var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
-    ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "image", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
+    ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
     pen: "Draw freehand. Ctrl+Z undoes the last stroke.",
@@ -944,7 +944,7 @@
       '<span class="sk-lab sk-wlab">Frame and title block</span><label class="sk-check"><input type="checkbox" id="sk-showframe"> Frame</label>' +
       '<label class="sk-check">Title block <select id="sk-tbs"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option><option value="off">Off</option></select></label>' +
       '<label class="sk-check"><input type="checkbox" id="sk-rev"> Revisions</label><button type="button" class="sk-btn" id="sk-addrev">Add revision</button><button type="button" class="sk-btn" id="sk-delrev" title="Remove the last revision row">Remove last</button>' +
-      '<span class="sk-lab sk-wlab">Legend</span><button type="button" class="sk-btn" id="sk-legedit" title="Build a legend from the line types and hatches on the drawing">Legend editor</button>' +
+      '<span class="sk-lab sk-wlab" hidden>Legend</span><button type="button" class="sk-btn" id="sk-legedit" hidden title="Build a legend from the line types and hatches on the drawing">Legend editor</button>' +
       '<label class="sk-check">Watermark <select id="sk-wm"><option value="">None</option><option>DRAFT</option><option>NOT FOR CONSTRUCTION</option><option>PRELIMINARY</option><option>FOR INFORMATION</option><option value="*">Your own text…</option></select></label><input type="text" id="sk-wmtext" spellcheck="true" lang="en-GB" placeholder="Watermark text" hidden style="width:12em">' +
       '<label class="sk-check"><input type="checkbox" id="sk-grid"> Grid</label>' +
       '<label class="sk-check" title="A small bar at the right of the sheet listing drawing checklist items the sheet seems to miss, numbered like the checklist. Point at one to see where. Never exported."><input type="checkbox" id="sk-chkw"> Checklist warnings</label>' +
@@ -1162,6 +1162,7 @@
   function lockPage() {
     var shown = !view.hidden && !isFull(), on = shown && !isMob(), mob = !view.hidden && isMob(), h = document.documentElement, was = h.classList.contains("sk-lock");
     if (on !== was) h.classList.toggle("sk-lock", on);
+    var ph = mob && typeof isPhone === "function" && isPhone(); if (ph !== h.classList.contains("sk-phone")) { h.classList.toggle("sk-phone", ph); if (!ph && typeof PH !== "undefined") PH.close(); }
     if (mob !== h.classList.contains("sk-mob")) { h.classList.toggle("sk-mob", mob); if (!mob) side0().classList.remove("sk-drawer"); }
     placeTools();
     if (on || (mob && !isFull())) { if (window.scrollY) window.scrollTo(0, 0); var lay = app.querySelector(".sk-layout"); if (lay) app.style.setProperty("--sk-avail", Math.max(360, Math.floor(window.innerHeight - lay.getBoundingClientRect().top - 10)) + "px"); }
@@ -1184,6 +1185,8 @@
     if (xb && ls && tl) { if (isMob()) { if (xb.parentNode !== ls) ls.insertBefore(xb, $("sk-img")); } else if (xb.parentNode !== tl) tl.appendChild(xb); }
     var sw = $("sk-snapwrap"), gsq = $("sk-gsq"); /* snapping sits with them */
     if (sw && tl && gsq) { if (isMob()) { if (sw.previousElementSibling !== gsq) gsq.parentNode.insertBefore(sw, gsq.nextSibling); } else if (sw.parentNode !== tl) tl.appendChild(sw); }
+    var tba = $("sk-tball"), tbe = app.querySelector("#sk-tbar .sk-tbar-end"); /* All tools: last in Utilities on wide screens */
+    if (tba && tl && tbe) { if (isMob()) { if (tba.parentNode !== tbe) tbe.insertBefore(tba, tbe.firstChild); } else if (tl.lastElementChild !== tba) tl.appendChild(tba); }
     var vo = $("sk-viewopts"), vb = $("sk-vbar"), vin = app.querySelector('[data-sec="view"] .sk-sec-in');
     if (vo && vb && vin) { if (isMob()) { if (vo.parentNode !== vin) vin.appendChild(vo); vb.hidden = true; } else { if (vo.parentNode !== vb) vb.appendChild(vo); vb.hidden = false; } }
     var lay = app.querySelector(".sk-layout"), main = $("sk-main");
@@ -1334,7 +1337,7 @@
     var b = dd.querySelector(".sk-sec-body"), n = dd.querySelector(".sk-sec-in"), h = dd.querySelector(".sk-win-h"), side = $("sk-side"), w = winState(dd.dataset.sec);
     var pin = h.querySelector('[data-win="pin"]'); pin.setAttribute("aria-pressed", !!w.pin);
     var r = side.getBoundingClientRect(), VW = window.innerWidth, VH = window.innerHeight, x = w.x, y = w.y, left = dd.dataset.sec !== "style";
-    var sm = dd.querySelector(":scope > summary"), sr = sm && sm.offsetParent ? sm.getBoundingClientRect() : null, hasBtn = !!sr && sr.width > 0 && !isMob(), att = hasBtn && !b._moved; /* opens joined to the button that opened it, in every dock and in full screen */
+    var sm = dd.dataset.sec === "alltools" && $("sk-tball") && $("sk-tball").offsetParent ? $("sk-tball") : dd.querySelector(":scope > summary"), sr = sm && sm.offsetParent ? sm.getBoundingClientRect() : null, hasBtn = !!sr && sr.width > 0 && !isMob(), att = hasBtn && !b._moved; /* opens joined to the button that opened it, in every dock and in full screen */
     if (hasBtn) { x = b._moved ? b._moved[0] : null; y = b._moved ? b._moved[1] : null; } /* a window dragged off its button stays put until it is closed, then opens on its button again */
     if (att) y = sr.top;
     if (y == null) { var tb = $("sk-tbar"), tr = tb && !tb.hidden && !/sk-tbar-(float|left|bottom)/.test(tb.className) ? tb.getBoundingClientRect() : null; var tlb = tb && !tb.hidden && tb.classList.contains("sk-tbar-left") ? tb.getBoundingClientRect() : null; y = tr ? tr.bottom + 8 : tlb ? Math.max(tlb.top, 8) : Math.max($("sk-stage").getBoundingClientRect().top, 8); } /* first time: under the toolbar */
@@ -1617,6 +1620,7 @@
   function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
   function togglePin(id) { var p = pinsFor(mode), i = p.indexOf(id); if (i > -1) { if (p.length > 1) p.splice(i, 1); } else p.push(id); S.pins[mode] = p; persist(); renderTools(); }
   function renderTools() {
+    if (typeof PH !== "undefined" && PH) setTimeout(PH.sync, 0);
     var tb = function (t, pinUI) { var pinned = pinUI && pinsFor(mode).indexOf(t[0]) > -1; return '<button type="button" class="sk-tool' + "" + '" data-tool="' + t[0] + '" aria-pressed="' + (tool[mode] === t[0]) + '" title="' + esc(HINTS[t[0]] + (pinUI ? "" : " Right-click for its colour, width, line type, text size and transparency.")) + '">' + iconSvg(t[0]) + "<span>" + t[1] + "</span>" + (pinUI ? '<span class="sk-pin' + (pinned ? " on" : "") + '" data-pin="' + t[0] + '" role="button" tabindex="0" title="' + (pinned ? "Unpin from" : "Pin to") + ' the tools at the top" aria-label="' + (pinned ? "Unpin " : "Pin ") + t[1] + '">' + (pinned ? "★" : "☆") + "</span>" : "") + "</button>"; };
     var all = TOOLS.free.concat(TOOLS.shapes, TOOLS.kit), byT = {}; all.forEach(function (t) { byT[t[0]] = t; });
     var pins = pinsFor(mode), bar = [];
@@ -1657,7 +1661,7 @@
     var wrap = function (el, key) { if (!el || el.dataset.ib) return; el.dataset.ib = "1"; var t = el.textContent.replace(/[\u25BE\u25B8]/g, "").trim(); el.innerHTML = TBI[key] + '<span class="sk-tlab">' + el.innerHTML + "</span>"; tip(el, t); };
     bar.querySelectorAll(".sk-side > details.sk-sec > summary").forEach(function (sm) { var k = sm.parentNode.dataset.sec; if (TBI[k]) wrap(sm, k); });
     ["sk-undo", "sk-redo", "sk-clear", "sk-maprefresh", "sk-fit", "sk-full", "sk-help", "sk-tball"].forEach(function (id) { wrap($(id), id); });
-    var xr = $("sk-img-btn"); if (xr && bar.contains(xr) && !xr.dataset.ib) { xr.dataset.ib = "1"; xr.innerHTML = TBI["sk-img-btn"] + '<span class="sk-tlab">Xref</span>'; tip(xr, "Xref: attach an image or plan to trace over"); }
+    var xr = $("sk-img-btn"); if (xr && bar.contains(xr) && !xr.dataset.ib) { xr.dataset.ib = "1"; xr.innerHTML = TBI["sk-img-btn"] + '<span class="sk-tlab">Xref</span>'; tip(xr, "Xref: add a picture or plan, to trace over or to place on the drawing"); }
     var sn = bar.querySelector(".sk-snapmenu > summary"); if (sn) wrap(sn, "snaps");
     var tp = $("sk-tpl"); if (tp && bar.contains(tp)) tip(tp, "Insert a typical detail");
     var head = function (before, t) { if (!before || !before.parentNode || (before.previousElementSibling && before.previousElementSibling.classList.contains("sk-tsep"))) return; var h = document.createElement("span"); h.className = "sk-tsep sk-tsep-x"; h.setAttribute("aria-hidden", "true"); h.textContent = t; before.parentNode.insertBefore(h, before); };
@@ -1697,6 +1701,7 @@
   $("sk-swatches").innerHTML = COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-color="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("");
   $("sk-widths").innerHTML = WIDTHS.map(function (w) { return '<button type="button" class="sk-chip" data-w="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("");
   function syncControls() {
+    if (typeof PH !== "undefined" && PH) setTimeout(PH.sync, 0);
     var d = doc();
     Array.prototype.forEach.call(app.querySelectorAll("[data-color]"), function (b) { b.setAttribute("aria-pressed", b.dataset.color === style.c); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-w]"), function (b) { b.setAttribute("aria-pressed", +b.dataset.w === style.w); });
@@ -1885,7 +1890,7 @@
     var NAMES = { inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level", stroke: "Pen stroke", line: "Line", member: "Member", support: "Support", pload: "Point load", udl: "Distributed load", moment: "Moment", dim: "Dimension", text: "Text", leader: "Leader note", hatch: "Hatched area" };
     var h = '<span class="sk-lab">' + (it.type === "poly" && it.lev != null ? "Contour" : NAMES[it.type]) + "</span>";
     if (locked(it)) {
-      h += '<span class="small">' + (doc().lockDraw ? "The drawing is locked. Right-click the Drawing toggle (the eye) to unlock it." : "Locked in place.") + "</span>";
+      h += '<span class="small">' + (doc().lockDraw ? "The drawing is locked. Right-click the Drawing toggle (the eye) to unlock it." : "Locked in place. Click the padlock to unlock it.") + "</span>";
       if (it.lock && !doc().lockDraw) h += '<button type="button" class="sk-btn" data-act="unlock">Unlock</button>';
       p.innerHTML = h; return;
     }
@@ -2169,10 +2174,7 @@
     }
     if (t === "select" || t === "xform") {
       var g = e.target.closest("[data-id]"), u = e.target.closest("[data-uid]");
-      if (g && locked(byId(g.dataset.id))) { /* locked items can't be picked with a click: it goes to whatever unlocked item is under them, or starts a drag box. Right-click one to unlock it. */
-        g = null; var under = document.elementsFromPoint(e.clientX, e.clientY);
-        for (var ui = 0; ui < under.length; ui++) { var ug = under[ui].closest && under[ui].closest("[data-id]"); if (ug && gContent.contains(ug) && !locked(byId(ug.dataset.id))) { g = ug; break; } }
-      }
+      /* locked items can be selected with a click (so the padlock can unlock them), but not dragged: the move below is skipped for them */
       var add = e.shiftKey || e.ctrlKey || e.metaKey;
       if (g && d.showDraw && add) { /* Shift or Ctrl click adds or removes an item (or its whole group) */
         var ti = byId(g.dataset.id); if (locked(ti) && !locked(selList()[0])) { status("That item is locked."); return; }
@@ -2458,10 +2460,26 @@
      then go back to true full screen once a file is picked or the picker is closed. */
   var xrefFull = false;
   function xrefBack() { if (!xrefFull) return; xrefFull = false; if (document.fullscreenElement === app || !app.classList.contains("sk-full") || !app.requestFullscreen) return; app.requestFullscreen().then(function () { app.classList.remove("sk-full"); afterFull(); }).catch(function () {}); }
-  $("sk-img-btn").addEventListener("click", function () { xrefFull = document.fullscreenElement === app || app.classList.contains("sk-full"); if (xrefFull) window.addEventListener("focus", function () { setTimeout(xrefBack, 0); }, { once: true }); $("sk-img").click(); });
+  /* One button for pictures: the Xref button asks whether the picture goes under the drawing to trace over,
+     or onto the drawing as an object (this replaced the separate Add image tool). */
+  var xrefPop = document.createElement("div"); xrefPop.className = "sk-xrefpop"; xrefPop.hidden = true; xrefPop.setAttribute("role", "menu");
+  xrefPop.innerHTML = '<button type="button" role="menuitem" data-xr="under"><b>Xref to trace over</b><small>Sits faded under the drawing. Lock it with the picture toggle.</small></button><button type="button" role="menuitem" data-xr="item"><b>Picture on the drawing</b><small>An object you can move, resize, lock and export.</small></button>';
+  app.appendChild(xrefPop);
+  function pickXref(asItem) { xrefPop.hidden = true; xrefFull = document.fullscreenElement === app || app.classList.contains("sk-full"); if (xrefFull) window.addEventListener("focus", function () { setTimeout(xrefBack, 0); }, { once: true }); $(asItem ? "sk-img2" : "sk-img").click(); }
+  $("sk-img-btn").addEventListener("click", function () {
+    if (isMob()) { pickXref(false); return; }
+    if (!xrefPop.hidden) { xrefPop.hidden = true; return; }
+    xrefPop.hidden = false; var r = this.getBoundingClientRect(), pw = xrefPop.offsetWidth, ph = xrefPop.offsetHeight;
+    var tbr = $("sk-tbar").getBoundingClientRect(), lx = tbr.width < 300 && r.right <= tbr.right + 1 ? tbr.right : r.right; xrefPop.style.left = Math.max(8, Math.min(lx + 8, innerWidth - pw - 8)) + "px"; xrefPop.style.top = Math.max(8, Math.min(r.top, innerHeight - ph - 8)) + "px";
+    var f0 = xrefPop.querySelector("button"); if (f0) f0.focus({ preventScroll: true });
+  });
+  xrefPop.addEventListener("click", function (e) { var b = e.target.closest("[data-xr]"); if (b) pickXref(b.dataset.xr === "item"); });
+  document.addEventListener("pointerdown", function (e) { if (!xrefPop.hidden && !xrefPop.contains(e.target) && !e.target.closest("#sk-img-btn")) xrefPop.hidden = true; }, true);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") xrefPop.hidden = true; });
   $("sk-img").addEventListener("change", function () { if (this.files[0]) addImageFile(this.files[0]); this.value = ""; xrefBack(); });
   $("sk-img").addEventListener("cancel", xrefBack);
-  $("sk-img2").addEventListener("change", function () { if (this.files[0]) addImageFile(this.files[0], true); this.value = ""; });
+  $("sk-img2").addEventListener("change", function () { if (this.files[0]) addImageFile(this.files[0], true); this.value = ""; xrefBack(); });
+  $("sk-img2").addEventListener("cancel", xrefBack);
   /* paste: a copied screenshot or picture becomes an image item; otherwise items copied in the sketch pad */
   document.addEventListener("paste", function (e) {
     if (view.hidden) return; var tag = (e.target.tagName || "").toLowerCase(); if (tag === "input" || tag === "textarea") return;
@@ -2955,6 +2973,7 @@
     return RO().parseLocation(t);
   }
   function mapStatus(msg) { status(msg); }
+  (function () { var al = app.querySelector('details.sk-sec[data-sec="alltools"]'); if (al) al.addEventListener("toggle", function () { $("sk-tball").setAttribute("aria-pressed", al.open && !isMob()); }); })(); /* the All tools button shows as on while its window is open */
   (function () { var ly = app.querySelector('details.sk-sec[data-sec="layers"]'); if (ly) ly.addEventListener("toggle", function () { var m = doc().map; if (ly.open && m && !$("sk-maploc").value) $("sk-maploc").value = Math.round(m.e) + ", " + Math.round(m.n); }); })();
   $("sk-map-btn").addEventListener("click", function () { var pn = $("sk-mappanel"); pn.hidden = !pn.hidden; this.setAttribute("aria-expanded", !pn.hidden); if (!pn.hidden) { var m = doc().map; if (m && !$("sk-maploc").value) $("sk-maploc").value = Math.round(m.e) + ", " + Math.round(m.n); fitSheet(); } });
   $("sk-mapgeo").addEventListener("click", function () {
@@ -3919,12 +3938,12 @@
     ["#sk-tools", "Draw with the tools", "Pick a tool from the toolbar. Point at an icon to see its name. Tools are grouped: lines, shapes and fills, text and dimensions, objects and symbols."],
     ["#sk-tools", "Right-click a tool for formatting", "Here is the Line tool's formatting window, opened with a right-click. Right-click any tool on the toolbar to open its formatting: colour, weight, line type, text size and transparency, and its mode, such as polyline, angle dimension or erasing part of a line. Right-click the sheet to go back to Select. Double-click anything you've drawn to change it.", "fmt"],
     ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
-    ['.sk-side > details.sk-sec[data-sec="alltools"] > summary', "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
     ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
     ["#sk-export", "Export", "Save as PNG, JPEG, SVG, PDF or DXF for CAD. Your drawing stays in this browser: nothing is uploaded."],
-    ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button attaches an image or plan to trace over."],
+    ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button adds a picture or plan: under the drawing to trace over, or onto it as an object."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Right-click the magnet to choose which. Hold Alt to draw freely."],
+    ["#sk-tball", "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
     ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss."]
   ];
   var tourEl = null, tourI = 0, tourRing = null, tourOne = false;
@@ -3968,6 +3987,94 @@
   }
   $("sk-help").addEventListener("click", function () { tourStart(true); });
   (function () { var seen = null; try { seen = localStorage.getItem("cp-sketch-tour"); } catch (e) {} if (!seen) setTimeout(function () { if (app.offsetParent || document.fullscreenElement === app) tourStart(); }, 900); })();
+  /* ---------- Phone: a simplified, full-screen sketch pad for drawing on site ----------
+     The sheet fills the screen. Along the top: back, undo, redo, the sheet name (tap for sheets and more),
+     a camera button that takes a photo to trace over, and a menu. Along the bottom: four colours and three
+     weights, then six big tools. Everything else is in the menu, and "All tools and settings" opens the full
+     panel. Desktop and tablets are unchanged, and it is the same drawing either way. */
+  var PH = (function () {
+    var I = function (d) { return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; };
+    var IC = { back: I('<path d="M15 5l-7 7 7 7"/>'), undo: I('<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'), redo: I('<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
+      cam: I('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'), menu: I('<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>'),
+      select: I('<path d="M5 3l14 8-6 1.5L10 19z"/>'), pen: I('<path d="M4 20l4-1 11-11-3-3L5 16z"/>'), line: I('<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.5"/><circle cx="19" cy="5" r="1.5"/>'),
+      rect: I('<rect x="4" y="6" width="16" height="12" rx="1"/>'), circle: I('<circle cx="12" cy="12" r="7.5"/>'), text: I('<path d="M5 5h14M12 5v14"/>'), eraser: I('<path d="M8 20h12M5 15l8-9 6 6-7 8H9z"/>') };
+    var TL = [["select", "Select"], ["pen", "Pen"], ["line", "Line"], ["shape", "Shape"], ["text", "Text"], ["eraser", "Erase"]];
+    var PCOL = [COLORS[0], COLORS[1], COLORS[3], COLORS[4]], PW = [[2, "Fine"], [4, "Medium"], [7, "Heavy"]];
+    var top = document.createElement("div"), bot = document.createElement("div"), menu = document.createElement("div"), cam = document.createElement("input"), done = document.createElement("button");
+    top.className = "sk-ph-top"; top.id = "sk-ph-top"; bot.className = "sk-ph-bot"; bot.id = "sk-ph-bot"; menu.className = "sk-ph-menu"; menu.id = "sk-ph-menu"; menu.hidden = true; menu.setAttribute("role", "dialog"); menu.setAttribute("aria-label", "Sketch menu");
+    cam.type = "file"; cam.accept = "image/*"; cam.setAttribute("capture", "environment"); cam.hidden = true; cam.id = "sk-ph-cam";
+    done.type = "button"; done.className = "btn sk-ph-done"; done.id = "sk-ph-done"; done.textContent = "Done"; done.hidden = true;
+    top.innerHTML = '<button type="button" class="sk-ph-ib" data-ph="back" aria-label="Leave the sketch pad">' + IC.back + '</button><button type="button" class="sk-ph-ib" data-ph="undo" aria-label="Undo">' + IC.undo + '</button><button type="button" class="sk-ph-ib" data-ph="redo" aria-label="Redo">' + IC.redo + "</button>" +
+      '<button type="button" class="sk-ph-name" data-ph="menu" aria-haspopup="dialog"><span id="sk-ph-sheet">SK-01</span> ▾</button>' +
+      '<button type="button" class="sk-ph-ib" data-ph="cam" aria-label="Take a photo to trace over">' + IC.cam + '</button><button type="button" class="sk-ph-ib" data-ph="menu" aria-label="More: sheets, tools, export">' + IC.menu + "</button>";
+    bot.innerHTML = '<div class="sk-ph-sty">' + PCOL.map(function (c) { return '<button type="button" class="sk-ph-dot" data-phc="' + c[0] + '" style="background:' + c[0] + '" aria-label="' + c[1] + '"></button>'; }).join("") +
+      '<label class="sk-ph-dot sk-ph-any" aria-label="Any colour"><input type="color" id="sk-ph-color"></label><span class="sk-ph-gap"></span>' +
+      PW.map(function (w) { return '<button type="button" class="sk-ph-wt" data-phw="' + w[0] + '" aria-label="' + w[1] + ' line"><i style="height:' + Math.max(1.5, w[0] * 0.75) + 'px"></i></button>'; }).join("") + "</div>" +
+      '<div class="sk-ph-bar" role="toolbar" aria-label="Drawing tools">' + TL.map(function (t) { return '<button type="button" class="sk-ph-tool" data-pht="' + t[0] + '" aria-pressed="false">' + (IC[t[0]] || IC.rect) + "<span>" + t[1] + "</span></button>"; }).join("") + "</div>";
+    app.insertBefore(top, app.firstChild); app.appendChild(bot); app.appendChild(menu); app.appendChild(cam); app.appendChild(done);
+    var shape = "rect";
+    function on() { return document.documentElement.classList.contains("sk-phone"); }
+    function sync() {
+      if (!on()) return; var t = tool[mode], d = doc();
+      if (t === "rect" || t === "circle") shape = t;
+      Array.prototype.forEach.call(bot.querySelectorAll("[data-pht]"), function (b) { var k = b.dataset.pht, pr = k === "shape" ? t === "rect" || t === "circle" : t === k; b.setAttribute("aria-pressed", pr); if (k === "shape") b.firstElementChild.outerHTML = IC[shape]; });
+      Array.prototype.forEach.call(bot.querySelectorAll("[data-phc]"), function (b) { b.classList.toggle("on", b.dataset.phc === style.c); });
+      var anyB = bot.querySelector(".sk-ph-any"); anyB.classList.toggle("on", !PCOL.some(function (c) { return c[0] === style.c; })); anyB.style.background = anyB.classList.contains("on") ? style.c : ""; $("sk-ph-color").value = /^#[0-9a-f]{6}$/i.test(style.c) ? style.c : "#15233a";
+      Array.prototype.forEach.call(bot.querySelectorAll("[data-phw]"), function (b) { b.classList.toggle("on", +b.dataset.phw === style.w); });
+      $("sk-ph-sheet").textContent = (d.tb && d.tb.ref) || "Sheet " + (S.cur + 1);
+      top.querySelector('[data-ph="undo"]').disabled = !H().u.length; top.querySelector('[data-ph="redo"]').disabled = !H().r.length;
+      done.hidden = !side0().classList.contains("sk-drawer");
+    }
+    function setColour(c) { style.c = c; restyle(function (it) { it.c = style.c; }); syncControls(); }
+    function closeMenu() { menu.hidden = true; }
+    function openMenu() {
+      var mi = function (attr, label, sub) { return '<button type="button" class="sk-ph-mi" ' + attr + ">" + label + (sub ? "<small>" + sub + "</small>" : "") + "</button>"; };
+      menu.innerHTML = '<div class="sk-ph-mh"><b>Sketch pad</b><button type="button" class="sk-ph-ib" data-phm="x" aria-label="Close">×</button></div>' +
+        '<div class="sk-ph-ms"><span class="sk-lab">Sheets</span>' + S.sheets.map(function (s, i) { return mi('data-phs="' + i + '"' + (i === S.cur ? ' aria-current="true"' : ""), esc(s.tb.ref || "Sheet " + (i + 1)), s.tb.title ? esc(s.tb.title) : ""); }).join("") + mi('data-phm="new"', "+ New sheet") + "</div>" +
+        '<div class="sk-ph-ms"><span class="sk-lab">More tools</span><div class="sk-ph-mgrid">' + [["dim", "Dimension"], ["leader", "Note with arrow"], ["arrow", "Arrow"], ["hatch", "Hatch"], ["circle", "Circle"], ["rect", "Rectangle"]].map(function (t) { return mi('data-pht="' + t[0] + '"', t[1]); }).join("") + "</div>" + mi('data-phm="all"', "All tools and settings", "Scale, map, title block, layers and every tool") + "</div>" +
+        '<div class="sk-ph-ms"><span class="sk-lab">Trace over</span>' + mi('data-phm="cam"', "Take a photo") + mi('data-phm="file"', "Choose a photo or plan") + "</div>" +
+        '<div class="sk-ph-ms"><span class="sk-lab">Save</span><div class="sk-ph-mgrid">' + EXPF.map(function (f) { return mi('data-phx="' + f[0] + '"', f[1]); }).join("") + "</div></div>" +
+        '<div class="sk-ph-ms">' + mi('data-phm="checks"', (document.documentElement.classList.contains("sk-ph-warn") ? "Hide" : "Show") + " drawing checks") + mi('data-phm="clear" class="danger"', "Clear this sheet") + "</div>" +
+        '<p class="small">Your sketch stays in this browser. Nothing is uploaded.</p>';
+      menu.hidden = false; var f = menu.querySelector(".sk-ph-mi"); if (f) f.focus({ preventScroll: true });
+    }
+    top.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-ph]"); if (!b) return; var a = b.dataset.ph;
+      if (a === "back") { location.hash = "#tools"; return; }
+      if (a === "undo" || a === "redo") { $("sk-" + a).click(); sync(); return; }
+      if (a === "cam") { cam.click(); return; }
+      if (a === "menu") { if (menu.hidden) openMenu(); else closeMenu(); }
+    });
+    bot.addEventListener("click", function (e) {
+      var t = e.target.closest("[data-pht]"), c = e.target.closest("[data-phc]"), w = e.target.closest("[data-phw]");
+      if (t) { var k = t.dataset.pht; if (k === "shape") { var cur = tool[mode]; k = cur === "rect" ? "circle" : cur === "circle" ? "rect" : shape; } setTool(k); if (k === "rect" || k === "circle") status((k === "rect" ? "Rectangle" : "Circle") + ". Tap Shape again for a " + (k === "rect" ? "circle." : "rectangle.")); sync(); return; }
+      if (c) { setColour(c.dataset.phc); sync(); return; }
+      if (w) { style.w = +w.dataset.phw; restyle(function (it) { if ("w" in it) it.w = style.w; }); syncControls(); sync(); }
+    });
+    $("sk-ph-color").addEventListener("change", function () { setColour(this.value); sync(); });
+    menu.addEventListener("click", function (e) {
+      var b = e.target.closest("button"); if (!b) return; var d = b.dataset;
+      if (d.phm === "x") return closeMenu();
+      closeMenu();
+      if (d.phs != null) { var tb = $("sk-tabs").querySelector('[data-sheet="' + d.phs + '"]'); if (tb) tb.click(); }
+      else if (d.pht) setTool(d.pht);
+      else if (d.phx) { $("sk-fmt").value = d.phx; startExport(); }
+      else if (d.phm === "new") $("sk-new").click();
+      else if (d.phm === "all") { var al = app.querySelector('details.sk-sec[data-sec="alltools"]'); if (al) al.open = true; setDrawer(true); }
+      else if (d.phm === "cam") cam.click();
+      else if (d.phm === "file") $("sk-img").click();
+      else if (d.phm === "checks") document.documentElement.classList.toggle("sk-ph-warn");
+      else if (d.phm === "clear") $("sk-clear").click();
+      sync();
+    });
+    document.addEventListener("pointerdown", function (e) { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('#sk-ph-top [data-ph="menu"]')) closeMenu(); }, true);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !menu.hidden) closeMenu(); });
+    cam.addEventListener("change", function () { if (this.files[0]) addImageFile(this.files[0]); this.value = ""; });
+    done.addEventListener("click", function () { setDrawer(false); sync(); });
+    new MutationObserver(sync).observe(side0(), { attributes: true, attributeFilter: ["class"] });
+    return { sync: sync, close: closeMenu };
+  })();
+  function isPhone() { return isMob() && Math.min(window.innerWidth, window.innerHeight) <= 600; }
   window.CPSketch = { importDetail: importDetail, exportSvg: exportSvg, exportDxf: exportDxf, toPng: toPng, exportPdf: exportPdf, insertTemplate: insertTemplate, state: function () { return S; }, setMode: setMode, setTool: setTool, render: function () { underKey = ""; renderAll(); renderProps(); } };
 
   window.addEventListener("resize", function () { if (!view.hidden) { renderAll(); if (tbKey) closeTB(true); } });
