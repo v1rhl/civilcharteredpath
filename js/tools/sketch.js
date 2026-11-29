@@ -1249,7 +1249,7 @@
       else { x = r.left; y = r.bottom + 6; }
       pop.style.left = Math.max(8, Math.min(x, VW - pw - 8)) + "px"; pop.style.top = Math.max(8, Math.min(y, VH - ph - 8)) + "px";
     };
-    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (b.dataset.tool === "legend") { e.preventDefault(); openLeg(true); return; } if (b.dataset.tool === "image") { e.preventDefault(); return; } e.preventDefault(); open(b); });
+    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (b.dataset.tool === "legend") { e.preventDefault(); openLeg(true); return; } if (b.dataset.tool === "image" || b.dataset.tool === "select") { e.preventDefault(); return; } /* Select has nothing to format */ e.preventDefault(); open(b); });
     pop.addEventListener("click", function (e) {
       if (e.target.closest('[data-tp="x"]')) return close();
       var lm = e.target.closest("[data-lm]"), dm = e.target.closest("[data-dm]");
@@ -1308,7 +1308,7 @@
   new MutationObserver(function () { lockPage(); if (!view.hidden) setTimeout(fitSheet, 0); }).observe(view, { attributes: true, attributeFilter: ["hidden"] });
   function fitSheet() {
     lockPage();
-    var G = geo(), full = isFull(), top = full ? null : document.querySelector(".topbar"), th = top ? top.offsetHeight : 0, wide = window.innerWidth > 1000, hh = wide ? $("sk-head").offsetHeight + $("sk-props").offsetHeight + 16 : window.innerWidth > 760 ? $("sk-head").offsetHeight : 0;
+    var G = geo(), full = isFull(), top = full || document.documentElement.classList.contains("sk-lock") ? null : document.querySelector(".topbar"), /* rolled up while the sketch pad is open */ th = top ? top.offsetHeight : 0, wide = window.innerWidth > 1000, hh = wide ? $("sk-head").offsetHeight + $("sk-props").offsetHeight + 16 : window.innerWidth > 760 ? $("sk-head").offsetHeight : 0;
     app.style.setProperty("--sk-top", th + "px");
     var avail = window.innerHeight - th - hh - $("sk-tabs").offsetHeight - (full ? 24 : 36);
     svg.style.maxWidth = Math.max(320, avail * G.W / G.H) + "px";
@@ -1447,6 +1447,11 @@
     var arr = function (dx, dy) { var tx = gx + dx * ga, ty = gy + dy * ga, bx0 = gx + dx * (ga - gh * 1.6), by0 = gy + dy * (ga - gh * 1.6); return "M" + r1(tx) + " " + r1(ty) + "L" + r1(bx0 - dy * gh) + " " + r1(by0 - dx * gh) + "L" + r1(bx0 + dy * gh) + " " + r1(by0 + dx * gh) + "Z"; };
     return '<g data-h="gmv" class="sk-gmv"><title>' + tip + '</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><path class="ar" d="M' + r1(gx - ga * 0.7) + " " + r1(gy) + "H" + r1(gx + ga * 0.7) + "M" + r1(gx) + " " + r1(gy - ga * 0.7) + "V" + r1(gy + ga * 0.7) + '"/><path class="hd" d="' + arr(1, 0) + arr(-1, 0) + arr(0, 1) + arr(0, -1) + '"/></g>';
   }
+  /* A padlock off the top-right corner of the selection: click to lock what's selected, or unlock it. */
+  function lockGrip(gx, gy, gr, on) {
+    var sc = gr * 1.55 / 24, tf = "translate(" + r1(gx - 12 * sc) + " " + r1(gy - 12 * sc) + ") scale(" + (Math.round(sc * 1000) / 1000) + ")";
+    return '<g data-h="glk" class="sk-gmv sk-glk' + (on ? " on" : "") + '"><title>' + (on ? "Locked. Click to unlock" : "Lock it so it can't be picked or moved by accident") + '</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><g transform="' + tf + '"><rect class="ar" x="6" y="11" width="12" height="9" rx="1.6"/><path class="ar" d="' + (on ? "M8.5 11V8a3.5 3.5 0 0 1 7 0v3" : "M8.5 11V8a3.5 3.5 0 0 1 6.6-1.6") + '"/></g></g>';
+  }
   function hnd(name, x, y, shape) {
     var r = Math.max(7 * k, 6);
     return shape === "sq" ? '<rect data-h="' + name + '" x="' + r1(x - r) + '" y="' + r1(y - r) + '" width="' + r1(2 * r) + '" height="' + r1(2 * r) + '" class="sk-h"/>' : '<circle data-h="' + name + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(r) + '" class="sk-h"/>';
@@ -1544,12 +1549,14 @@
         if (!anyLock) { /* a grip in the middle to drag the whole selection */
           o += moveGrip((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, Math.max(13 * k, 10), "Drag to move the selection");
         }
+        if (!doc().lockDraw) { var lgr = Math.max(10 * k, 8), lgo = pg + lgr + 3 * Math.max(k, 1); o += lockGrip(bx.x2 + lgo, bx.y1 - lgo, lgr, gl.some(function (x) { return x.lock; })); }
       }
     } else if (sel) {
       var it = byId(sel.id), el = gContent.querySelector('[data-id="' + sel.id + '"] .v');
       if (it && el) {
         var bb; try { bb = el.getBBox(); } catch (e) { bb = null; }
         if (bb) { var p = 6 * Math.max(k, 1); o += '<rect x="' + r1(bb.x - p) + '" y="' + r1(bb.y - p) + '" width="' + r1(bb.width + 2 * p) + '" height="' + r1(bb.height + 2 * p) + '" class="sk-sel' + (locked(it) ? " lk" : "") + '" stroke-width="' + sw + '"/>'; }
+        if (bb && !doc().lockDraw) { var lgr1 = Math.max(10 * k, 8), lgo1 = p + lgr1 + 3 * Math.max(k, 1); o += lockGrip(bb.x + bb.width + lgo1, bb.y - lgo1, lgr1, !!it.lock); }
         if (!locked(it)) {
           if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (SEG[it.type]) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
@@ -1713,7 +1720,7 @@
     $("sk-undo").disabled = !H().u.length; $("sk-redo").disabled = !H().r.length;
   }
   function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
-  function setTool(t) { if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && pend.adim) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
+  function setTool(t) { if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && pend.adim) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
 
   /* Turning the sheet keeps everything on it, shifted so it stays centred on the new sheet. */
   function setOrient(o, paper) {
@@ -1724,6 +1731,22 @@
     commit();
   }
   /* Applying a colour, weight, line type or pattern also restyles the selected item. */
+  /* Copy formatting (format painter): pick up the look of one item, then click others to give them the same.
+     Colour, weight, line type, opacity and text size carry across any types; the rest (bold, border, mask,
+     arrowheads, hatch pattern and fill...) only between items of the same kind. */
+  var fmtSrc = null, LS_RE = /^(stroke|line|member|hatch|arrow|rect|circle|poly)$/, FMT_SAME = ["bold", "border", "mask", "nobox", "ah", "fill", "pat", "ps", "ha", "bg", "bo", "outline", "oc", "s", "flab", "lab"];
+  function txtFs(it) { return it.type === "text" ? it.size || 18 : it.type === "clab" || it.type === "leader" || it.type === "dim" || it.label != null ? it.fs || style.fs : null; }
+  function startFmt(it) { fmtSrc = clone(it); stage.classList.add("sk-painting"); renderProps(); status("Copy formatting: click the items to restyle. Right-click or press Esc when you are done."); }
+  function endFmt(quiet) { if (!fmtSrc) return; fmtSrc = null; stage.classList.remove("sk-painting"); renderProps(); if (!quiet) status("Copy formatting off."); }
+  function applyFmt(it) {
+    var f = fmtSrc; if (!f || !it || it === f || locked(it)) return;
+    if (f.c) it.c = f.c;
+    if ("w" in it && f.w != null) it.w = f.w;
+    if (LS_RE.test(it.type) && LS_RE.test(f.type)) { if (f.ls) it.ls = f.ls; else delete it.ls; }
+    if (f.op != null) it.op = f.op; else delete it.op;
+    var fs = txtFs(f); if (fs != null && txtFs(it) != null) { if (it.type === "text") it.size = fs; else keepTL(it, function (x) { x.fs = fs; }); }
+    if (it.type === f.type) FMT_SAME.forEach(function (k) { if (k in f) it[k] = clone(f[k]); else delete it[k]; });
+  }
   function restyle(fn) { var l = selList().filter(function (it) { return !locked(it); }); if (!l.length) return; begin(); l.forEach(fn); commit(); }
   app.addEventListener("click", function (e) {
     var pb = e.target.closest("[data-pin]"); if (pb && app.contains(pb)) { e.stopPropagation(); togglePin(pb.dataset.pin); return; }
@@ -1819,6 +1842,7 @@
     var S = function (d) { return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; };
     var lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', anchor = '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M5 14a7 7 0 0 0 14 0"/>';
     return {
+      fmt: S('<rect x="4" y="3" width="14" height="6" rx="1.2"/><path d="M18 6h2v5h-8v3"/><rect x="10.5" y="14" width="3" height="7" rx="1"/>'),
       del: S('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'), dup: S('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
       lock: S(lock), unlock: S('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>'),
       detach: S('<path d="M9 15l-2 2a3 3 0 0 1-4-4l2-2M15 9l2-2a3 3 0 0 1 4 4l-2 2M4 4l3 3M17 17l3 3M8 2v3M2 8h3M16 22v-3M22 16h-3"/>'),
@@ -1909,6 +1933,7 @@
     }
     if (it.type === "image") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + '</span><button type="button" class="sk-btn" data-act="mklabel">Label area</button>'; }
+    h += '<button type="button" class="sk-btn" data-act="fmt" aria-pressed="' + (fmtSrc ? "true" : "false") + '" title="Copy formatting: then click other items to give them this colour, weight, line type and text style. Right-click or Esc to stop">Copy formatting</button>';
     h += ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="lock" title="Lock it so it cannot be picked or moved by accident. Right-click it to unlock">Lock</button><button type="button" class="sk-btn danger" data-act="del">Delete</button>';
     p.innerHTML = h;
     if ($("skp-kind")) $("skp-kind").value = it.kind;
@@ -2007,6 +2032,7 @@
       commit(); renderProps(); return;
     }
     var it = byId(sel.id); if (!it) return;
+    if (a === "fmt") { if (fmtSrc) endFmt(); else startFmt(it); return; }
     if (a === "dup") { syncLeaders(); paste([clone(it)], GRID); return; }
     begin();
     if (a === "rot" && it.type === "north") it.rotSet = true;
@@ -2126,12 +2152,19 @@
     var h = e.target.closest("[data-h]");
     if (h && /^xs\d$/.test(h.dataset.h) && sel && xbox) { begin(); var ci = +h.dataset.h[2], cx0 = ci === 0 || ci === 3 ? xbox.x2 : xbox.x1, cy0 = ci < 2 ? xbox.y2 : xbox.y1; drag = { type: "xs", orig: clone(selList()), ax: cx0, ay: cy0, cx: ci === 0 || ci === 3 ? xbox.x1 : xbox.x2, cy: ci < 2 ? xbox.y1 : xbox.y2 }; return; }
     if (h && h.dataset.h === "xrot" && sel && xbox) { begin(); var rcx = (xbox.x1 + xbox.x2) / 2, rcy = (xbox.y1 + xbox.y2) / 2; drag = { type: "xrot", orig: clone(selList()), cx: rcx, cy: rcy, a0: Math.atan2(p.y - rcy, p.x - rcx) }; return; }
+    if (h && h.dataset.h === "glk" && sel && !doc().lockDraw) { var lkl = selList(), lkOn = !lkl.some(function (x) { return x.lock; }); begin(); lkl.forEach(function (x) { x.lock = lkOn; }); commit(); renderProps(); status(lkOn ? "Locked. Click the padlock, or right-click it, to unlock." : "Unlocked."); return; }
     if (h && h.dataset.h === "gmv" && !isSet() && sel && sel.k === "item") { var gmi = byId(sel.id); if (gmi && !locked(gmi)) { begin(); drag = { type: "move", orig: clone(gmi), start: p }; } return; }
     if (h && h.dataset.h === "gmv" && isSet()) { var gml = selList(); if (!gml.some(locked)) { begin(); drag = { type: "gmove", orig: clone(gml), start: p }; } return; }
     if (h && h.dataset.h !== "first" && sel) {
       begin();
       if (sel.k === "img") { var im = imgById(sel.id); drag = { type: "ih", h: h.dataset.h, orig: clone(im), d0: Math.hypot(p.x - im.x, p.y - im.y) || 1 }; }
       else drag = { type: "h", h: h.dataset.h, orig: clone(byId(sel.id)) };
+      return;
+    }
+    if (fmtSrc && t === "select") { /* painting: each click restyles what it lands on (its whole group if grouped) */
+      var fu = document.elementsFromPoint(e.clientX, e.clientY), ft = null;
+      for (var fi = 0; fi < fu.length && !ft; fi++) { var fg = fu[fi].closest && fu[fi].closest("[data-id]"); if (fg && gContent.contains(fg) && !locked(byId(fg.dataset.id))) ft = byId(fg.dataset.id); }
+      if (ft) { begin(); (ft.g ? groupItems(ft.g) : [ft]).forEach(applyFmt); commit(); status("Formatting copied. Click more items, or right-click to stop."); }
       return;
     }
     if (t === "select" || t === "xform") {
@@ -2373,6 +2406,7 @@
     if ((e.key === "f" || e.key === "F") && !mod && !e.altKey) { e.preventDefault(); setFull(!isFull()); return; }
     if (e.key === "Escape" && app.classList.contains("sk-full") && !pend && !sel) { setFull(false); return; }
     if (e.key === "Escape" && mapMode) { setMapMode(mapMode); mapStatus(""); return; }
+    if (e.key === "Escape" && fmtSrc) { endFmt(); return; }
     if (e.key === "Escape") { if (pend) { pend = null; renderLive(); } else selectItem(null); return; }
     if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); if (!doc().showDraw) return; setTool("select"); setSel(doc().items.filter(function (x) { return !locked(x); })); return; }
     if (mod && e.key.toLowerCase() === "c") { if (copySel()) e.preventDefault(); return; }
@@ -2420,8 +2454,13 @@
     };
     fr.readAsDataURL(file);
   }
-  $("sk-img-btn").addEventListener("click", function () { $("sk-img").click(); });
-  $("sk-img").addEventListener("change", function () { if (this.files[0]) addImageFile(this.files[0]); this.value = ""; });
+  /* Browsers drop full screen when the file picker opens. Keep the sketch filling the window while it is open,
+     then go back to true full screen once a file is picked or the picker is closed. */
+  var xrefFull = false;
+  function xrefBack() { if (!xrefFull) return; xrefFull = false; if (document.fullscreenElement === app || !app.classList.contains("sk-full") || !app.requestFullscreen) return; app.requestFullscreen().then(function () { app.classList.remove("sk-full"); afterFull(); }).catch(function () {}); }
+  $("sk-img-btn").addEventListener("click", function () { xrefFull = document.fullscreenElement === app || app.classList.contains("sk-full"); if (xrefFull) window.addEventListener("focus", function () { setTimeout(xrefBack, 0); }, { once: true }); $("sk-img").click(); });
+  $("sk-img").addEventListener("change", function () { if (this.files[0]) addImageFile(this.files[0]); this.value = ""; xrefBack(); });
+  $("sk-img").addEventListener("cancel", xrefBack);
   $("sk-img2").addEventListener("change", function () { if (this.files[0]) addImageFile(this.files[0], true); this.value = ""; });
   /* paste: a copied screenshot or picture becomes an image item; otherwise items copied in the sketch pad */
   document.addEventListener("paste", function (e) {
@@ -3840,7 +3879,7 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && legDlg) closeLeg(); });
   document.addEventListener("pointerdown", function (e) { if (legDlg && legAt && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"]'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
   var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level" };
-  svg.addEventListener("contextmenu", ctxMenu);
+  svg.addEventListener("contextmenu", function (e) { if (fmtSrc) { e.preventDefault(); endFmt(); return; } ctxMenu(e); });
   document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ctxEl) closeCtx(); }, true);
   window.addEventListener("wheel", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, { passive: true });
@@ -3878,15 +3917,15 @@
   var TOUR = [
     [null, "Welcome to the sketch pad", "A quick look round in a few steps. Skip it any time, and reopen it from the ? button in the toolbar."],
     ["#sk-tools", "Draw with the tools", "Pick a tool from the toolbar. Point at an icon to see its name. Tools are grouped: lines, shapes and fills, text and dimensions, objects and symbols."],
-    ["#sk-tools", "Right-click a tool for formatting", "Right-click any tool on the toolbar to open its formatting: colour, weight, line type, text size and transparency, and its mode, such as polyline, angle dimension or erasing part of a line. Right-click the sheet to go back to Select. Double-click anything you've drawn to change it."],
+    ["#sk-tools", "Right-click a tool for formatting", "Here is the Line tool's formatting window, opened with a right-click. Right-click any tool on the toolbar to open its formatting: colour, weight, line type, text size and transparency, and its mode, such as polyline, angle dimension or erasing part of a line. Right-click the sheet to go back to Select. Double-click anything you've drawn to change it.", "fmt"],
     ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
-    ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button attaches an image or plan to trace over."],
     ['.sk-side > details.sk-sec[data-sec="alltools"] > summary', "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
-    ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Right-click the magnet to choose which. Hold Alt to draw freely."],
-    ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
-    ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss."],
-    ["#sk-export", "Export", "Save as PNG, JPEG, SVG, PDF or DXF for CAD. Your drawing stays in this browser: nothing is uploaded."]
+    ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
+    ["#sk-export", "Export", "Save as PNG, JPEG, SVG, PDF or DXF for CAD. Your drawing stays in this browser: nothing is uploaded."],
+    ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button attaches an image or plan to trace over."],
+    ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Right-click the magnet to choose which. Hold Alt to draw freely."],
+    ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss."]
   ];
   var tourEl = null, tourI = 0, tourRing = null, tourOne = false;
   /* The ? button opens a list of topics: look up one thing, or take the whole tour. */
@@ -3898,9 +3937,21 @@
     tourEl.style.left = Math.max(8, Math.min(innerWidth - W - 8, x)) + "px"; tourEl.style.top = Math.max(8, Math.min(innerHeight - H - 8, y)) + "px";
     var f = tourEl.querySelector(".sk-tour-t"); if (f) f.focus({ preventScroll: true });
   }
-  function tourEnd() { if (tourEl) tourEl.hidden = true; if (tourRing) tourRing.hidden = true; try { localStorage.setItem("cp-sketch-tour", "1"); } catch (e) {} window.removeEventListener("resize", tourShow); }
+  /* The formatting step shows it working: the Line tool's formatting window opens beside the card. */
+  function tourDemo(k) {
+    var tp = $("sk-toolpop"); if (!tp) return null;
+    if (k === "fmt" && !isMob()) {
+      var lb = document.querySelector('#sk-tbar .sk-tool[data-tool="line"]'); if (!lb || !lb.getClientRects().length) return null;
+      if (tp.hidden) { var r0 = lb.getBoundingClientRect(); lb.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r0.left + 4, clientY: r0.top + 4 })); }
+      tp.classList.add("sk-tour-demo"); return tp.hidden ? null : tp;
+    }
+    if (tp.classList.contains("sk-tour-demo")) { tp.classList.remove("sk-tour-demo"); var xb = tp.querySelector('[data-tp="x"]'); if (!tp.hidden && xb) xb.click(); }
+    return null;
+  }
+  function tourEnd() { tourDemo(null); if (tourEl) tourEl.hidden = true; if (tourRing) tourRing.hidden = true; try { localStorage.setItem("cp-sketch-tour", "1"); } catch (e) {} window.removeEventListener("resize", tourShow); }
   function tourShow() {
     if (!tourEl || tourEl.hidden) return; var st = TOUR[tourI], tg = st[0] ? document.querySelector(st[0]) : null; if (tg && (!tg.getClientRects().length || tg.closest("[hidden]"))) tg = tg.closest("label") || null; if (tg && !tg.getClientRects().length) tg = null;
+    tg = tourDemo(st[3]) || tg;
     tourEl.innerHTML = '<div class="sk-tour-n">' + (tourOne ? "Help" : (tourI + 1) + " of " + TOUR.length) + '</div><h4>' + st[1] + "</h4><p>" + st[2] + '</p><div class="sk-tour-b">' + (tourOne ? '<button type="button" class="sk-btn" data-tour="topics">All topics</button><span></span><button type="button" class="btn" data-tour="skip">Done</button>' : (tourI < TOUR.length - 1 ? '<button type="button" class="sk-btn" data-tour="skip">Skip tour</button>' : "") + '<span></span>' + (tourI ? '<button type="button" class="sk-btn" data-tour="prev">Back</button>' : "") + (tourI < TOUR.length - 1 ? '<button type="button" class="btn" data-tour="next">Next</button>' : '<button type="button" class="btn" data-tour="skip">Start drawing</button>')) + "</div>";
     var W = tourEl.offsetWidth, H = tourEl.offsetHeight, VW = innerWidth, VH = innerHeight, x, y;
     if (tg) { var r = tg.getBoundingClientRect(); tourRing.hidden = false; tourRing.style.left = (r.left - 4) + "px"; tourRing.style.top = (r.top - 4) + "px"; tourRing.style.width = (r.width + 8) + "px"; tourRing.style.height = (r.height + 8) + "px";
@@ -3938,7 +3989,7 @@
   document.addEventListener("keyup", function (e) { if (e.key === " " && spaceDown) { spaceDown = false; stage.classList.remove("sk-panning"); } });
   window.addEventListener("blur", function () { if (spaceDown) { spaceDown = false; stage.classList.remove("sk-panning"); } }); /* space let go in another window: don't leave the grab hand stuck on */
   $("sk-fit").addEventListener("click", fitView);
-  document.addEventListener("fullscreenchange", afterFull);
+  document.addEventListener("fullscreenchange", function () { if (xrefFull && !document.fullscreenElement) app.classList.add("sk-full"); afterFull(); });
   function toTop() { var top = document.querySelector(".topbar"), th = top ? top.offsetHeight : 0; window.scrollTo(0, Math.max(0, app.getBoundingClientRect().top + window.scrollY - th - 8)); }
   new MutationObserver(function () { if (!view.hidden) setTimeout(function () { renderAll(); if (window.innerWidth > 760) toTop(); }, 30); }).observe(view, { attributes: true, attributeFilter: ["hidden"] });
   renderTools(); renderAll(); renderProps();
