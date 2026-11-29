@@ -4064,6 +4064,7 @@
     ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
     ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
+    ["#sk-ttools", "LiDAR tools", "Once LiDAR is loaded under the map (EA LiDAR in England, or a file of your own), this panel appears beside the toolbar. Section draws a ground section along a line you drag. Catchment shows the flow lines, then outlines the land draining to a point you click, with its longest flow path and outlet. Fall arrow marks which way the ground falls where you click, with its gradient. Flow lines shows where water runs. Click the panel's heading to fold it down to icons.", "lidar"],
     ["#sk-export", "Export", "Save as PNG, JPEG, SVG, PDF or DXF for CAD. Your drawing stays in this browser: nothing is uploaded."],
     ['#sk-tblay', "Utilities", "Hide or show the drawing with the eye. Right-click it to lock the whole drawing, just text, or just notes. The Xref button adds a picture or plan, under the drawing to trace over or onto it as an object. Once an xref is on the sheet, the same button shows, hides, locks, selects or removes it."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Right-click the magnet to choose which. Hold Alt to draw freely."],
@@ -4082,6 +4083,9 @@
   }
   /* The formatting step shows it working: the Line tool's formatting window opens beside the card. */
   function tourDemo(k) {
+    var lt = $("sk-ttools"); /* the LiDAR step shows the terrain tools panel even before any LiDAR is loaded, then hides it again */
+    if (lt && k === "lidar" && !isMob() && lt.parentNode === stage) { if (lt.hidden) { lt.hidden = false; lt.dataset.tourShown = "1"; } return lt; }
+    if (lt && lt.dataset.tourShown) { delete lt.dataset.tourShown; lt.hidden = !(doc().map && (doc().map.c || doc().map.hs)); }
     var tp = $("sk-toolpop"); if (!tp) return null;
     if (k === "fmt" && !isMob()) {
       var lb = document.querySelector('#sk-tbar .sk-tool[data-tool="line"]'); if (!lb || !lb.getClientRects().length) return null;
