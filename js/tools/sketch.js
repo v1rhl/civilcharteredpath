@@ -77,17 +77,18 @@
     brk: '<path d="M2 12h7l1.5-5 3 10 1.5-5h7"/>',
     cloud: '<path d="M6 8a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 0 4a2 2 0 0 1 0 4a2 2 0 0 1-4 0a2 2 0 0 1-4 0a2 2 0 0 1-4 0a2 2 0 0 1 0-4a2 2 0 0 1 0-4z"/>',
     slope: '<path d="M3 6h18"/><path d="M4 6v12M8 6v5M12 6v12M16 6v5M20 6v12"/>',
-    wl: '<path d="M7 5h10l-5 7z"/><path d="M5 15h14M8 18h8M10.5 21h3"/>'
+    wl: '<path d="M7 5h10l-5 7z"/><path d="M5 15h14M8 18h8M10.5 21h3"/>',
+    xhair: '<path d="M12 3v7M12 14v7M3 12h7M14 12h7"/><circle cx="12" cy="12" r="1"/>'
   };
   var TOOLS = {
     free: [["select", "Select"], ["pen", "Pen"], ["eraser", "Eraser"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["dim", "Dimension"]],
     struct: [["select", "Select"], ["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"], ["dim", "Dimension"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["eraser", "Eraser"]],
     kit: [["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"]], /* beam and frame diagram kit, a group in All tools */
-    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
+    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["xhair", "Crosshair"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
   var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
-    ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
+    ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "xhair", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
     pen: "Draw freehand. Ctrl+Z undoes the last stroke.",
@@ -116,7 +117,7 @@
     north: "Click to place a north arrow. Drag its round handle to turn it to any angle, or type the angle below.",
     brk: "Drag where the break line should run; the zigzag goes in the middle.",
     cloud: "Drag a box round the change to draw a revision cloud.",
-    slope: "Drag along the top of the slope. The ticks point down the slope; Flip side if they're the wrong way.",
+    slope: "Click an existing line, polyline, curve or shape to run the slope marker along it, or drag a straight one along the top of the slope. The ticks point down the slope; Flip side if they're the wrong way.",
     xform: "Click or box-select items, then drag them to move, or drag a corner handle to resize them all together (Shift to stretch). Works on typical details and groups too.",
     window: "Drag a box for a new viewport on the sheet, such as a cross-section or detail, at its own scale with its own scale bar. Dimensions and areas inside it are measured at that scale.",
     inset: "Drag a box round the part of the drawing or map to enlarge. A detail window at a larger scale is added: move it with Select, resize it from its square handle, and drag its round handle to change what it shows.",
@@ -124,7 +125,8 @@
     contour: "Draw a contour by hand: click points along it, then press Enter or double-click to finish. Each one gets its level, labelled on the line. Right-click the tool to set the level of the next one and the step between them.",
     legend: "Open the legend editor: the line types and hatches on the drawing, to put in the legend with your own words.",
     image: "Add a picture or screenshot to the drawing. You can also paste a screenshot straight in with Ctrl+V.",
-    wl: "Click on the water line to place a water level marker, then type the level below."
+    wl: "Click on the water line to place a water level marker, then type the level below.",
+    xhair: "Click to place a crosshair: a + or an × to mark a point. Choose which in its options."
   };
 
   function $(id) { return document.getElementById(id); }
@@ -217,6 +219,9 @@
     return G;
   }
   function segPts(it) { return [{ x: it.x1, y: it.y1 }, { x: it.x2, y: it.y2 }]; }
+  /* A slope marker can follow an alignment (pts) instead of a straight line (x1..y2). */
+  function isSeg(t) { return !!isSeg(t) && !(t.type === "slope" && t.pts); }
+  function isPts(t) { return !!isPts(t) || (t.type === "slope" && !!t.pts); }
   function norm(it) { var dx = it.x2 - it.x1, dy = it.y2 - it.y1, L = Math.hypot(dx, dy) || 1; return { dx: dx / L, dy: dy / L, nx: dy / L, ny: -dx / L, L: L }; }
   /* ---------- Snapping ----------
      Grid plus object snaps. Object snaps look only at items near the pointer, and the
@@ -232,8 +237,9 @@
       if (it.type === "circle") { circs.push({ c: { x: it.x1, y: it.y1 }, r: Math.hypot(it.x2 - it.x1, it.y2 - it.y1), id: it.id }); return; }
       if (it.type === "rect") { var o = outlineOf(it); for (var i = 0; i < 4; i++) add(o[i], o[i + 1]); pts.push({ x: (it.x1 + it.x2) / 2, y: (it.y1 + it.y2) / 2, k: "cen" }); return; }
       if (it.type === "poly" || (it.type === "hatch" && !it.seed)) { var q = it.pts.concat([it.pts[0]]); for (var j = 0; j < q.length - 1; j++) add(q[j], q[j + 1]); return; }
+      if (it.type === "slope" && it.pts) { for (var js = 0; js < it.pts.length - 1; js++) add(it.pts[js], it.pts[js + 1]); return; }
       if (it.type === "stroke") { pts.push({ x: it.pts[0][0], y: it.pts[0][1], k: "end" }, { x: it.pts[it.pts.length - 1][0], y: it.pts[it.pts.length - 1][1], k: "end" }); return; }
-      if (SEG[it.type]) { if (it.type !== "cloud") add([it.x1, it.y1], [it.x2, it.y2]); return; }
+      if (isSeg(it)) { if (it.type !== "cloud") add([it.x1, it.y1], [it.x2, it.y2]); return; }
       if (it.x != null) pts.push({ x: it.x, y: it.y, k: "end" });
     });
     return { segs: segs, circs: circs, pts: pts };
@@ -419,17 +425,17 @@
   function attPt(a, fx, fy) {
     var t = a && byId(a.id);
     if (t) {
-      if (SEG[t.type]) { if (a.s == null) return { x: t.x1 + (t.x2 - t.x1) * a.t, y: t.y1 + (t.y2 - t.y1) * a.t }; var nq = norm(t); return { x: t.x1 + (nq.dx * a.t + nq.nx * a.s) * nq.L, y: t.y1 + (nq.dy * a.t + nq.ny * a.s) * nq.L }; }
-      if (PTS[t.type] && t.pts.length) return { x: t.pts[0][0] + a.dx, y: t.pts[0][1] + a.dy };
+      if (isSeg(t)) { if (a.s == null) return { x: t.x1 + (t.x2 - t.x1) * a.t, y: t.y1 + (t.y2 - t.y1) * a.t }; var nq = norm(t); return { x: t.x1 + (nq.dx * a.t + nq.nx * a.s) * nq.L, y: t.y1 + (nq.dy * a.t + nq.ny * a.s) * nq.L }; }
+      if (isPts(t) && t.pts.length) return { x: t.pts[0][0] + a.dx, y: t.pts[0][1] + a.dy };
       if ("x" in t) return { x: t.x + a.dx, y: t.y + a.dy };
     }
     return { x: fx, y: fy };
   }
   function makeAttach(t, p, exact) {
     if (!t || t.type === "leader") return null;
-    if (exact && SEG[t.type]) { var nE = norm(t); if (nE.L > 0) return { id: t.id, t: ((p.x - t.x1) * nE.dx + (p.y - t.y1) * nE.dy) / nE.L, s: ((p.x - t.x1) * nE.nx + (p.y - t.y1) * nE.ny) / nE.L }; } /* keeps the exact point, moving and scaling with the item */
-    if (SEG[t.type]) { var n = norm(t), tt = ((p.x - t.x1) * n.dx + (p.y - t.y1) * n.dy) / n.L; return { id: t.id, t: Math.max(0, Math.min(1, tt)) }; }
-    if (PTS[t.type]) return { id: t.id, dx: p.x - t.pts[0][0], dy: p.y - t.pts[0][1] };
+    if (exact && isSeg(t)) { var nE = norm(t); if (nE.L > 0) return { id: t.id, t: ((p.x - t.x1) * nE.dx + (p.y - t.y1) * nE.dy) / nE.L, s: ((p.x - t.x1) * nE.nx + (p.y - t.y1) * nE.ny) / nE.L }; } /* keeps the exact point, moving and scaling with the item */
+    if (isSeg(t)) { var n = norm(t), tt = ((p.x - t.x1) * n.dx + (p.y - t.y1) * n.dy) / n.L; return { id: t.id, t: Math.max(0, Math.min(1, tt)) }; }
+    if (isPts(t)) return { id: t.id, dx: p.x - t.pts[0][0], dy: p.y - t.pts[0][1] };
     return { id: t.id, dx: p.x - t.x, dy: p.y - t.y };
   }
   function syncLeaders() { doc().items.forEach(function (it) {
@@ -447,6 +453,29 @@
     lines.forEach(function (l) { w = Math.max(w, tw(l, sz)); });
     var W = Math.max(w, 20) + 18, Hh = lines.length * sz * 1.3 + 12;
     return { x: it.bx - W / 2, y: it.by - Hh / 2, w: W, h: Hh, lines: lines, sz: sz };
+  }
+
+  /* A slope marker along an alignment: the top line follows it, with long and short ticks every 12 units
+     square to the line at that point. side picks which side the ticks hang. */
+  function slopeAlong(it, c) {
+    var P = it.pts, sd = it.side === -1 ? -1 : 1, sc = it.s || 1, step = 12 * sc, o = '<path d="' + opath(P) + '" fill="none" stroke="' + c + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>', acc = 0, next = 0, n = 0;
+    for (var i = 1; i < P.length; i++) {
+      var ax = P[i - 1][0], ay = P[i - 1][1], dx = P[i][0] - ax, dy = P[i][1] - ay, L = Math.hypot(dx, dy); if (!L) continue;
+      var ux = dx / L, uy = dy / L, nx = uy * sd, ny = -ux * sd;
+      while (next <= acc + L + 1e-6) { var t = next - acc, x = ax + ux * t, y = ay + uy * t, tl = (n % 2 ? 14 : 36) * sc; o += ln(x, y, x + nx * tl, y + ny * tl, c, 1.1); n++; next += step; }
+      acc += L;
+    }
+    return o;
+  }
+  /* The points of a line, shape or curve on the sheet, for a slope marker to follow. */
+  function alignPts(it) {
+    if (/^(line|member|arrow)$/.test(it.type)) return [[it.x1, it.y1], [it.x2, it.y2]];
+    if (it.type === "rect" || it.type === "circle") return outlineOf(it).map(function (q) { return [r1(q[0]), r1(q[1])]; });
+    if (it.type !== "poly" && it.type !== "stroke") return null;
+    var el = gContent.querySelector('[data-id="' + it.id + '"] .v path'), out = [];
+    if (el && el.getTotalLength) { var L = el.getTotalLength(), n = Math.min(800, Math.max(2, Math.ceil(L / 4))); for (var k = 0; k <= n; k++) { var q = el.getPointAtLength(L * k / n); out.push([r1(q.x), r1(q.y)]); } }
+    else out = it.type === "poly" && !it.open ? it.pts.concat([it.pts[0]]) : it.pts.slice();
+    return out.length > 1 ? out : null;
   }
 
   /* ---------- Items ---------- */
@@ -509,6 +538,7 @@
         var bn = norm(it), bz = it.s || 1, mx2 = (it.x1 + it.x2) / 2, my2 = (it.y1 + it.y2) / 2, zz = [[it.x1 - bn.dx * 8, it.y1 - bn.dy * 8], [mx2 - bn.dx * 9 * bz, my2 - bn.dy * 9 * bz], [mx2 - bn.dx * 4 * bz + bn.nx * 16 * bz, my2 - bn.dy * 4 * bz + bn.ny * 16 * bz], [mx2 + bn.dx * 4 * bz - bn.nx * 16 * bz, my2 + bn.dy * 4 * bz - bn.ny * 16 * bz], [mx2 + bn.dx * 9 * bz, my2 + bn.dy * 9 * bz], [it.x2 + bn.dx * 8, it.y2 + bn.dy * 8]];
         return '<path d="M' + zz.map(function (q) { return r1(q[0]) + " " + r1(q[1]); }).join("L") + '" fill="none" stroke="' + c + '" stroke-width="' + (it.w || 1.5) + '" stroke-linejoin="round"/>';
       case "slope":
+        if (it.pts) return slopeAlong(it, c);
         var sn = norm(it), sd2 = it.side === -1 ? -1 : 1, sc2 = it.s || 1, step = 12 * sc2, cnt2 = Math.floor(sn.L / step), sl = ln(it.x1, it.y1, it.x2, it.y2, c, 1.8);
         for (i = 0; i <= cnt2; i++) { var tx2 = it.x1 + sn.dx * step * i, ty2 = it.y1 + sn.dy * step * i, tl = (i % 2 ? 14 : 36) * sc2; sl += ln(tx2, ty2, tx2 + sn.nx * sd2 * tl, ty2 + sn.ny * sd2 * tl, c, 1.1); }
         return sl;
@@ -527,6 +557,9 @@
       case "clab": /* a contour level placed by hand: along the line, on a white mask so the line breaks round it */
         var cz = it.fs || 11, ct2 = fmtLev(it.lev), cw = tw(ct2, cz) + 6;
         return '<g transform="rotate(' + r1(it.ang || 0) + " " + r1(it.x) + " " + r1(it.y) + ')"><rect x="' + r1(it.x - cw / 2) + '" y="' + r1(it.y - cz * 0.6) + '" width="' + r1(cw) + '" height="' + r1(cz * 1.2) + '" fill="#fff"/>' + txt(it.x, it.y + cz * 0.35, ct2, c, cz, "middle") + "</g>";
+      case "xhair": /* a point marker: + or ×, with a small gap at the centre so the point itself stays visible */
+        var xs = it.s || 1;
+        return '<g transform="translate(' + it.x + " " + it.y + ") rotate(" + (it.kind === "x" ? 45 : 0) + ") scale(" + xs + ')" stroke="' + c + '" stroke-width="' + r1((it.w || 1.6) / xs) + '" stroke-linecap="round" fill="none"><path d="M0 -14V-3M0 3V14M-14 0H-3M3 0H14"/><rect x="-14" y="-14" width="28" height="28" stroke="none" fill="transparent"/></g>';
       case "wl":
         var ws = it.s || 1;
         o = '<g transform="translate(' + it.x + " " + it.y + ") scale(" + ws + ')" stroke="' + c + '" fill="none" stroke-linecap="round"><path d="M-9 -15H9L0 0Z" stroke-width="1.6" stroke-linejoin="round"/><path d="M-12 5H12M-7 10H7M-3 15H3" stroke-width="1.6"/></g>';
@@ -735,7 +768,7 @@
       case "circle": return '<circle cx="' + it.x1 + '" cy="' + it.y1 + '" r="' + r1(Math.hypot(it.x2 - it.x1, it.y2 - it.y1)) + '" ' + T + Math.max(w, (it.w || 2) + 8) + '"/>';
       case "fig": var fe = FIGE[it.kind || "person"] || [1, 1], fw = fromM(fe[0]), fh = fromM(fe[1]); return '<rect x="' + r1(it.x - fw / 2 + fromM(fe[2] || 0)) + '" y="' + r1(it.y - fh / 2 - fromM(fe[3] || 0)) + '" width="' + r1(Math.max(fw, 14 * k)) + '" height="' + r1(Math.max(fh, 14 * k)) + '" fill="transparent" pointer-events="all"/>';
       case "poly": return '<path d="' + ppath(it) + '" ' + T + Math.max(w, (it.w || 2) + 8) + '"/>';
-      case "slope": var sn = norm(it), sd = it.side === -1 ? -1 : 1, hl = 36 * (it.s || 1); return '<path d="M' + it.x1 + " " + it.y1 + "L" + it.x2 + " " + it.y2 + "L" + r1(it.x2 + sn.nx * sd * hl) + " " + r1(it.y2 + sn.ny * sd * hl) + "L" + r1(it.x1 + sn.nx * sd * hl) + " " + r1(it.y1 + sn.ny * sd * hl) + 'Z" fill="transparent" pointer-events="all"/>';
+      case "slope": if (it.pts) return '<path d="' + opath(it.pts) + '" ' + T + Math.max(w, 24 * (it.s || 1)) + '"/>'; var sn = norm(it), sd = it.side === -1 ? -1 : 1, hl = 36 * (it.s || 1); return '<path d="M' + it.x1 + " " + it.y1 + "L" + it.x2 + " " + it.y2 + "L" + r1(it.x2 + sn.nx * sd * hl) + " " + r1(it.y2 + sn.ny * sd * hl) + "L" + r1(it.x1 + sn.nx * sd * hl) + " " + r1(it.y1 + sn.ny * sd * hl) + 'Z" fill="transparent" pointer-events="all"/>';
       case "arrow": case "section": case "brk":
       case "line": case "member": return '<line x1="' + it.x1 + '" y1="' + it.y1 + '" x2="' + it.x2 + '" y2="' + it.y2 + '" ' + T + Math.max(w, (it.w || 2) + 8) + '"/>';
       case "adim": return '<path d="' + opath([it.pts[1], it.pts[0], it.pts[2]]) + '" ' + T + w + '"/>';
@@ -813,7 +846,7 @@
     if (n.type === "image" || n.type === "inset") { n.w = r1(n.w * fx); n.h = r1(n.h * fy); }
     /* text keeps its size: set it in the item's options, not by stretching */
     if (n.type === "veg") n.r = r1((n.r || 40) * m);
-    else if (n.s != null || /^(north|wl|slope)$/.test(n.type)) n.s = r1((n.s || 1) * m * 100) / 100;
+    else if (n.s != null || /^(north|wl|slope|xhair)$/.test(n.type)) n.s = r1((n.s || 1) * m * 100) / 100;
     if (n.type === "dim" && n.o != null) n.o = r1(n.o * m);
     return n;
   }
@@ -989,7 +1022,7 @@
       '<div class="sk-lp-lab">Base map</div>' +
       '<div class="sk-bcards" role="radiogroup" aria-label="Base map">' + BMC.map(function (b) { return '<button type="button" class="sk-bcard" role="radio" aria-checked="false" data-bm="' + b[0] + '" title="' + b[2] + '">' + b[3] + "<span>" + b[1] + "</span></button>"; }).join("") + "</div>" +
       '<span hidden><input type="checkbox" id="sk-maposm" checked><select id="sk-mapbase" aria-label="Base map"><option value="osm">OpenStreetMap</option><option value="sat">Satellite (Esri World Imagery)</option></select></span>' +
-      '<div class="sk-lp-row sk-lp-baserow" id="sk-lp-baserow"><span class="sk-lp-k">Fade</span><input type="range" id="sk-mapop" min="0.15" max="1" step="0.05" value="0.55" aria-label="Base map fade"><label class="sk-check" title="Show the base map in grey, so the drawing stands out"><input type="checkbox" id="sk-mapgrey" checked> Greyscale</label></div>' +
+      '<div class="sk-lp-row sk-lp-baserow" id="sk-lp-baserow"><span class="sk-lp-k">Fade</span><input type="range" id="sk-mapop" min="0.15" max="1" step="0.05" value="0.55" aria-label="Base map fade"><label class="sk-check" title="Show the base map in grey, so the drawing stands out"><input type="checkbox" id="sk-mapgrey" checked> Greyscale</label><label class="sk-check" id="sk-maprl-l" title="Road names and roads over the satellite picture (Esri World Transportation)" hidden><input type="checkbox" id="sk-maprl" checked> Road names</label></div>' +
       '<div class="sk-lp-lab">Terrain (LiDAR)<span class="sk-lp-acts"><button type="button" class="sk-lp-link" id="sk-mapea" title="Fetch the EA 1 m LiDAR DTM for the map area (England only)">Fetch EA LiDAR</button><button type="button" class="sk-lp-link" id="sk-mapfile-b" title="Load a terrain grid you have downloaded (.asc or GeoTIFF in British National Grid), e.g. from the EA survey portal">Load file</button><input type="file" id="sk-mapfile" accept=".asc,.txt,.tif,.tiff" hidden></span></div><div class="sk-lp-tmsg" id="sk-lp-tmsg" role="status" hidden></div>' +
       lpItem("sk-mapcont", true, "Contours", "sk-lp-csub", '<input type="range" id="sk-mapcop" min="0.15" max="1" step="0.05" value="1" aria-label="Contours fade">', "sk-lp-cset", "Contour settings") +
       '<div class="sk-lp-set" id="sk-lp-cset" hidden><div class="sk-lp-row"><span class="sk-lp-k">Every</span><select id="sk-mapiv" aria-label="Contour interval">' + [0.1, 0.25, 0.5, 1, 2, 5, 10].map(function (v) { return '<option value="' + v + '"' + (v === 0.5 ? " selected" : "") + ">" + v + " m</option>"; }).join("") + '</select><label class="sk-check" title="Height labels on the contours, each on a white mask"><input type="checkbox" id="sk-mapclab" checked> Labels</label></div><div class="sk-ivprev" id="sk-ivprev" hidden></div></div>' +
@@ -1009,7 +1042,7 @@
       '<p id="sk-mlmsg" class="sk-mlmsg" role="status" hidden></p>' +
       '<div hidden><label class="sk-check"><input type="checkbox" id="sk-mapleg"> Legend for the layers</label><select id="sk-maplegpos" aria-label="Legend position"><option value="br">bottom right</option><option value="bl">bottom left</option><option value="tr">top right</option><option value="tl">top left</option></select></div>' + /* the Legend button covers this now */
       '<div class="sk-lp-foot"><span>Placing the map sends its location to the services listed.</span><button type="button" class="sk-lp-link" data-lpx="sk-lp-srcs" aria-expanded="false" aria-controls="sk-lp-srcs">Sources and licences</button></div>' +
-      '<div class="sk-lp-set small" id="sk-lp-srcs" hidden><p class="small">Grid north up, centred on the drawing frame (or the map area you draw) at the drawing scale. Map tiles come from OpenStreetMap (or Esri World Imagery for satellite), terrain from the Environment Agency, postcodes from postcodes.io, geology and rock unit names from BGS, designations from Natural England, OS rivers and roads from Esri UK (ArcGIS Living Atlas) and the flood layers from the Environment Agency, so the location is sent to them. Layers you add from a link are fetched from the service that link points to. <strong>EA LiDAR covers England only.</strong> Files you load stay in this browser. Contours, designations, geology and flood layers are indicative: check them against the source before relying on them. © OpenStreetMap contributors (ODbL). LiDAR © Environment Agency, OGL. Contains Natural England data © Natural England, OGL. Contains British Geological Survey materials © UKRI, OGL. Flood data © Environment Agency copyright and/or database right 2025, OGL. Contains OS data © Crown copyright and database right, OGL.</p></div>' +
+      '<div class="sk-lp-set small" id="sk-lp-srcs" hidden><p class="small">Grid north up, centred on the drawing frame (or the map area you draw) at the drawing scale. Map tiles come from OpenStreetMap (or Esri World Imagery for satellite, with road names from Esri World Transportation), terrain from the Environment Agency, postcodes from postcodes.io, geology and rock unit names from BGS, designations from Natural England, OS rivers and roads from Esri UK (ArcGIS Living Atlas) and the flood layers from the Environment Agency, so the location is sent to them. Layers you add from a link are fetched from the service that link points to. <strong>EA LiDAR covers England only.</strong> Files you load stay in this browser. Contours, designations, geology and flood layers are indicative: check them against the source before relying on them. © OpenStreetMap contributors (ODbL). LiDAR © Environment Agency, OGL. Contains Natural England data © Natural England, OGL. Contains British Geological Survey materials © UKRI, OGL. Flood data © Environment Agency copyright and/or database right 2025, OGL. Contains OS data © Crown copyright and database right, OGL.</p></div>' +
     "</div>" +
     "</div>" +
     '<div class="sk-tabs" id="sk-tabs" role="tablist" aria-label="Sheets"></div>' +
@@ -1101,7 +1134,7 @@
   function tbSet(key, v) { var d = doc(), m = /^r\.(\d+)\.(\w+)$/.exec(key); if (m) { d.revs = d.revs || []; while (d.revs.length <= +m[1]) d.revs.push({ rev: "", date: "", desc: "", by: "" }); d.revs[+m[1]][m[2]] = v; } else d.tb[key] = v; }
   /* Scale bar: a round length of about 60 to 100 mm on paper, in alternate black and white blocks. */
   function scaleBar(G, d) { return sbarAt(G.inner.x + 10, G.inner.y + G.inner.h - 12, d.dscale, 320, " at " + (d.paper || "A4"), true, credOnBar(d) ? mapAttr(d.map) : ""); } /* always on a white box, so it reads over a map, set flush into the bottom-left corner of the frame */
-  function mapAttr(m) { return [m.osm !== false ? (m.base === "sat" ? "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community" : "Map © OpenStreetMap contributors") : "", m.cont !== false && m.c ? "Contours " + m.c.iv + " m from " + (m.c.src || "EA LiDAR DTM © Environment Agency (OGL)") + ", indicative" : "", m.hsOn && m.hs ? "Hillshade from " + (m.hs.src || "EA LiDAR DTM © Environment Agency (OGL)") : ""].concat(layerAttr(m)).filter(Boolean).join(" · "); }
+  function mapAttr(m) { return [m.osm !== false ? (m.base === "sat" ? "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community" + (m.rlab !== false ? "; road names © Esri and its data partners" : "") : "Map © OpenStreetMap contributors") : "", m.cont !== false && m.c ? "Contours " + m.c.iv + " m from " + (m.c.src || "EA LiDAR DTM © Environment Agency (OGL)") + ", indicative" : "", m.hsOn && m.hs ? "Hillshade from " + (m.hs.src || "EA LiDAR DTM © Environment Agency (OGL)") : ""].concat(layerAttr(m)).filter(Boolean).join(" · "); }
   function credOnBar(d) { var m = d.map; return !!(m && m.show !== false && !m.box && d.dscale && d.sbar !== false && mapAttr(m)); }
   function sbarAt(x0, y0, N, maxW, extra, mask, cred) {
     var mPerU = N / 4000, target = maxW * mPerU, p10 = Math.pow(10, Math.floor(Math.log10(target))), L = [1, 2, 5, 10].map(function (x) { return x * p10; }).filter(function (x) { return x <= target * 1.25; }).pop() || p10;
@@ -1449,7 +1482,7 @@
     var uk = d.under.map(function (im) { return im.id + im.src.length; }).join() + d.showUnder;
     if (uk !== underKey) { gUnder.innerHTML = d.showUnder ? underStr() : ""; underKey = uk; } else d.under.forEach(updImg);
     gUnder.style.pointerEvents = d.lockUnder ? "none" : "";
-    var mk = mapKey(); if (mk !== mapKeyV) { legBox.map = null; $("sk-mapg").innerHTML = mapStr(false); mapKeyV = mk; if (d.map && d.map.leg && !mapPanning) updateBgsLegend(); }
+    var mk = mapKey(); if (mk !== mapKeyV) { legBox.map = null; $("sk-mapg").innerHTML = mapStr(false); mapKeyV = mk; if (d.map && legWant(d.map) && !mapPanning) updateBgsLegend(); }
     gGrid.innerHTML = d.grid ? gridStr() : "";
     renderContent();
     gFrame.innerHTML = frameStr(false);
@@ -1586,7 +1619,7 @@
         if (bb && !doc().lockDraw) { var lgr1 = Math.max(10 * k, 8), lgo1 = p + lgr1 + 3 * Math.max(k, 1); o += lockGrip(bb.x + bb.width + lgo1, bb.y - lgo1, lgr1, !!it.lock); }
         if (!locked(it)) {
           if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
-          if (SEG[it.type]) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
+          if (isSeg(it)) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
           if (it.type === "poly" && it.arc && it.pts.length >= 3) [0, (it.pts.length - 1) / 2 | 0, it.pts.length - 1].forEach(function (i) { o += hnd("v" + i, it.pts[i][0], it.pts[i][1]); }); /* an arc: its two ends and its middle */
           else if ((it.type === "hatch" && !it.seed) || it.type === "poly") it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]); });
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
@@ -1914,7 +1947,7 @@
     }
     if (!it) { p.innerHTML = ""; return; }
     updateCtx();
-    var NAMES = { inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level", stroke: "Pen stroke", line: "Line", member: "Member", support: "Support", pload: "Point load", udl: "Distributed load", moment: "Moment", dim: "Dimension", text: "Text", leader: "Leader note", hatch: "Hatched area" };
+    var NAMES = { inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", xhair: "Crosshair", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level", stroke: "Pen stroke", line: "Line", member: "Member", support: "Support", pload: "Point load", udl: "Distributed load", moment: "Moment", dim: "Dimension", text: "Text", leader: "Leader note", hatch: "Hatched area" };
     var h = '<span class="sk-lab">' + itemName(it) + "</span>";
     if (it.type === "poly" && it.arc) { var AF = arcOf(it); if (AF) h += '<label class="sk-check" title="Type a radius: the arc keeps its two ends and bends to suit">Radius <input type="number" id="skp-arcr" step="any" min="0" style="width:6.5em" value="' + (measured() ? r3(toM(AF.r)) : Math.round(AF.r * 10) / 10) + '"> ' + (measured() ? "m" : "units") + '</label><span class="small">' + Math.round(Math.abs(AF.sw) * 180 / Math.PI) + "°, " + (measured() ? fmtM(toM(AF.r * Math.abs(AF.sw))) + " long" : "") + "</span>"; }
     if (locked(it)) {
@@ -1933,7 +1966,8 @@
     if (it.type === "section" || it.type === "wl") h += '<input type="text" id="skp-label" spellcheck="true" lang="en-GB" value="' + esc(it.label || "") + '" aria-label="Label" style="width:' + (it.type === "wl" ? 11 : 4) + 'em">';
     if (it.type === "fig") h += '<select id="skp-fig" aria-label="Figure">' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "person") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check"><input type="checkbox" id="skp-flab"' + (it.lab !== false ? " checked" : "") + "> Label</label>";
     if (it.type === "veg") h += '<select id="skp-veg" aria-label="Planting type">' + VEG.map(function (x) { return '<option value="' + x[0] + '"' + ((it.kind || "tree") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><label class="sk-check">' + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? "Canopy diameter" : measured() ? "Spread" : "Size") + ' <input type="number" id="skp-vr" min="0.01" step="any" style="width:5.5em" value="' + (measured() ? r3(toM(2 * (it.r || 40))) : Math.round(2 * (it.r || 40) / 4)) + '"> ' + (measured() ? "m" : "mm") + "</label>" + (/^(tree|conifer|treel)$/.test(it.kind || "tree") ? '<label class="sk-check" title="Leave blank for a simple dot">Trunk diameter <input type="number" id="skp-vt" min="0" step="any" style="width:5em" value="' + (it.tr ? (measured() ? r3(toM(2 * it.tr)) : Math.round(2 * it.tr / 4)) : "") + '" placeholder="' + (measured() ? "m" : "mm") + '"> ' + (measured() ? "m" : "mm") + "</label>" : "");
-    if (/^(slope|north|wl|brk|section)$/.test(it.type)) { var sv = [0.5, 0.75, 1, 1.5, 2, 3], scur = it.s || 1; if (sv.indexOf(scur) < 0) sv = sv.concat([scur]).sort(function (a, b) { return a - b; }); h += '<label class="sk-check" title="' + (it.type === "brk" ? "Size of the zigzag. You can also drag its square grip." : it.type === "section" ? "Size of the arrows and end bars. You can also drag the square grip on the arrow tip." : "Size") + '">' + (it.type === "brk" ? "Zigzag" : "Size") + ' <select id="skp-s">' + sv.map(function (v) { return '<option value="' + v + '"' + (scur === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + "</select></label>"; }
+    if (it.type === "xhair") h += '<span class="sk-seg" role="group" aria-label="Crosshair shape"><button type="button" data-xk="plus" aria-pressed="' + (it.kind !== "x") + '" title="Upright cross">+</button><button type="button" data-xk="x" aria-pressed="' + (it.kind === "x") + '" title="Diagonal cross">×</button></span>';
+    if (/^(slope|north|wl|brk|section|xhair)$/.test(it.type)) { var sv = [0.5, 0.75, 1, 1.5, 2, 3], scur = it.s || 1; if (sv.indexOf(scur) < 0) sv = sv.concat([scur]).sort(function (a, b) { return a - b; }); h += '<label class="sk-check" title="' + (it.type === "brk" ? "Size of the zigzag. You can also drag its square grip." : it.type === "section" ? "Size of the arrows and end bars. You can also drag the square grip on the arrow tip." : "Size") + '">' + (it.type === "brk" ? "Zigzag" : "Size") + ' <select id="skp-s">' + sv.map(function (v) { return '<option value="' + v + '"' + (scur === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + "</select></label>"; }
     if (it.type === "section" || it.type === "slope") h += '<button type="button" class="sk-btn" data-act="flip">Flip side</button>';
     if (it.type === "leader" || it.type === "arrow") h += '<label class="sk-check">Arrowhead <select id="skp-ah">' + (it.type === "leader" ? [[0, "None"], [-1, "Dot"], [7, "Small"], [11, "Medium"], [16, "Large"]] : [[8, "Small"], [11, "Medium"], [16, "Large"], [22, "Extra large"]]).map(function (x) { var cur = it.ah == null ? (it.type === "leader" ? 11 : 11) : it.ah; return '<option value="' + x[0] + '"' + (cur === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>";
     if (it.type === "line" || (it.type === "poly" && it.open)) h += '<label class="sk-check"><input type="checkbox" id="skp-ml"' + (it.ml ? " checked" : "") + "> Show length</label>";
@@ -2046,6 +2080,7 @@
     if (op) { op.addEventListener("pointerdown", begin); op.addEventListener("focus", begin); op.addEventListener("input", function () { var im = imgById(sel.id); im.op = +op.value; updImg(im); }); op.addEventListener("change", commit); }
   }).observe(propsEl, { childList: true });
   propsEl.addEventListener("click", function (e) {
+    var xk = e.target.closest("[data-xk]"); if (xk && sel && sel.k === "item") { var xi = byId(sel.id); if (xi && xi.type === "xhair") { begin(); xi.kind = xk.dataset.xk; style.xk = xi.kind; commit(); renderAll(); renderProps(); } return; }
     var b = e.target.closest("[data-act]"); if (!b || !sel) return; var a = b.dataset.act;
     if (/^o-/.test(a)) { orderSel(a.slice(2)); return; }
     if (a === "mklabel") { var it0 = byId(sel.id); if (!it0) return; var ar = areaOf(it0), c0 = centroidOf(it0); var tl = addItem(base("text", { x: r1(c0.x - 30), y: r1(c0.y - 9), text: fmtArea(ar, scaleAt(c0.x, c0.y)), size: Math.max(style.fs, 12), mask: true })); selectItem(tl); return; }
@@ -2290,6 +2325,7 @@
     if (t === "veg") { var qv = snapPt(p, { free: true }); drag = { type: "veg0", start: qv, temp: base("veg", { kind: style.veg || "tree", x: r1(qv.x), y: r1(qv.y), r: style.vcan ? r1(measured() ? fromM(style.vcan) / 2 : style.vcan * 2) : 40, sd: String(Math.floor(Math.random() * 1e9)), c: style.c === COLORS[0][0] ? "#2e7d32" : style.c }) }; if (style.vcan) drag.fixed = true; if (style.vtr && /^(tree|conifer|treel)$/.test(drag.temp.kind)) drag.temp.tr = r1(measured() ? fromM(style.vtr) / 2 : style.vtr * 2); drag.temp.id = "vtmp"; renderLive(); return; }
     if (t === "fig") { var qf = snapPt(p, { free: true }); var fg = addItem(base("fig", style.flab === false ? { x: qf.x, y: qf.y, kind: style.fig || "personel", lab: false } : { x: qf.x, y: qf.y, kind: style.fig || "personel" })); selectAfterCreate(fg); if (!measured()) status("No drawing scale is set, so it's sized from the grid square (" + (doc().scale || 0.2) + " m). Set a scale in Page settings for true size."); return; }
     if (t === "clab") { var cf = nearContour(p); if (!cf) { status("Click on a contour line to label it there."); return; } selectAfterCreate(addItem(base("clab", { x: r1(cf.x), y: r1(cf.y), ang: r1(cf.ang), lev: cf.lev, c: cf.c, fs: style.fs && style.fs !== 14 ? style.fs : 11 }))); status("Labelled at " + fmtLev(cf.lev) + " m. Drag the label to move it along the contour."); return; }
+    if (t === "xhair") { var qx = snapPt(p), xh = addItem(base("xhair", { x: qx.x, y: qx.y, s: 1, w: Math.min(style.w || 1.6, 3), kind: style.xk === "x" ? "x" : "plus" })); selectAfterCreate(xh); begin(); drag = { type: "move", orig: clone(xh), start: p }; return; }
     if (t === "north" || t === "wl") { var qn = snapPt(p, { free: t === "wl" ? false : true }); var sn = addItem(base(t, t === "north" ? { x: qn.x, y: qn.y, rot: doc().map && doc().map.rot ? (doc().map.rot + 360) % 360 : 0, s: 1 } : { x: qn.x, y: qn.y, s: 1, label: "WL ___ m AOD" })); selectAfterCreate(sn); if (t === "wl") setTimeout(function () { var el = $("skp-label"); if (el) { el.focus({ preventScroll: true }); el.select(); } }, 0); else { begin(); drag = { type: "move", orig: clone(sn), start: p }; } return; }
     if (DRAG2[t]) {
       var a = snapPt(p), ex = { x1: a.x, y1: a.y, x2: a.x, y2: a.y };
@@ -2297,7 +2333,7 @@
       if (t === "line" && style.ml) ex.ml = true;
       if (t === "udl") ex.label = "10 kN/m";
       if (t === "section") ex.label = nextSectionLetter();
-      drag = { type: "seg", temp: base(t, ex), a: a }; renderLive(); return;
+      drag = { type: "seg", temp: base(t, ex), a: a }; if (t === "slope") { var al = itemAtPt(p); if (al && al.type !== "slope" && !locked(al)) drag.align = al.id; } renderLive(); return;
     }
     if (t === "pin" || t === "roller" || t === "fixed") { var q = snapPt(p); var s = addItem(base("support", { kind: t, x: q.x, y: q.y, rot: t === "fixed" ? 90 : 0 })); selectAfterCreate(s); begin(); drag = { type: "move", orig: clone(s), start: p }; return; }
     if (t === "pload" || t === "moment") { var q2 = snapPt(p); var s2 = addItem(base(t, t === "pload" ? { x: q2.x, y: q2.y, ang: 90, label: "20 kN" } : { x: q2.x, y: q2.y, dir: "cw", label: "15 kNm" })); selectAfterCreate(s2); begin(); drag = { type: "move", orig: clone(s2), start: p }; return; }
@@ -2308,7 +2344,7 @@
       drag = { type: "leader", temp: ld, start: p }; renderLive(); return;
     }
   });
-  var SNAP_TOOLS = { curve: 1, line: 1, arrow: 1, rect: 1, circle: 1, poly: 1, member: 1, dim: 1, udl: 1, section: 1, brk: 1, slope: 1, cloud: 1, pin: 1, roller: 1, fixed: 1, pload: 1, moment: 1, wl: 1, hatch: 1, leader: 1 };
+  var SNAP_TOOLS = { curve: 1, line: 1, arrow: 1, rect: 1, circle: 1, poly: 1, member: 1, dim: 1, udl: 1, section: 1, brk: 1, slope: 1, cloud: 1, pin: 1, roller: 1, fixed: 1, pload: 1, moment: 1, wl: 1, xhair: 1, hatch: 1, leader: 1 };
   /* while drawing to scale, the status line reads out the true length */
   function lenStatus(a, b, type) {
     if (pend && pend.arc && pend.pts.length === 2) { var Fa = arcFit(pend.pts[0], [b.x, b.y], pend.pts[1]); if (Fa) status("Arc radius " + (measured() ? fmtM(toM(Fa.r)) : Math.round(Fa.r) + " units") + ", length " + (measured() ? fmtM(toM(Fa.r * Math.abs(Fa.sw))) : Math.round(Fa.r * Math.abs(Fa.sw))) + ", " + Math.round(Math.abs(Fa.sw) * 180 / Math.PI) + "°. Click to set it."); return; }
@@ -2441,7 +2477,13 @@
       case "mapbox": gLive.innerHTML = ""; if (d.cur && Math.abs(d.cur.x - d.start.x) > 20 && Math.abs(d.cur.y - d.start.y) > 20) { doc().map.box = [r1(d.start.x), r1(d.start.y), r1(d.cur.x), r1(d.cur.y)]; persist(); renderAll(); afterMapMove(); } setMapMode("box"); return;
       case "marquee": gLive.innerHTML = ""; if (d.cur && Math.abs(d.cur.x - d.start.x) + Math.abs(d.cur.y - d.start.y) > 4) setSel(d.base.concat(inBox(d.start, d.cur))); else if (!d.add) setSel([]); return;
       case "veg0": var vt = d.temp; drag = null; delete vt.id; var vit = base("veg", {}); for (var vq in vt) vit[vq] = vt[vq]; renderLive(); selectAfterCreate(addItem(vit)); return;
-      case "seg": renderLive(); if (Math.hypot(d.temp.x2 - d.temp.x1, d.temp.y2 - d.temp.y1) < 6) return; var it = addItem(d.temp); if (it.type !== "line") selectAfterCreate(it); else backToSelect(); if (it.type === "udl" || it.type === "dim") setTimeout(function () { var el = $("skp-label"); if (el) el.focus({ preventScroll: true }); }, 0); return;
+      case "seg": renderLive();
+        if (d.align && Math.hypot(d.temp.x2 - d.temp.x1, d.temp.y2 - d.temp.y1) < 6) { /* a click on a line or shape: the slope marker follows it */
+          var alI = byId(d.align), alP = alI && alignPts(alI); gLive.innerHTML = "";
+          if (!alP) { status("A slope marker can follow a line, polyline, curve, arc, rectangle or circle. Click one of those, or drag to draw a straight one."); return; }
+          selectAfterCreate(addItem(base("slope", { pts: alP, s: 1, side: 1 }))); status("Slope marker along the " + itemName(alI).toLowerCase() + ". Use Flip side if the ticks hang the wrong way."); return;
+        }
+        if (Math.hypot(d.temp.x2 - d.temp.x1, d.temp.y2 - d.temp.y1) < 6) return; var it = addItem(d.temp); if (it.type !== "line") selectAfterCreate(it); else backToSelect(); if (it.type === "udl" || it.type === "dim") setTimeout(function () { var el = $("skp-label"); if (el) el.focus({ preventScroll: true }); }, 0); return;
       case "hatch0":
         if (hatchBy === "pick") { pickHatch(d.raw || d.start); return; }
         pend = { pts: [[d.start.x, d.start.y]], cur: d.start }; renderLive(); return;
@@ -2786,7 +2828,7 @@
   function rotS(F, x, y, sg) { var a = (sg || 1) * F.rot * Math.PI / 180, c = Math.cos(a), s2 = Math.sin(a), dx = x - F.cx, dy = y - F.cy; return { x: F.cx + dx * c - dy * s2, y: F.cy + dx * s2 + dy * c }; }
   function unrotS(F, x, y) { return rotS(F, x, y, -1); }
   function rotBox(F, I) { if (!F.rot) return I; var cs = [[I.x, I.y], [I.x + I.w, I.y], [I.x, I.y + I.h], [I.x + I.w, I.y + I.h]].map(function (q) { return unrotS(F, q[0], q[1]); }), x0 = Math.min.apply(null, cs.map(function (q) { return q.x; })), x1 = Math.max.apply(null, cs.map(function (q) { return q.x; })), y0 = Math.min.apply(null, cs.map(function (q) { return q.y; })), y1 = Math.max.apply(null, cs.map(function (q) { return q.y; })); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
-  function mapKey() { var d = doc(), m = d.map; return m ? [m.e, m.n, m.rot || 0, d.dscale, d.paper, d.orient, d.tbs, m.show, m.osm, m.base, m.cont, m.op, m.cop, m.clab, m.grey, m.box, m.c ? m.c.lines.length + ":" + m.c.iv + ":" + m.c.oe : "", JSON.stringify(m.on || {}), Object.keys(m.L || {}).map(function (k2) { return k2 + (m.L[k2].f || []).length; }).join(), m.leg, m.legpos, legVer, JSON.stringify(d.legItems || []), m.flow, m.fl ? m.fl.lines.length + ":" + m.fl.oe + ":" + m.fl.on : "", m.hsOn, m.hsUnder, m.hop, m.hs ? m.hs.x0 + ":" + m.hs.yt + ":" + m.hs.w : ""].join("|") : ""; }
+  function mapKey() { var d = doc(), m = d.map; return m ? [m.e, m.n, m.rot || 0, m.legOff, d.dscale, d.paper, d.orient, d.tbs, m.show, m.osm, m.base, m.rlab, m.cont, m.op, m.cop, m.clab, m.grey, m.box, m.c ? m.c.lines.length + ":" + m.c.iv + ":" + m.c.oe : "", JSON.stringify(m.on || {}), Object.keys(m.L || {}).map(function (k2) { return k2 + (m.L[k2].f || []).length; }).join(), m.leg, m.legpos, legVer, JSON.stringify(d.legItems || []), m.flow, m.fl ? m.fl.lines.length + ":" + m.fl.oe + ":" + m.fl.on : "", m.hsOn, m.hsUnder, m.hop, m.hs ? m.hs.x0 + ":" + m.hs.yt + ":" + m.hs.w : ""].join("|") : ""; }
   /* contours and vector layers are stored in metres from their own origin, so the map can move under them */
   function cOff(m, c) { return [(c.oe == null ? m.e : c.oe) - m.e, (c.on == null ? m.n : c.on) - m.n]; }
   function mapLayers() { return MAPL.concat(doc().map && doc().map.extra || []); }
@@ -2902,13 +2944,18 @@
       var t0x = Math.floor(X0 / 256), t1x = Math.floor(X1 / 256), t0y = Math.floor(Y0 / 256), t1y = Math.floor(Y1 / 256);
       if ((t1x - t0x + 1) * (t1y - t0y + 1) <= 120 || z <= 8) break; z--; }
       if ((t1x - t0x + 1) * (t1y - t0y + 1) <= 120) {
+        var rlab = m.base === "sat" && m.rlab !== false, mtx = ' transform="matrix(' + [A[0][0], A[1][0], A[0][1], A[1][1], ltx, lty].map(function (v) { return +v.toFixed(6); }).join(" ") + ')"', ro = "";
         o += '<filter id="sk-mapfx' + (forExport ? "x" : "") + '"><feColorMatrix type="saturate" values="0"/></filter><g opacity="' + (m.op || 0.55) + '"' + (m.grey !== false ? ' filter="url(#sk-mapfx' + (forExport ? "x" : "") + ')"' : "") + ' transform="matrix(' + [A[0][0], A[1][0], A[0][1], A[1][1], ltx, lty].map(function (v) { return +v.toFixed(6); }).join(" ") + ')">';
         for (var X = t0x; X <= t1x; X++) for (var Y = t0y; Y <= t1y; Y++) {
           var url = m.base === "sat" ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/" + z + "/" + Y + "/" + X : "https://tile.openstreetmap.org/" + z + "/" + X + "/" + Y + ".png", src = tileCache[url] || (forExport ? "" : url);
           if (!forExport) cacheTile(url); if (!src) { mapMissing++; continue; }
           o += '<image href="' + src + '" x="' + (X * 256 - Ox) + '" y="' + (Y * 256 - Oy) + '" width="256.6" height="256.6" preserveAspectRatio="none"/>';
+          if (rlab) { /* road names over the satellite picture: Esri's transportation reference tiles, drawn at full strength */
+            var ru = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/" + z + "/" + Y + "/" + X, rs = tileCache[ru] || (forExport ? "" : ru);
+            if (!forExport) cacheTile(ru); if (rs) ro += '<image href="' + rs + '" x="' + (X * 256 - Ox) + '" y="' + (Y * 256 - Oy) + '" width="256.6" height="256.6" preserveAspectRatio="none"/>';
+          }
         }
-        o += "</g>";
+        o += "</g>"; if (ro) o += "<g" + mtx + ">" + ro + "</g>";
       }
     }
     var baseS = o.slice(oB), hsS = ""; o = o.slice(0, oB);
@@ -2933,7 +2980,7 @@
     I = I0;
     var attr = credOnBar(doc()) ? "" : mapAttr(m); /* with a scale bar, the credits sit in its box */
     if (m.box) o += '<rect x="' + r1(I.x) + '" y="' + r1(I.y) + '" width="' + r1(I.w) + '" height="' + r1(I.h) + '" fill="none" stroke="#15233a" stroke-width="1.2"/>';
-    if (m.leg) o += legendStr(m, I, forExport);
+    if (legWant(m)) o += legendStr(m, I, forExport);
     if (attr) o += txt(I.x + 6, I.y + I.h - 6, attr, "#5a6677", 8, "start", ' stroke="#fff" stroke-width="3" paint-order="stroke"');
     return o + "</g>";
   }
@@ -2962,7 +3009,10 @@
     var done = function (src) { var im = new Image(); im.onload = function () { legImgs[u] = { w: im.naturalWidth, h: im.naturalHeight }; legVer++; mapKeyV = ""; renderAll(); }; im.onerror = function () { legImgs[u] = { w: 0, err: 1 }; }; im.src = src; };
     cacheTile(u, function (er, src) { done(er ? u : src); });
   }
-  function mapLegOn() { var d = doc(), m = d.map; return !!(m && m.show !== false && d.dscale && m.leg && RO()); }
+  function mapLegOn() { var d = doc(), m = d.map; return !!(m && m.show !== false && d.dscale && legWant(m) && RO()); }
+  /* The map legend follows the layers: it shows once an overlay is on or the legend has entries of your own,
+     unless it was turned off in the legend editor (legOff). m.leg is the old "Legend for the layers" tick. */
+  function legWant(m) { if (!m || m.legOff) return false; if (m.leg || (doc().legItems || []).length) return true; for (var k in m.on || {}) if (m.on[k]) return true; return false; }
   function legSwatch(L, x, y, sw, lh) { /* a legend entry's sample, drawn with the item renderer so it matches the drawing */
     if (L.kind === "hatch") return '<defs>' + patDef(L.pat, L.c, L.ps, L.ha) + '</defs>' + draw({ type: "hatch", pts: [[x, y + 2], [x + sw, y + 2], [x + sw, y + lh - 3], [x, y + lh - 3]], pat: L.pat, c: L.c, ps: L.ps, ha: L.ha, bg: L.bg, bo: L.bo, outline: true, w: 1, ls: "solid" });
     return draw({ type: "line", x1: r1(x), y1: r1(y + lh / 2), x2: r1(x + sw), y2: r1(y + lh / 2), c: L.c, w: Math.min(L.w || 2, 8), ls: L.ls || "solid" });
@@ -2991,7 +3041,6 @@
           var anyName = false;
           u.list.slice(0, 14).forEach(function (q) { var labs = q.labels.slice(0, 2).map(function (cd) { var nm = lexName(cd); if (nm) anyName = true; return nm ? nm + " (" + cd + ")" : cd; }); rows.push({ kind: "fill", c: q.c, fo: m.lop || 0.6, t: labs.join("; ") + (q.labels.length > 2 ? " …" : "") }); });
           if (u.list.length > 14) rows.push({ kind: "note", t: "+ " + (u.list.length - 14) + " more units" });
-          if (u.list.length) rows.push({ kind: "note", t: anyName ? "Names from the BGS Lexicon of Named Rock Units; codes are LEX-RCS" : "Codes are BGS LEX-RCS. Names not found: neither the BGS map service nor the BGS Lexicon (data.bgs.ac.uk) gave them to this browser" });
         } else rows.push({ kind: "note", t: u && u.err ? "Key unavailable: " + u.err : "Reading the BGS key…" });
         return;
       }
@@ -3026,7 +3075,7 @@
   function mapClipKey(L) { return wmsUrl(L); }
   /* Find which BGS units are on the map: colours in the WMS image matched to the service renderer. */
   function updateBgsLegend() {
-    var m = doc().map; if (!m || !m.leg || !m.on) return;
+    var m = doc().map; if (!m || !legWant(m) || !m.on) return;
     mapLayers().forEach(function (L) {
       if (L.kind !== "wms" || !m.on[L.id] || !L.rest) return;
       var key = mapClipKey(L), u = bgsUnits[L.id]; if (u && (u.key === key || u.busy === key)) return;
@@ -3153,6 +3202,7 @@
   $("sk-maprot").addEventListener("change", function () { setMapRot(this.value, true); });
   $("sk-maprot0").addEventListener("click", function () { setMapRot(0, true); });
   $("sk-mapgrey").addEventListener("change", function () { var v = this.checked; mapSet(function (m) { m.grey = v; }); });
+  $("sk-maprl").addEventListener("change", function () { var v = this.checked; mapSet(function (m) { m.rlab = v; }); });
   $("sk-mapop").addEventListener("input", function () { var v = +this.value; mapSet(function (m) { m.op = v; }); });
   $("sk-mapcont").addEventListener("change", function () { var v = this.checked; if (v && !doc().map) { terrMsg(doc(), "Contours come from the map area. Place the map first: type a location above and press Go."); return; } mapSet(function (m) { m.cont = v; }); if (v && doc().map && !doc().map.c && !terrBusy) fetchContours(); });
   $("sk-mapcop").addEventListener("input", function () { var v = +this.value; mapSet(function (m) { m.cop = v; }); });
@@ -3271,7 +3321,7 @@
     var d = doc(), m = d.map, el = $("sk-lp-csub"); if (!el) return;
     var osm = m ? m.osm !== false : $("sk-maposm").checked, bm = osm ? (m ? m.base || "osm" : $("sk-mapbase").value) : "none";
     Array.prototype.forEach.call(app.querySelectorAll("[data-bm]"), function (c) { c.setAttribute("aria-checked", c.dataset.bm === bm); });
-    $("sk-lp-baserow").classList.toggle("sk-lp-off", bm === "none");
+    $("sk-lp-baserow").classList.toggle("sk-lp-off", bm === "none"); $("sk-maprl-l").hidden = bm !== "sat"; $("sk-maprl").checked = !(m && m.rlab === false);
     var lid = !!(m && (m.c || m.hs));
     el.textContent = m && m.c ? "every " + m.c.iv + " m" + (m.clab !== false ? ", labelled" : "") : "not loaded yet";
     $("sk-lp-hsub").textContent = m && m.hs ? "" : "from the same LiDAR";
@@ -3540,7 +3590,7 @@
     var C = "#15233a", G2 = "#8a94a6", out = [];
     var add = function (type, ex) { ex.g = gid; if (!ex.c) ex.c = C; out.push(base(type, ex)); };
     var addT = function (x, y, t, sz, ex) { ex = ex || {}; ex.x = r1(x); ex.y = r1(y); ex.text = t; ex.size = sz; add("text", ex); };
-    add("rect", { x1: r1(X(0) - 150), y1: r1(Y(ztop) - 24), x2: r1(X(Lm) + 24), y2: r1(yb + 90), w: 1, ls: "solid", c: "#c9d1dc", fill: true });
+    add("rect", { x1: r1(X(0) - 150), y1: r1(Y(ztop) - 24), x2: r1(X(Lm) + 24), y2: r1(yb + 72), w: 1, ls: "solid", c: "#c9d1dc", fill: true });
     var run = [], flush = function () { if (run.length > 1) add("poly", { pts: run, open: true, w: 4, ls: "solid" }); run = []; };
     pr.forEach(function (q) { if (q[1] === q[1]) run.push([X(q[0]), Y(q[1])]); else flush(); }); flush();
     add("line", { x1: X(0), y1: yb, x2: X(Lm), y2: yb, w: 1, ls: "solid" });
@@ -3548,15 +3598,15 @@
     for (var z = datum + ls; z <= ztop + 1e-6; z += ls) { var zl = z.toFixed(ls < 1 ? 2 : 1); add("line", { x1: X(0) - 8, y1: Y(z), x2: X(0), y2: Y(z), w: 1, ls: "solid" }); addT(X(0) - 12 - tw(zl, 11), Y(z) - 5, zl, 11); }
     var cs = niceStep(Lm, Math.max(2, Math.floor(W / 70)));
     for (var ch = 0; ch <= Lm + 1e-6; ch += cs) {
-      var zc = zf(ch), cl = ch.toFixed(cs < 1 ? 1 : 0), zt = zc === zc ? zc.toFixed(2) : "–";
+      var zc = zf(ch), cl = ch.toFixed(cs < 1 ? 1 : 0);
       add("line", { x1: X(ch), y1: yb, x2: X(ch), y2: yb + 6, w: 1, ls: "solid" });
       if (zc === zc && ch > 0) add("line", { x1: X(ch), y1: Y(zc), x2: X(ch), y2: yb, w: 1, ls: "dotted", c: G2 });
-      addT(X(ch) - tw(cl, 10) / 2, yb + 10, cl, 10); addT(X(ch) - tw(zt, 10) / 2, yb + 28, zt, 10);
+      addT(X(ch) - tw(cl, 10) / 2, yb + 10, cl, 10);
     }
-    addT(X(0) - 30 - tw("Chainage (m)", 10), yb + 10, "Chainage (m)", 10); addT(X(0) - 30 - tw("Ground (m AOD)", 10), yb + 28, "Ground (m AOD)", 10);
+    addT(X(0) - 30 - tw("Chainage (m)", 10), yb + 10, "Chainage (m)", 10);
     var ve = Hs / Vs;
-    addT(X(0), yb + 50, "SECTION " + lab + "–" + lab, 16, { bold: true });
-    addT(X(0), yb + 72, "Ground from " + terrainSrc() + ". Horizontal 1:" + Hs + ", vertical 1:" + Vs + (ve > 1 ? " (×" + (Math.round(ve * 10) / 10) + ")" : "") + ". Datum " + datum.toFixed(2) + " m AOD. Indicative only.", 10);
+    addT(X(0), yb + 32, "SECTION " + lab + "–" + lab, 16, { bold: true });
+    addT(X(0), yb + 54, "Ground from " + terrainSrc() + ". Horizontal 1:" + Hs + ", vertical 1:" + Vs + (ve > 1 ? " (×" + (Math.round(ve * 10) / 10) + ")" : "") + ". Datum " + datum.toFixed(2) + " m AOD. Indicative only.", 10);
     return { out: out, msg: Math.round(Lm) + " m long, ground from " + zmn.toFixed(2) + " to " + zmx.toFixed(2) + " m AOD" + (zs.length < pr.length ? ", with gaps where there's no LiDAR" : "") };
   }
 
@@ -3684,7 +3734,7 @@
      AutoCAD colour; line types are carried. Hatches are written as their boundary plus pattern lines. */
   var DXF_LAYER = { stroke: "SK-SKETCH", line: "SK-LINES", arrow: "SK-LINES", rect: "SK-LINES", circle: "SK-LINES", poly: "SK-LINES", brk: "SK-LINES",
     cloud: "SK-REVISION", member: "SK-STRUCTURE", support: "SK-STRUCTURE", pload: "SK-LOADS", udl: "SK-LOADS", moment: "SK-LOADS", dim: "SK-DIMS",
-    text: "SK-TEXT", leader: "SK-NOTES", hatch: "SK-HATCH", section: "SK-SYMBOLS", north: "SK-SYMBOLS", slope: "SK-SYMBOLS", wl: "SK-SYMBOLS" };
+    text: "SK-TEXT", leader: "SK-NOTES", hatch: "SK-HATCH", section: "SK-SYMBOLS", north: "SK-SYMBOLS", slope: "SK-SYMBOLS", wl: "SK-SYMBOLS", xhair: "SK-SYMBOLS" };
   var DXF_LT = { dashed: "DASHED", dashdot: "DASHDOT", dotted: "DOTTED", centre: "CENTER" };
   function aci(col) {
     var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(col || ""), rgb = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(col || ""), r, g, b;
@@ -4085,6 +4135,7 @@
     o += '<h4>In the legend</h4>' + (items.length ? '<div class="sk-lg-list">' + items.map(function (L, i) {
       return '<div class="sk-lg-row">' + legSvg(L) + '<input type="text" data-lgt="' + i + '" value="' + esc(L.t || "") + '" aria-label="Legend label"><button type="button" class="sk-btn" data-lg="up" data-i="' + i + '"' + (i ? "" : " disabled") + ' aria-label="Move up">↑</button><button type="button" class="sk-btn" data-lg="down" data-i="' + i + '"' + (i < items.length - 1 ? "" : " disabled") + ' aria-label="Move down">↓</button><button type="button" class="sk-btn" data-lg="del" data-i="' + i + '" aria-label="Remove">✕</button></div>';
     }).join("") + "</div>" : '<p class="small">Empty. Add entries from the list above.</p>');
+    if (d.map) o += '<label class="sk-check" style="margin-top:8px" title="Geology, flood and the other layers you turn on are listed in the legend by themselves"><input type="checkbox" data-lgmap' + (d.map.legOff ? "" : " checked") + "> List the map layers in the legend</label>";
     o += '<div class="sk-lg-foot"><label class="sk-check">Position <select data-lgpos><option value="br">bottom right</option><option value="bl">bottom left</option><option value="tr">top right</option><option value="tl">top left</option></select></label>' + (items.length ? '<button type="button" class="sk-btn" data-lg="clear">Remove all</button>' : "") + "</div>";
     legDlg.innerHTML = o; legDlg.querySelector("[data-lgpos]").value = pos; legDlg._found = found; placeLeg();
   }
@@ -4103,13 +4154,14 @@
     legDlg.addEventListener("change", function (e) {
       var t = e.target, d = doc();
       if (t.dataset.lgt != null) { begin(); d.legItems[+t.dataset.lgt].t = t.value; commit(); }
+      else if (t.hasAttribute("data-lgmap")) { if (!d.map) return; begin(); if (t.checked) delete d.map.legOff; else { d.map.legOff = true; d.map.leg = false; } commit(); renderAll(); }
       else if (t.hasAttribute("data-lgpos")) { begin(); d.legpos = t.value; if (d.map) d.map.legpos = t.value; commit(); syncControls(); }
     });
   }
   $("sk-legedit").addEventListener("click", openLeg);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && legDlg) closeLeg(); });
-  document.addEventListener("pointerdown", function (e) { if (legDlg && legAt && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"]'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
-  var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level" };
+  document.addEventListener("pointerdown", function (e) { if (legDlg && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"], #sk-legedit, .sk-legwarn'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
+  var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", xhair: "Crosshair", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level" };
   svg.addEventListener("contextmenu", function (e) { if (fmtSrc) { e.preventDefault(); endFmt(); return; } ctxMenu(e); });
   document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ctxEl) closeCtx(); }, true);

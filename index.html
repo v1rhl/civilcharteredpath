@@ -873,6 +873,14 @@ nav a[aria-current="page"][aria-expanded="true"] { color: var(--accent-ink); bac
 .sk-tab button { font: 600 0.82rem var(--font-body); border: 0; background: transparent; color: var(--ink); padding: 6px 10px; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; }
 .sk-tab small { font-weight: 400; color: var(--muted); }
 .sk-tab.on [role="tab"] { color: var(--sk-tabink, #15233a); } .sk-tab.on small { color: var(--sk-tabsub, #5a6677); }
+/* the open sheet stands out: an accent bar on top, joined to the sheet; the others sit back */
+.sk-tab.on { box-shadow: inset 0 3px 0 var(--accent); position: relative; z-index: 1; }
+.sk-tab.on [role="tab"] { font-weight: 700; }
+.sk-tab:not(.on) { background: transparent; border-color: transparent; }
+.sk-tab:not(.on) [role="tab"] { color: var(--muted); font-weight: 500; }
+.sk-tab:not(.on):hover { background: var(--paper); border-color: var(--line); border-bottom-color: transparent; }
+.sk-tab:not(.on) .sk-tabx { visibility: hidden; }
+.sk-tab:not(.on):hover .sk-tabx { visibility: visible; }
 .sk-tab .sk-tabx { padding: 4px 8px 4px 0; color: var(--muted); font-size: 1rem; line-height: 1; }
 .sk-tabadd { font: 600 0.82rem var(--font-body); border: 1px dashed var(--line); background: transparent; color: var(--accent); padding: 5px 10px; border-radius: var(--radius) var(--radius) 0 0; cursor: pointer; }
 @media (max-width: 760px) { .sk-head { position: static; } }
@@ -3453,9 +3461,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261205h"></script>
-<script src="js/tools/sketch.js?v=20261205h"></script>
-<script src="js/tools/drawing-check.js?v=20261205h"></script>
+<script src="js/tools/sketch-templates.js?v=20261205i"></script>
+<script src="js/tools/sketch.js?v=20261205i"></script>
+<script src="js/tools/drawing-check.js?v=20261205i"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3467,7 +3475,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261205h"></script>
+<script src="js/site.js?v=20261205i"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>
