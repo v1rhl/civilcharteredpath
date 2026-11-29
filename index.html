@@ -1686,16 +1686,17 @@ html.sk-mob .sk-tgh { flex: 1 1 100%; }
 .sk-cvd-acts .sk-btn { display: inline-flex; align-items: center; gap: 5px; }
 .sk-cvd-acts .sk-cvd-sw { width: 13px; height: 13px; border-width: 1px; }
 #sk-toolpop .sk-toolpop-h, #sk-toolpop .sk-lab { font-size: 10px !important; letter-spacing: 0.06em; } /* the window title and the COLOUR / WEIGHT / LINE labels: small caps-height headings, every tool */
-.sk-xrefpop { position: fixed; z-index: 2000; display: flex; flex-direction: column; gap: 4px; width: 280px; padding: 6px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.22); }
+.sk-xrefpop { position: fixed; z-index: 2000; display: flex; flex-direction: column; gap: 1px; min-width: 200px; padding: 5px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 28px rgba(0,0,0,.22); font-size: var(--sk-t, 0.8rem); }
 .sk-xrefpop[hidden] { display: none; }
-.sk-xr-h { padding: 6px 10px 2px; font: 600 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
-.sk-xrefpop .sk-xr-row { display: grid; grid-template-columns: 18px 1fr; column-gap: 6px; align-items: baseline; padding: 6px 10px; }
-.sk-xrefpop .sk-xr-row small { grid-column: 2; }
-.sk-xr-ck { color: var(--accent); font-weight: 700; }
-.sk-xrefpop .sk-xr-del b { color: var(--danger, #c0392b); }
-.sk-xrefpop button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: inherit; font-size: 13px; cursor: pointer; }
-.sk-xrefpop button:hover, .sk-xrefpop button:focus-visible { background: var(--surface, #eef3f5); }
-.sk-xrefpop small { color: var(--muted); font-size: 12px; }
+.sk-xr-h { padding: 3px 8px 5px; font: 600 0.72rem var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.sk-xr-sep { height: 1px; background: var(--line); margin: 3px 0; }
+.sk-xrefpop .sk-xr-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: var(--sk-t, 0.8rem) !important; font-weight: 400 !important; text-align: left; cursor: pointer; }
+.sk-xrefpop .sk-xr-row svg { flex: none; color: var(--muted); }
+.sk-xrefpop .sk-xr-row span { flex: 1; }
+.sk-xrefpop .sk-xr-row:hover, .sk-xrefpop .sk-xr-row:focus-visible { background: var(--accent-soft, rgba(127,127,127,.14)); }
+.sk-xrefpop .sk-xr-row:hover svg { color: var(--ink); }
+.sk-xr-ck { font-style: normal; color: var(--accent); font-weight: 700; width: 12px; text-align: center; }
+.sk-xrefpop .sk-xr-del, .sk-xrefpop .sk-xr-del svg { color: #c0563f; }
 .sk-tour-ring { position: fixed; z-index: 2147483500; border: 2px solid var(--accent); border-radius: 8px; box-shadow: 0 0 0 4000px rgba(10,20,30,.25); pointer-events: none; transition: all .2s; }
 .sk-wlab { display: none; }
 .sk-wlab[hidden], #sk-legedit[hidden] { display: none !important; } /* the Legend button on the toolbar covers this now */
@@ -3446,9 +3447,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261205e"></script>
-<script src="js/tools/sketch.js?v=20261205e"></script>
-<script src="js/tools/drawing-check.js?v=20261205e"></script>
+<script src="js/tools/sketch-templates.js?v=20261205f"></script>
+<script src="js/tools/sketch.js?v=20261205f"></script>
+<script src="js/tools/drawing-check.js?v=20261205f"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3460,7 +3461,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261205e"></script>
+<script src="js/site.js?v=20261205f"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>

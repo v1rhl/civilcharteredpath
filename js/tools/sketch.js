@@ -2533,14 +2533,16 @@
   var xrefPop = document.createElement("div"); xrefPop.className = "sk-xrefpop"; xrefPop.hidden = true; xrefPop.setAttribute("role", "menu");
   /* With an xref on the sheet, the same button also shows, hides, locks, selects and removes it. */
   function xrefMenu() {
-    var d = doc(), has = d.under.length > 0, ck = function (on) { return '<span class="sk-xr-ck" aria-hidden="true">' + (on ? "✓" : "") + "</span>"; };
-    xrefPop.innerHTML = (has ? '<div class="sk-xr-h">Xref on this sheet</div>' +
-        '<button type="button" role="menuitemcheckbox" aria-checked="' + !!d.showUnder + '" data-xr="show" class="sk-xr-row">' + ck(d.showUnder) + "<b>Show xref</b></button>" +
-        '<button type="button" role="menuitemcheckbox" aria-checked="' + !!d.lockUnder + '" data-xr="lock" class="sk-xr-row">' + ck(d.lockUnder) + "<b>Lock xref</b><small>so it can't be picked or moved</small></button>" +
-        '<button type="button" role="menuitem" data-xr="sel" class="sk-xr-row"><span class="sk-xr-ck"></span><b>Move, resize or rotate</b><small>selects it, with handles</small></button>' +
-        '<button type="button" role="menuitem" data-xr="del" class="sk-xr-row sk-xr-del"><span class="sk-xr-ck"></span><b>Remove xref' + (d.under.length > 1 ? "s" : "") + "</b></button>" +
-        '<div class="sk-xr-h">Add</div>' : "") +
-      '<button type="button" role="menuitem" data-xr="under"><b>' + (has ? "Another xref to trace over" : "Xref to trace over") + '</b><small>Sits faded under the drawing, to trace over.</small></button><button type="button" role="menuitem" data-xr="item"><b>Picture on the drawing</b><small>An object you can move, resize, lock and export.</small></button>';
+    var d = doc(), has = d.under.length > 0, I = function (path) { return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + "</svg>"; };
+    var row = function (k, icon, label, tip, role, on, cls) { return '<button type="button" role="' + (role || "menuitem") + '"' + (role ? ' aria-checked="' + !!on + '"' : "") + ' data-xr="' + k + '" class="sk-xr-row' + (cls ? " " + cls : "") + '" title="' + tip + '">' + I(icon) + "<span>" + label + "</span>" + (role ? '<i class="sk-xr-ck" aria-hidden="true">' + (on ? "✓" : "") + "</i>" : "") + "</button>"; };
+    xrefPop.innerHTML = (has ? '<div class="sk-xr-h">Xref</div>' +
+        row("show", '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', "Show", "Show or hide the xref under the drawing", "menuitemcheckbox", d.showUnder) +
+        row("lock", '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', "Lock", "Lock it so it can't be picked or moved", "menuitemcheckbox", d.lockUnder) +
+        row("sel", '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>', "Move, resize, rotate", "Select it, with handles to move, resize and rotate") +
+        row("del", '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', "Remove", "Remove the xref" + (d.under.length > 1 ? "s" : "") + " from this sheet (undo brings it back)", "", false, "sk-xr-del") +
+        '<div class="sk-xr-sep"></div>' : "") +
+      row("under", '<path d="M4 7l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4" stroke-dasharray="2.2 2"/>', has ? "Add another xref" : "Xref to trace over", "Sits faded under the drawing, to trace over") +
+      row("item", '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>', "Picture on the drawing", "An object you can move, resize, lock and export");
   }
   function xrefAct(k) {
     var d = doc(), flip = function (id) { var c = $(id); c.checked = !c.checked; c.dispatchEvent(new Event("change", { bubbles: true })); };
