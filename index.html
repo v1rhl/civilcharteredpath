@@ -1811,6 +1811,11 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 .sk-lp-n, .sk-lp-src { color: var(--muted); font-weight: 400; font-size: var(--sk-ts, 0.72rem) !important; }
 .sk-lp-link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; font-family: system-ui, sans-serif !important; letter-spacing: 0 !important; text-transform: none !important; }
 .sk-lp-link:hover { text-decoration-thickness: 2px; }
+.sk-lp-tmsg { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 4px 0 2px; padding: 6px 8px; border-radius: calc(var(--radius) - 2px); background: var(--paper); border: 1px solid var(--line); font-size: 12px; line-height: 1.35; color: var(--ink); }
+.sk-lp-tmsg[hidden] { display: none !important; }
+.sk-lp-tmsg.is-err { border-color: #c8553d; background: color-mix(in srgb, #c8553d 9%, var(--surface)); }
+.sk-lp-tmsg.is-busy span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: sk-spin 0.8s linear infinite; vertical-align: -1px; }
+@keyframes sk-spin { to { transform: rotate(360deg); } }
 .sk-bcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .sk-bcard { display: flex; flex-direction: column; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--paper); color: var(--ink); cursor: pointer; font-weight: 500 !important; }
 .sk-bcard svg { display: block; width: 100%; height: 40px; }
@@ -3448,9 +3453,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261205g"></script>
-<script src="js/tools/sketch.js?v=20261205g"></script>
-<script src="js/tools/drawing-check.js?v=20261205g"></script>
+<script src="js/tools/sketch-templates.js?v=20261205h"></script>
+<script src="js/tools/sketch.js?v=20261205h"></script>
+<script src="js/tools/drawing-check.js?v=20261205h"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3462,7 +3467,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261205g"></script>
+<script src="js/site.js?v=20261205h"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>

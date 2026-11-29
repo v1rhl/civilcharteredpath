@@ -990,7 +990,7 @@
       '<div class="sk-bcards" role="radiogroup" aria-label="Base map">' + BMC.map(function (b) { return '<button type="button" class="sk-bcard" role="radio" aria-checked="false" data-bm="' + b[0] + '" title="' + b[2] + '">' + b[3] + "<span>" + b[1] + "</span></button>"; }).join("") + "</div>" +
       '<span hidden><input type="checkbox" id="sk-maposm" checked><select id="sk-mapbase" aria-label="Base map"><option value="osm">OpenStreetMap</option><option value="sat">Satellite (Esri World Imagery)</option></select></span>' +
       '<div class="sk-lp-row sk-lp-baserow" id="sk-lp-baserow"><span class="sk-lp-k">Fade</span><input type="range" id="sk-mapop" min="0.15" max="1" step="0.05" value="0.55" aria-label="Base map fade"><label class="sk-check" title="Show the base map in grey, so the drawing stands out"><input type="checkbox" id="sk-mapgrey" checked> Greyscale</label></div>' +
-      '<div class="sk-lp-lab">Terrain (LiDAR)<span class="sk-lp-acts"><button type="button" class="sk-lp-link" id="sk-mapea" title="Fetch the EA 1 m LiDAR DTM for the map area (England only)">Fetch EA LiDAR</button><button type="button" class="sk-lp-link" id="sk-mapfile-b" title="Load a terrain grid you have downloaded (.asc or GeoTIFF in British National Grid), e.g. from the EA survey portal">Load file</button><input type="file" id="sk-mapfile" accept=".asc,.txt,.tif,.tiff" hidden></span></div>' +
+      '<div class="sk-lp-lab">Terrain (LiDAR)<span class="sk-lp-acts"><button type="button" class="sk-lp-link" id="sk-mapea" title="Fetch the EA 1 m LiDAR DTM for the map area (England only)">Fetch EA LiDAR</button><button type="button" class="sk-lp-link" id="sk-mapfile-b" title="Load a terrain grid you have downloaded (.asc or GeoTIFF in British National Grid), e.g. from the EA survey portal">Load file</button><input type="file" id="sk-mapfile" accept=".asc,.txt,.tif,.tiff" hidden></span></div><div class="sk-lp-tmsg" id="sk-lp-tmsg" role="status" hidden></div>' +
       lpItem("sk-mapcont", true, "Contours", "sk-lp-csub", '<input type="range" id="sk-mapcop" min="0.15" max="1" step="0.05" value="1" aria-label="Contours fade">', "sk-lp-cset", "Contour settings") +
       '<div class="sk-lp-set" id="sk-lp-cset" hidden><div class="sk-lp-row"><span class="sk-lp-k">Every</span><select id="sk-mapiv" aria-label="Contour interval">' + [0.1, 0.25, 0.5, 1, 2, 5, 10].map(function (v) { return '<option value="' + v + '"' + (v === 0.5 ? " selected" : "") + ">" + v + " m</option>"; }).join("") + '</select><label class="sk-check" title="Height labels on the contours, each on a white mask"><input type="checkbox" id="sk-mapclab" checked> Labels</label></div><div class="sk-ivprev" id="sk-ivprev" hidden></div></div>' +
       lpItem("sk-maphs", false, "Hillshade", "sk-lp-hsub", '<input type="range" id="sk-maphop" min="0.15" max="1" step="0.05" value="0.5" aria-label="Hillshade fade">', "sk-lp-hset", "Hillshade settings") +
@@ -1440,7 +1440,7 @@
   function panBy(dx, dy, v0) { v0 = v0 || zv || { s: 1, tx: 0, ty: 0 }; zv = clampView({ s: v0.s, tx: v0.tx + dx, ty: v0.ty + dy }); zvSheet = doc(); applyView(); }
   function fitView() { zv = null; applyView(); status(""); }
   var underKey = "";
-  function renderAll() { legBox.frame = null; syncLp(); syncXrefBtn();
+  function renderAll() { legBox.frame = null; syncLp(); syncXrefBtn(); autoTerrain();
     var d = doc(), G = geo();
     svg.setAttribute("viewBox", vbStr()); fitSheet(); var fb0 = $("sk-fit"); if (fb0) fb0.disabled = !zv;
     stage.classList.toggle("port", d.orient === "port");
@@ -3154,7 +3154,7 @@
   $("sk-maprot0").addEventListener("click", function () { setMapRot(0, true); });
   $("sk-mapgrey").addEventListener("change", function () { var v = this.checked; mapSet(function (m) { m.grey = v; }); });
   $("sk-mapop").addEventListener("input", function () { var v = +this.value; mapSet(function (m) { m.op = v; }); });
-  $("sk-mapcont").addEventListener("change", function () { var v = this.checked; mapSet(function (m) { m.cont = v; }); if (v && doc().map && !doc().map.c) fetchContours(); });
+  $("sk-mapcont").addEventListener("change", function () { var v = this.checked; if (v && !doc().map) { terrMsg(doc(), "Contours come from the map area. Place the map first: type a location above and press Go."); return; } mapSet(function (m) { m.cont = v; }); if (v && doc().map && !doc().map.c && !terrBusy) fetchContours(); });
   $("sk-mapcop").addEventListener("input", function () { var v = +this.value; mapSet(function (m) { m.cop = v; }); });
   $("sk-mapclab").addEventListener("change", function () { var v = this.checked; mapSet(function (m) { m.clab = v; }); });
   $("sk-maphop").addEventListener("input", function () { var v = +this.value; mapSet(function (m) { m.hop = v; }); });
@@ -3267,7 +3267,7 @@
   (function () { var b = $("sk-ttools-k"), tt = $("sk-ttools"), set = function (min) { tt.classList.toggle("sk-tt-min", min); b.setAttribute("aria-expanded", !min); };
     try { set(localStorage.getItem("cp-sketch-ttmin") === "1"); } catch (e) {}
     b.addEventListener("click", function () { var min = !tt.classList.contains("sk-tt-min"); set(min); try { localStorage.setItem("cp-sketch-ttmin", min ? "1" : "0"); } catch (e) {} }); })();
-  function syncLp() {
+  function syncLp() { syncTerrMsg();
     var d = doc(), m = d.map, el = $("sk-lp-csub"); if (!el) return;
     var osm = m ? m.osm !== false : $("sk-maposm").checked, bm = osm ? (m ? m.base || "osm" : $("sk-mapbase").value) : "none";
     Array.prototype.forEach.call(app.querySelectorAll("[data-bm]"), function (c) { c.setAttribute("aria-checked", c.dataset.bm === bm); });
@@ -3396,25 +3396,51 @@
     scaleAlertEl.hidden = false; mapStatus("Contours not drawn. " + msg);
   }
   function fetchContours(cb) {
-    var d = doc(), m = d.map, F = mapFrame(); if (!m) return; if (!d.dscale) { scaleAlert("The drawing is set to Not to scale, and LiDAR contours need a scale. Pick one, such as 1:500 or 1:1250, in Scale along the bottom."); return; }
+    var d = doc(), m = d.map, F = mapFrame(); if (!m) return; if (!d.dscale) { terrMsg(d, "LiDAR needs a drawing scale. Pick one, such as 1:500, in Scale along the bottom, and it loads by itself."); scaleAlert("The drawing is set to Not to scale, and LiDAR contours need a scale. Pick one, such as 1:500 or 1:1250, in Scale along the bottom."); return; }
     var CM = mapClipM(), Wm = CM.x1 - CM.x0, Hm = CM.y1 - CM.y0, mcx = (CM.x0 + CM.x1) / 2, mcy = (CM.y0 + CM.y1) / 2;
-    if (Math.max(Wm, Hm) > 30000) { scaleAlert("At 1:" + d.dscale.toLocaleString("en-GB") + " the sheet covers " + Math.round(Math.max(Wm, Hm) / 1000) + " km, more LiDAR than can be fetched (30 km at most). Pick a larger scale, a smaller number such as 1:" + (SCALES.filter(function (n) { return n < d.dscale && (Math.max(Wm, Hm) * n / d.dscale) <= 30000; }).pop() || 2500).toLocaleString("en-GB") + ", in Scale along the bottom."); return; }
+    if (Math.max(Wm, Hm) > 30000) { terrMsg(d, "At this scale the sheet covers more than 30 km, too much LiDAR to fetch. Pick a larger scale and it loads by itself."); scaleAlert("At 1:" + d.dscale.toLocaleString("en-GB") + " the sheet covers " + Math.round(Math.max(Wm, Hm) / 1000) + " km, more LiDAR than can be fetched (30 km at most). Pick a larger scale, a smaller number such as 1:" + (SCALES.filter(function (n) { return n < d.dscale && (Math.max(Wm, Hm) * n / d.dscale) <= 30000; }).pop() || 2500).toLocaleString("en-GB") + ", in Scale along the bottom."); return; }
     /* about 300 cells across the sheet: 1 m LiDAR on small areas, thinned to a round spacing (2, 5, 10, 20, 50 or 100 m) on big ones */
-    var cell = [1, 2, 5, 10, 20, 50, 100].filter(function (c0) { return c0 >= Math.max(Wm, Hm) / 300; })[0] || 100, x0 = Math.floor(mcx - Wm / 2 - cell), y0 = Math.floor(mcy - Hm / 2 - cell), nx = Math.ceil((Wm + 2 * cell) / cell), ny = Math.ceil((Hm + 2 * cell) / cell);
+    var cell = terrCell(Math.max(Wm, Hm)), x0 = Math.floor(mcx - Wm / 2 - cell), y0 = Math.floor(mcy - Hm / 2 - cell), nx = Math.ceil((Wm + 2 * cell) / cell), ny = Math.ceil((Hm + 2 * cell) / cell);
     var R = RO(), url = R.EA_WCS + "?service=WCS&version=2.0.1&request=GetCoverage&coverageId=" + R.EA_COVERAGE + "&subset=E(" + x0 + "," + (x0 + nx * cell) + ")&subset=N(" + y0 + "," + (y0 + ny * cell) + ")&scaleSize=i(" + nx + "),j(" + ny + ")&format=text%2Fplain";
     if (!m.ivSet) $("sk-mapiv").value = String(defIv(d.dscale)); /* until she picks one, the interval follows the scale */
     var iv = +$("sk-mapiv").value, sheet = d, key = m.e + "," + m.n;
     mapStatus("Fetching LiDAR terrain from the Environment Agency (" + nx + " × " + ny + " cells at " + cell + " m)…");
+    terrBusy = true; terrMsg(sheet, "Fetching LiDAR from the Environment Agency…", false, true);
     fetch(url).then(function (r) { if (!r.ok) throw new Error("the EA service answered " + r.status); return r.text(); }).then(function (t) {
-      var g = R.parseWcsText(t); if (noTerrain(g)) { mapStatus(NO_LIDAR); return; } var c = traceContours(g, iv, m.e, m.n);
-      if (!sheet.map || sheet.map.e + "," + sheet.map.n !== key) return;
+      terrBusy = false;
+      var g = R.parseWcsText(t); if (noTerrain(g)) { terrMsg(sheet, "No EA LiDAR here: it covers England only. Use Load file with a DTM for Wales or Scotland."); mapStatus(NO_LIDAR); return; } var c = traceContours(g, iv, m.e, m.n);
+      if (!sheet.map || sheet.map.e + "," + sheet.map.n !== key) { terrMsg(sheet, ""); autoTerrain(); return; }
+      terrMsg(sheet, "");
       terrain = { sheet: sheet, fine: g, wide: terrain && terrain.sheet === sheet && !terrain.file ? terrain.wide : null };
       if (cb) cb(g);
-      if (!c) { mapStatus("No LiDAR came back for this spot. The EA's LiDAR covers England only, and has a few gaps."); return; }
-      c.src = "EA LiDAR DTM © Environment Agency (OGL)"; sheet.map.c = c; sheet.map.csrc = "ea"; if (sheet.map.hsOn) setHs(sheet, g, c.src); persist(); renderAll(); ivPreview();
+      if (!c) { terrMsg(sheet, "No LiDAR came back for this spot. The EA's LiDAR covers England only, and has a few gaps."); mapStatus("No LiDAR came back for this spot. The EA's LiDAR covers England only, and has a few gaps."); return; }
+      c.ext = [x0, y0, x0 + nx * cell, y0 + ny * cell]; c.cell = cell; c.src = "EA LiDAR DTM © Environment Agency (OGL)"; sheet.map.c = c; sheet.map.csrc = "ea"; if (sheet.map.hsOn) setHs(sheet, g, c.src); persist(); renderAll(); ivPreview();
       if (sheet.map.cont === false) mapStatus("Hillshade from the EA's LiDAR terrain model at " + cell + " m spacing.");
       else mapStatus(c.lines.length + " contour lines every " + c.iv + " m" + (c.iv !== iv ? " (widened from " + iv + " m: the ground is steep here)" : "") + ", from the EA's LiDAR terrain model" + (cell > 1 ? ", thinned to " + cell + " m spacing to cover this big an area, so they're smoother than the 1 m data" : " at 1 m spacing") + ".");
-    }).catch(function (err) { mapStatus("Couldn't fetch LiDAR: " + err.message + ". The EA service may be busy; try again. LiDAR covers England only."); });
+    }).catch(function (err) { terrBusy = false; terrMsg(sheet, "Couldn't fetch LiDAR: " + err.message + ". The EA service may be busy, or this connection may block it.", true); mapStatus("Couldn't fetch LiDAR: " + err.message + ". The EA service may be busy; try again. LiDAR covers England only."); });
+  }
+  /* LiDAR loads by itself: whenever the sheet has a map with contours or hillshade on and the terrain it has
+     doesn't cover the map area (never fetched, an earlier fetch failed, or the scale, paper or map area changed),
+     it is fetched once for that area. A failure isn't retried on its own: the Layers panel says what happened,
+     with Try again. A loaded LiDAR file is never replaced. */
+  function terrCell(W) { return [1, 2, 5, 10, 20, 50, 100].filter(function (c0) { return c0 >= W / 300; })[0] || 100; }
+  var terrBusy = false, terrTried = new WeakMap(), terrNote = new WeakMap(), terrT = 0;
+  function terrMsg(sheet, t, retry, busy) { if (t) terrNote.set(sheet, { t: t, retry: !!retry, busy: !!busy }); else terrNote.delete(sheet); if (sheet === doc()) syncTerrMsg(); }
+  function syncTerrMsg() {
+    var el = $("sk-lp-tmsg"); if (!el) return; var n = terrNote.get(doc());
+    el.hidden = !n; if (!n) return; el.className = "sk-lp-tmsg" + (n.busy ? " is-busy" : n.retry ? " is-err" : "");
+    el.innerHTML = '<span>' + esc(n.t) + "</span>" + (n.retry ? '<button type="button" class="sk-lp-link" data-tretry="1">Try again</button>' : "");
+  }
+  $("sk-lp-tmsg").addEventListener("click", function (e) { if (!e.target.closest("[data-tretry]") || terrBusy) return; terrTried.delete(doc()); fetchContours(); });
+  function terrWant() {
+    var d = doc(), m = d.map; if (!m || !d.dscale || m.csrc === "file" || m.show === false || !(m.cont !== false || m.hsOn)) return "";
+    var C = mapClipM(), c = m.c, need = (m.cont !== false && !c) || (m.hsOn && !m.hs);
+    if (!need && c && c.ext) need = C.x0 < c.ext[0] - 1 || C.y0 < c.ext[1] - 1 || C.x1 > c.ext[2] + 1 || C.y1 > c.ext[3] + 1 || terrCell(Math.max(C.x1 - C.x0, C.y1 - C.y0)) < c.cell;
+    return need ? [m.e, m.n, d.dscale, Math.round(C.x0), Math.round(C.y0), Math.round(C.x1), Math.round(C.y1), m.cont !== false, !!m.hsOn].join(",") : "";
+  }
+  function autoTerrain() {
+    clearTimeout(terrT);
+    terrT = setTimeout(function () { if (terrBusy || mapPanning || rotDrag) return; var d = doc(), k = terrWant(); if (!k || terrTried.get(d) === k) return; terrTried.set(d, k); fetchContours(); }, 700);
   }
 
   /* ---------- From the terrain: sections, catchments and fall arrows ----------
