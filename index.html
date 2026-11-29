@@ -3375,6 +3375,19 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
     #view-site-diary .sd-page { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--radius); cursor: pointer; font: 600 0.8rem var(--font-body); }
     #view-site-diary .sd-page:hover { border-color: var(--accent); }
     #view-site-diary .sd-page canvas { max-width: 100%; height: auto; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    #view-site-diary .sd-dict { position: relative; display: flex; flex-direction: column; }
+    #view-site-diary .sd-dict textarea { padding-right: 58px; min-height: 5.2em; }
+    #view-site-diary .sd-dict textarea.sd-listening { border-color: var(--review); box-shadow: 0 0 0 2px var(--review-soft); }
+    #view-site-diary .sd-mic { position: absolute; right: 6px; top: 6px; width: 46px; height: 46px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; touch-action: manipulation; }
+    #view-site-diary .sd-mic svg { width: 24px; height: 24px; }
+    #view-site-diary .sd-mic:hover { border-color: var(--accent); }
+    #view-site-diary .sd-mic.on { background: var(--review); border-color: var(--review); color: #fff; animation: sd-pulse 1.4s ease-out infinite; }
+    #view-site-diary .sd-mic.on svg { width: 18px; height: 18px; }
+    @keyframes sd-pulse { 0% { box-shadow: 0 0 0 0 rgba(192,48,79,.45); } 100% { box-shadow: 0 0 0 12px rgba(192,48,79,0); } }
+    @media (prefers-reduced-motion: reduce) { #view-site-diary .sd-mic.on { animation: none; } }
+    #view-site-diary .sd-dict-msg { margin: 4px 0 0; color: var(--ink); }
+    #view-site-diary .sd-dict-msg:empty { display: none; }
+    #view-site-diary .sd-dict-msg.warn { color: var(--ink); background: var(--flag-soft); border: 1px solid var(--flag); border-radius: var(--radius); padding: 6px 10px; }
     html.sd-locked, html.sd-locked body { overflow: hidden; }
     @media (pointer: fine) { #view-site-diary .sd-coarse { display: none; } }
     @media (max-width: 760px) {
