@@ -1859,19 +1859,23 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 .sk-lp-foot > span { font-size: inherit !important; }
 .sk-lp-srcs, #sk-lp-srcs { margin-left: 0; }
 /* terrain tools: shown only once LiDAR is loaded; at the right of the bar under the drawing on wide screens */
+/* terrain tools: shown only once LiDAR is loaded. On wide screens a small side panel at the left edge of the drawing, beside the toolbar; on phones a row in the Layers panel */
 .sk-ttools { display: flex; align-items: center; gap: 2px 4px; flex-wrap: wrap; }
 .sk-ttools[hidden] { display: none !important; }
-.sk-vbar { gap: 6px; }
-.sk-vbar .sk-viewopts { flex: 1 1 auto; width: auto !important; }
-.sk-vbar .sk-ttools { flex: none; padding-left: 8px; border-left: 1px solid var(--line); }
-.sk-ttools-k { font: 600 9.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: 0.07em; color: var(--muted); margin-right: 2px; }
-.sk-ttools .sk-btn, .sk-ttools .sk-tt { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px !important; min-height: 0 !important; height: 26px; font-size: 0.72rem !important; font-weight: 500 !important; border-radius: calc(var(--radius) - 2px); border: 1px solid transparent; background: none; color: var(--muted); cursor: pointer; position: relative; }
-.sk-ttools .sk-btn:hover, .sk-ttools .sk-tt:hover { color: var(--ink); border-color: var(--line); }
-.sk-ttools .sk-btn[aria-pressed="true"], .sk-ttools .sk-tt:has(input:checked) { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sk-ttools .sk-btn, .sk-ttools .sk-tt { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px !important; min-height: 0 !important; height: 30px; font-size: 0.74rem !important; font-weight: 500 !important; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--ink); cursor: pointer; position: relative; white-space: nowrap; }
+.sk-ttools .sk-btn:hover, .sk-ttools .sk-tt:hover { border-color: var(--line); background: var(--paper); }
+.sk-ttools .sk-btn[aria-pressed="true"], .sk-ttools .sk-tt:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
 .sk-ttools .sk-tt input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
 .sk-ttools .sk-tt:has(input:disabled) { opacity: 0.45; cursor: default; }
 .sk-ttools .sk-tt:has(input:focus-visible) { outline: 2px solid var(--accent); }
-.sk-ttools svg { display: block !important; width: 15px; height: 15px; }
+.sk-ttools svg { display: block !important; width: 17px; height: 17px; flex: none; }
+.sk-ttools-k { background: none; border: 0; padding: 2px 4px 4px; cursor: pointer; font: 600 9.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.sk-ttools-k::after { content: "\2039"; font-size: 13px; line-height: 1; }
+.sk-ttools.sk-tt-min .sk-ttools-k::after { content: "\203A"; }
+.sk-stage > .sk-ttools { position: absolute; left: 8px; top: 8px; z-index: 5; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 2px; padding: 6px; background: var(--surface); border: 1px solid var(--tool-line, var(--line)); border-radius: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.sk-stage > .sk-ttools.sk-tt-min .sk-ttools-k { font-size: 0 !important; justify-content: center; }
+.sk-stage > .sk-ttools.sk-tt-min :is(.sk-btn, .sk-tt) > span { display: none; }
+.sk-stage > .sk-ttools.sk-tt-min :is(.sk-btn, .sk-tt) { justify-content: center; padding: 4px !important; width: 32px; }
 .sk-lp-tslot .sk-ttools-k { display: none; }
 </style>
 </head>
@@ -3442,9 +3446,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261205b"></script>
-<script src="js/tools/sketch.js?v=20261205b"></script>
-<script src="js/tools/drawing-check.js?v=20261205b"></script>
+<script src="js/tools/sketch-templates.js?v=20261205c"></script>
+<script src="js/tools/sketch.js?v=20261205c"></script>
+<script src="js/tools/drawing-check.js?v=20261205c"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3456,7 +3460,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261205b"></script>
+<script src="js/site.js?v=20261205c"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>

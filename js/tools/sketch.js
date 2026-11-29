@@ -995,9 +995,9 @@
       '<div class="sk-lp-set" id="sk-lp-cset" hidden><div class="sk-lp-row"><span class="sk-lp-k">Every</span><select id="sk-mapiv" aria-label="Contour interval">' + [0.1, 0.25, 0.5, 1, 2, 5, 10].map(function (v) { return '<option value="' + v + '"' + (v === 0.5 ? " selected" : "") + ">" + v + " m</option>"; }).join("") + '</select><label class="sk-check" title="Height labels on the contours, each on a white mask"><input type="checkbox" id="sk-mapclab" checked> Labels</label></div><div class="sk-ivprev" id="sk-ivprev" hidden></div></div>' +
       lpItem("sk-maphs", false, "Hillshade", "sk-lp-hsub", '<input type="range" id="sk-maphop" min="0.15" max="1" step="0.05" value="0.5" aria-label="Hillshade fade">', "sk-lp-hset", "Hillshade settings") +
       '<div class="sk-lp-set" id="sk-lp-hset" hidden><label class="sk-check" title="Put the base map on top of the hillshade, so the relief shows through the faded map"><input type="checkbox" id="sk-maphsu"> Base map on top</label></div>' +
-      '<p class="small sk-lp-tip" id="sk-lp-ttip" hidden>Once LiDAR is loaded, Section, Catchment, Fall arrow and Flow lines appear in the bar under the drawing.</p>' +
+      '<p class="small sk-lp-tip" id="sk-lp-ttip" hidden>Once LiDAR is loaded, Section, Catchment, Fall arrow and Flow lines appear in a small panel at the left edge of the drawing, beside the toolbar.</p>' +
       '<div class="sk-lp-lab" id="sk-lp-tlab" hidden>Terrain tools</div><div class="sk-lp-tslot" id="sk-lp-tslot">' +
-      '<div class="sk-ttools" id="sk-ttools" role="group" aria-label="Terrain tools" hidden><span class="sk-ttools-k">LiDAR</span>' +
+      '<div class="sk-ttools" id="sk-ttools" role="group" aria-label="Terrain tools" hidden><button type="button" class="sk-ttools-k" id="sk-ttools-k" aria-expanded="true" title="Show or hide the names, to keep the drawing clear">LiDAR tools</button>' +
         '<button type="button" class="sk-btn sk-icbtn" id="sk-mapsect" aria-pressed="false" title="Section: drag a line on the map to draw a ground section from the LiDAR">' + LPI('<path d="M3 18l5-6 4 3 4-7 5 5M3 21h18"/>') + "<span>Section</span></button>" +
         '<button type="button" class="sk-btn sk-icbtn" id="sk-mapcatch" aria-pressed="false" title="Catchment: shows the flow lines, then click a ditch, stream or low point to outline the land that drains to it, with the longest flow path and outlet, as in the Catchment runoff tool">' + LPI('<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>') + "<span>Catchment</span></button>" +
         '<button type="button" class="sk-btn sk-icbtn" id="sk-mapfall" aria-pressed="false" title="Fall arrow: click on the map to add an arrow showing which way the ground falls there, with its gradient">' + LPI('<path d="M4 6l14 12M18 18h-6M18 18v-6"/>') + "<span>Fall arrow</span></button>" +
@@ -1206,8 +1206,8 @@
     if (tba && tl && tbe) { if (isMob()) { if (tba.parentNode !== tbe) tbe.insertBefore(tba, tbe.firstChild); } else if (tl.lastElementChild !== tba) tl.appendChild(tba); }
     var vo = $("sk-viewopts"), vb = $("sk-vbar"), vin = app.querySelector('[data-sec="view"] .sk-sec-in');
     if (vo && vb && vin) { if (isMob()) { if (vo.parentNode !== vin) vin.appendChild(vo); vb.hidden = true; } else { if (vo.parentNode !== vb) vb.appendChild(vo); vb.hidden = false; } }
-    var tt = $("sk-ttools"), tsl = $("sk-lp-tslot"); /* terrain tools: at the right of the bar under the drawing on wide screens, in the panel on phones */
-    if (tt && tsl && vb) { if (isMob()) { if (tt.parentNode !== tsl) tsl.appendChild(tt); } else if (vb.lastElementChild !== tt) vb.appendChild(tt); }
+    var tt = $("sk-ttools"), tsl = $("sk-lp-tslot"), stg = $("sk-stage"); /* terrain tools: a small side panel at the edge of the drawing, beside the toolbar, on wide screens; in the Layers panel on phones */
+    if (tt && tsl && stg) { if (isMob()) { if (tt.parentNode !== tsl) tsl.appendChild(tt); } else if (tt.parentNode !== stg) stg.appendChild(tt); }
     var lay = app.querySelector(".sk-layout"), main = $("sk-main");
     if (isMob()) { if (t.parentNode !== row) row.insertBefore(t, row.firstChild); bar.hidden = true; if (lay) { lay.classList.remove("sk-tl"); lay.classList.remove("sk-tl2"); var sd = $("sk-side"); if (sd && sd.parentNode !== lay) lay.insertBefore(sd, lay.firstChild); } if (bar.parentNode !== main) main.insertBefore(bar, $("sk-stage")); return; }
     if (t.parentNode !== slot) slot.appendChild(t);
@@ -3202,6 +3202,9 @@
   });
   /* keeps the panel's summaries in step: which base map, the contour interval, counts of layers on, and
      the terrain tools, which show in the bar under the drawing only once LiDAR has been loaded */
+  (function () { var b = $("sk-ttools-k"), tt = $("sk-ttools"), set = function (min) { tt.classList.toggle("sk-tt-min", min); b.setAttribute("aria-expanded", !min); };
+    try { set(localStorage.getItem("cp-sketch-ttmin") === "1"); } catch (e) {}
+    b.addEventListener("click", function () { var min = !tt.classList.contains("sk-tt-min"); set(min); try { localStorage.setItem("cp-sketch-ttmin", min ? "1" : "0"); } catch (e) {} }); })();
   function syncLp() {
     var d = doc(), m = d.map, el = $("sk-lp-csub"); if (!el) return;
     var osm = m ? m.osm !== false : $("sk-maposm").checked, bm = osm ? (m ? m.base || "osm" : $("sk-mapbase").value) : "none";
@@ -4065,7 +4068,7 @@
     ['#sk-tblay', "Utilities", "Hide or show the drawing with the eye. Right-click it to lock the whole drawing, just text, or just notes. The Xref button adds a picture or plan, under the drawing to trace over or onto it as an object. Once an xref is on the sheet, the same button shows, hides, locks, selects or removes it."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Right-click the magnet to choose which. Hold Alt to draw freely."],
     ["#sk-tball", "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
-    ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss. Once LiDAR is loaded under a map, the terrain tools (Section, Catchment, Fall arrow, Flow lines) join the right of this bar."]
+    ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss."]
   ];
   var tourEl = null, tourI = 0, tourRing = null, tourOne = false;
   /* The ? button opens a list of topics: look up one thing, or take the whole tour. */
