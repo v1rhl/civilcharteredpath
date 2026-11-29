@@ -1681,7 +1681,7 @@ html:not(.sk-mob) #sk-tbar .sk-tool:not(.sk-sec-body .sk-tool)[aria-pressed="tru
 html:not(.sk-mob) #sk-tbar .sk-ltog:not(:has(input:checked)) { color: var(--muted); }
 html:not(.sk-mob) #sk-tbar .sk-ltog:not(.sk-sec-body *):has(#sk-snap:checked) { background-color: var(--accent) !important; color: var(--accent-ink) !important; border-color: var(--accent) !important; }
 html:not(.sk-mob) #sk-tbar .sk-sideacts .sk-actions > :disabled { opacity: .4; }
-html:not(.sk-mob) #sk-tbar #sk-export { color: var(--accent) !important; }
+html:not(.sk-mob) #sk-tbar #sk-export:not(:hover):not([aria-expanded="true"]) { color: var(--ink) !important; } /* same as the other icons; it used to be picked out in the accent colour as the main action */
 /* the dock arrows: small, in one row, so the toolbar column doesn't need to scroll */
 html:not(.sk-mob) #sk-tbar .sk-tbdocks { display: none !important; } /* docking is by dragging the grip to an edge of the drawing */
 html:not(.sk-mob) #sk-tbar .sk-tbdocks .sk-win-b { width: 18px; height: 16px; font-size: 0.72rem; border-radius: 3px; }
@@ -3326,9 +3326,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261202y"></script>
-<script src="js/tools/sketch.js?v=20261202y"></script>
-<script src="js/tools/drawing-check.js?v=20261202y"></script>
+<script src="js/tools/sketch-templates.js?v=20261202z"></script>
+<script src="js/tools/sketch.js?v=20261202z"></script>
+<script src="js/tools/drawing-check.js?v=20261202z"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3340,7 +3340,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-left > .sk-side > .sk-tsep { padding-left: 6p
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261202y"></script>
+<script src="js/site.js?v=20261202z"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>
