@@ -756,10 +756,10 @@
   function insetFrame(it) {
     var c = it.c || "#15233a";
     /* viewports and details: title top left and scale bar bottom left, inside the box on a white mask */
-    var tt = (it.blank ? String(it.label || "Viewport").toUpperCase() : "DETAIL " + (it.label || "1")) + "  (" + insetScale(it) + ")", tsz = 13, twd = Math.min(it.w - 12, tw(tt, tsz, true) + 14);
+    var tt = (it.blank ? String(it.label || "Viewport").toUpperCase() : "DETAIL " + (it.label || "1")) + "  (" + insetScale(it) + ")", tsz = it.fs || 13, bh = r1(tsz * 1.7), twd = Math.min(it.w - 12, tw(tt, tsz, true) + 14); /* Text size sets the title (and the source box number) */
     return '<rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="none" stroke="' + c + '" stroke-width="2"/>' +
-      '<rect x="' + r1(it.x + 4) + '" y="' + r1(it.y + 4) + '" width="' + r1(twd) + '" height="22" fill="#fff" fill-opacity="0.92" stroke="' + c + '" stroke-width="0.6"/>' +
-      txt(it.x + 11, it.y + 20, tt, c, tsz, "start", ' font-weight="bold"') +
+      '<rect x="' + r1(it.x + 4) + '" y="' + r1(it.y + 4) + '" width="' + r1(twd) + '" height="' + bh + '" fill="#fff" fill-opacity="0.92" stroke="' + c + '" stroke-width="0.6"/>' +
+      txt(it.x + 11, r1(it.y + 4 + bh / 2 + tsz * 0.36), tt, c, tsz, "start", ' font-weight="bold"') +
       (it.sbar !== false && insetN(it) ? sbarAt(it.x + 14, it.y + it.h - 14, insetN(it), Math.max(40, Math.min(220, (it.w - 120) * 0.7)), "", true) : "");
   }
   function insetBody(it) {
@@ -767,7 +767,7 @@
     var d = doc(), k2 = it.k || 2, cx = it.x + it.w / 2, cy = it.y + it.h / 2, cid = "ic-" + it.id, inner = "", c = it.c || "#15233a";
     d.items.forEach(function (o) { if (o.type !== "inset") inner += draw(o); });
     var sw = it.w / k2, sh = it.h / k2, o2 = "";
-    if (!it.nosrc) o2 += '<rect x="' + r1(it.sx - sw / 2) + '" y="' + r1(it.sy - sh / 2) + '" width="' + r1(sw) + '" height="' + r1(sh) + '" fill="none" stroke="' + c + '" stroke-width="1.2" stroke-dasharray="8 5"/>' + txt(it.sx - sw / 2, it.sy - sh / 2 - 6, it.label || "1", c, 13, "start", ' font-weight="bold"');
+    if (!it.nosrc) o2 += '<rect x="' + r1(it.sx - sw / 2) + '" y="' + r1(it.sy - sh / 2) + '" width="' + r1(sw) + '" height="' + r1(sh) + '" fill="none" stroke="' + c + '" stroke-width="1.2" stroke-dasharray="8 5"/>' + txt(it.sx - sw / 2, it.sy - sh / 2 - 6, it.label || "1", c, it.fs || 13, "start", ' font-weight="bold"');
     return o2 + '<clipPath id="' + cid + '"><rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '"/></clipPath><rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="#fff"/>' +
       '<g clip-path="url(#' + cid + ')"><g transform="translate(' + r1(cx) + " " + r1(cy) + ") scale(" + r3(k2) + ") translate(" + r1(-it.sx) + " " + r1(-it.sy) + ')">' + (it.map !== false && d.map && d.map.show !== false ? '<use href="#sk-mapg"/>' : "") + inner + "</g></g>";
   }
