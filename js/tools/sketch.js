@@ -1447,6 +1447,11 @@
     var arr = function (dx, dy) { var tx = gx + dx * ga, ty = gy + dy * ga, bx0 = gx + dx * (ga - gh * 1.6), by0 = gy + dy * (ga - gh * 1.6); return "M" + r1(tx) + " " + r1(ty) + "L" + r1(bx0 - dy * gh) + " " + r1(by0 - dx * gh) + "L" + r1(bx0 + dy * gh) + " " + r1(by0 + dx * gh) + "Z"; };
     return '<g data-h="gmv" class="sk-gmv"><title>' + tip + '</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><path class="ar" d="M' + r1(gx - ga * 0.7) + " " + r1(gy) + "H" + r1(gx + ga * 0.7) + "M" + r1(gx) + " " + r1(gy - ga * 0.7) + "V" + r1(gy + ga * 0.7) + '"/><path class="hd" d="' + arr(1, 0) + arr(-1, 0) + arr(0, 1) + arr(0, -1) + '"/></g>';
   }
+  /* A padlock off the top-right corner of the selection: click to lock what's selected, or unlock it. */
+  function lockGrip(gx, gy, gr, on) {
+    var sc = gr * 1.55 / 24, tf = "translate(" + r1(gx - 12 * sc) + " " + r1(gy - 12 * sc) + ") scale(" + (Math.round(sc * 1000) / 1000) + ")";
+    return '<g data-h="glk" class="sk-gmv sk-glk' + (on ? " on" : "") + '"><title>' + (on ? "Locked. Click to unlock" : "Lock it so it can't be picked or moved by accident") + '</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><g transform="' + tf + '"><rect class="ar" x="6" y="11" width="12" height="9" rx="1.6"/><path class="ar" d="' + (on ? "M8.5 11V8a3.5 3.5 0 0 1 7 0v3" : "M8.5 11V8a3.5 3.5 0 0 1 6.6-1.6") + '"/></g></g>';
+  }
   function hnd(name, x, y, shape) {
     var r = Math.max(7 * k, 6);
     return shape === "sq" ? '<rect data-h="' + name + '" x="' + r1(x - r) + '" y="' + r1(y - r) + '" width="' + r1(2 * r) + '" height="' + r1(2 * r) + '" class="sk-h"/>' : '<circle data-h="' + name + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(r) + '" class="sk-h"/>';
@@ -1544,12 +1549,14 @@
         if (!anyLock) { /* a grip in the middle to drag the whole selection */
           o += moveGrip((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, Math.max(13 * k, 10), "Drag to move the selection");
         }
+        if (!doc().lockDraw) { var lgr = Math.max(10 * k, 8), lgo = pg + lgr + 3 * Math.max(k, 1); o += lockGrip(bx.x2 + lgo, bx.y1 - lgo, lgr, gl.some(function (x) { return x.lock; })); }
       }
     } else if (sel) {
       var it = byId(sel.id), el = gContent.querySelector('[data-id="' + sel.id + '"] .v');
       if (it && el) {
         var bb; try { bb = el.getBBox(); } catch (e) { bb = null; }
         if (bb) { var p = 6 * Math.max(k, 1); o += '<rect x="' + r1(bb.x - p) + '" y="' + r1(bb.y - p) + '" width="' + r1(bb.width + 2 * p) + '" height="' + r1(bb.height + 2 * p) + '" class="sk-sel' + (locked(it) ? " lk" : "") + '" stroke-width="' + sw + '"/>'; }
+        if (bb && !doc().lockDraw) { var lgr1 = Math.max(10 * k, 8), lgo1 = p + lgr1 + 3 * Math.max(k, 1); o += lockGrip(bb.x + bb.width + lgo1, bb.y - lgo1, lgr1, !!it.lock); }
         if (!locked(it)) {
           if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (SEG[it.type]) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
@@ -2145,6 +2152,7 @@
     var h = e.target.closest("[data-h]");
     if (h && /^xs\d$/.test(h.dataset.h) && sel && xbox) { begin(); var ci = +h.dataset.h[2], cx0 = ci === 0 || ci === 3 ? xbox.x2 : xbox.x1, cy0 = ci < 2 ? xbox.y2 : xbox.y1; drag = { type: "xs", orig: clone(selList()), ax: cx0, ay: cy0, cx: ci === 0 || ci === 3 ? xbox.x1 : xbox.x2, cy: ci < 2 ? xbox.y1 : xbox.y2 }; return; }
     if (h && h.dataset.h === "xrot" && sel && xbox) { begin(); var rcx = (xbox.x1 + xbox.x2) / 2, rcy = (xbox.y1 + xbox.y2) / 2; drag = { type: "xrot", orig: clone(selList()), cx: rcx, cy: rcy, a0: Math.atan2(p.y - rcy, p.x - rcx) }; return; }
+    if (h && h.dataset.h === "glk" && sel && !doc().lockDraw) { var lkl = selList(), lkOn = !lkl.some(function (x) { return x.lock; }); begin(); lkl.forEach(function (x) { x.lock = lkOn; }); commit(); renderProps(); status(lkOn ? "Locked. Click the padlock, or right-click it, to unlock." : "Unlocked."); return; }
     if (h && h.dataset.h === "gmv" && !isSet() && sel && sel.k === "item") { var gmi = byId(sel.id); if (gmi && !locked(gmi)) { begin(); drag = { type: "move", orig: clone(gmi), start: p }; } return; }
     if (h && h.dataset.h === "gmv" && isSet()) { var gml = selList(); if (!gml.some(locked)) { begin(); drag = { type: "gmove", orig: clone(gml), start: p }; } return; }
     if (h && h.dataset.h !== "first" && sel) {
