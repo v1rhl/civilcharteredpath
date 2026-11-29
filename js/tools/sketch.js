@@ -935,7 +935,7 @@
 
       '<div class="sk-actions"><button type="button" class="sk-btn" id="sk-undo" title="Undo (Ctrl+Z)">Undo</button><button type="button" class="sk-btn" id="sk-redo" title="Redo (Ctrl+Y)">Redo</button>' +
         '<button type="button" class="sk-btn" id="sk-clear">Clear</button><button type="button" class="sk-btn" id="sk-maprefresh" title="Refresh the map: fetch the map tiles, contours and layers again">Refresh map</button>' +
-        '<select id="sk-fmt" hidden aria-hidden="true" tabindex="-1">' + EXPF.map(function (f) { return '<option value="' + f[0] + '">' + f[1] + "</option>"; }).join("") + '</select><button type="button" class="btn" id="sk-export" aria-haspopup="menu" aria-expanded="false" aria-controls="sk-expmenu" title="Export" aria-label="Export"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button></div>' +
+        '<select id="sk-fmt" hidden aria-hidden="true" tabindex="-1">' + EXPF.map(function (f) { return '<option value="' + f[0] + '">' + f[1] + "</option>"; }).join("") + '</select><button type="button" class="btn" id="sk-export" aria-haspopup="menu" aria-expanded="false" aria-controls="sk-expmenu" title="Export, or save and open a sketch file" aria-label="Export, save or open"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button></div>' +
     "</div>" +
     '<div class="sk-toolrow"><div class="sk-tools" id="sk-tools" role="toolbar" aria-label="Drawing tools"></div><div class="sk-tools sk-tools2" id="sk-tools2" role="toolbar" aria-label="Shapes and symbols"></div>' +
       '<label class="sk-check" id="sk-ermode" hidden>Erase <select id="sk-erm"><option value="whole">Whole item</option><option value="part">Part of a line</option></select></label>' +
@@ -2664,7 +2664,8 @@
      say which, with a choice to add them, open the legend editor, or export as it is. */
   /* Export is one button with its formats in a drop-down menu */
   var expMenu = document.createElement("div"); expMenu.className = "sk-expmenu"; expMenu.id = "sk-expmenu"; expMenu.setAttribute("role", "menu"); expMenu.hidden = true;
-  expMenu.innerHTML = EXPF.map(function (f) { return '<button type="button" role="menuitem" data-f="' + f[0] + '">' + f[1] + "</button>"; }).join("");
+  expMenu.innerHTML = EXPF.map(function (f) { return '<button type="button" role="menuitem" data-f="' + f[0] + '">' + f[1] + "</button>"; }).join("") +
+    '<button type="button" role="menuitem" class="sk-exp-sv" data-sv="save" title="Download every sheet as one file you can open here later to carry on">Save sketch file</button><button type="button" role="menuitem" data-sv="open" title="Open a .cpsketch file you saved earlier">Open sketch file…</button>';
   document.body.appendChild(expMenu);
   function expClose() { expMenu.hidden = true; $("sk-export").setAttribute("aria-expanded", "false"); }
   $("sk-export").addEventListener("click", function () {
@@ -2675,7 +2676,7 @@
     expMenu.style.top = (r.bottom + 4 + mh > innerHeight - 8 ? Math.max(8, r.top - 4 - mh) : r.bottom + 4) + "px";
     var cur = expMenu.querySelector('[data-f="' + $("sk-fmt").value + '"]') || expMenu.firstChild; cur.focus();
   });
-  expMenu.addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (!b) return; $("sk-fmt").value = b.dataset.f; expClose(); startExport(); });
+  expMenu.addEventListener("click", function (e) { var v = e.target.closest("[data-sv]"); if (v) { expClose(); return v.dataset.sv === "save" ? saveSketch() : openSketch(); } var b = e.target.closest("[data-f]"); if (!b) return; $("sk-fmt").value = b.dataset.f; expClose(); startExport(); });
   expMenu.addEventListener("keydown", function (e) {
     var bs = [].slice.call(expMenu.children), i = bs.indexOf(document.activeElement);
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); bs[(i + (e.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length].focus(); }
@@ -2710,6 +2711,65 @@
     if (f === "png" || f === "jpeg") { var sc0 = fitSc(G.W, G.H, 2), dpi = Math.round(sc0 * 4 * 25.4); raster(exportSvg(), G.W, G.H, sc0, "image/" + f, 0.92, function (b) { if (!b) return fail(); status(sc0 < 2 ? "Saved at about " + dpi + " dpi: browsers limit how big an image can be. For full detail on a sheet this size, export PDF or SVG." : ""); download(b, fname(f === "jpeg" ? "jpg" : "png")); }); }
     else exportPdf(f === "pdfall", function (b) { if (!b) return fail(); status(f === "pdfall" ? S.sheets.length + " sheets saved as one PDF, each page at its sheet's own paper size." : ""); download(b, fname("pdf", f === "pdfall")); });
   }
+
+  /* ---------- Sketch files: save everything to one file and open it again later ----------
+     A .cpsketch file is JSON: { app, format, saved, sketch: { cur, sheets } }. Each sheet carries its items,
+     xref images (as data URLs), page settings, title block, legend and map settings, including the contours,
+     hillshade and layer features already fetched. format goes up only when old files need converting, so
+     a file from an older version always opens; a newer one is refused with a clear message. Nothing is
+     uploaded: the file is built and read in this browser. */
+  var SKF_APP = "civilcharteredpath-sketch", SKF_VER = 1;
+  function saveSketch() {
+    var t = doc().tb, nm = (t.project || [t.ref, t.title].filter(Boolean).join(" ") || "sketch").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "sketch";
+    var body = JSON.stringify({ app: SKF_APP, format: SKF_VER, saved: new Date().toISOString(), sketch: { cur: S.cur, sheets: S.sheets } });
+    download(new Blob([body], { type: "application/json" }), nm + ".cpsketch");
+    status(S.sheets.length + " sheet" + (S.sheets.length > 1 ? "s" : "") + " saved to " + nm + ".cpsketch (" + Math.max(1, Math.round(body.length / 1024)) + " KB). Open it from Export, Open sketch file, to carry on.");
+  }
+  var skfIn = document.createElement("input"); skfIn.type = "file"; skfIn.accept = ".cpsketch,.json,application/json"; skfIn.hidden = true; skfIn.id = "sk-skfile"; app.appendChild(skfIn);
+  function openSketch() { skfIn.value = ""; skfIn.click(); }
+  function skfSheets(o) {
+    if (!o || o.app !== SKF_APP || !o.sketch) throw new Error("This isn't a sketch file from this site.");
+    if (!(o.format >= 1)) throw new Error("This sketch file has no version number, so it can't be read.");
+    if (o.format > SKF_VER) throw new Error("This file was saved by a newer version of the sketch pad. Reload the page to get the latest version, then open it again.");
+    var sh = o.sketch.sheets; if (!Array.isArray(sh) || !sh.length) throw new Error("This sketch file has no sheets in it.");
+    return sh.map(function (x, i) {
+      if (!x || typeof x !== "object" || Array.isArray(x)) throw new Error("Sheet " + (i + 1) + " in this file is damaged.");
+      var b = blankSheet(i + 1); for (var k in x) b[k] = x[k];
+      if (!Array.isArray(b.items)) b.items = []; if (!Array.isArray(b.under)) b.under = []; if (!b.tb || typeof b.tb !== "object") b.tb = blankSheet(i + 1).tb;
+      b.seq = b.items.concat(b.under).reduce(function (m, it) { var q = parseInt(String(it && it.id).replace(/^\D+/, ""), 10); return q >= m ? q + 1 : m; }, +b.seq > 0 ? +b.seq : 1);
+      return b;
+    });
+  }
+  function skfApply(sh, cur, add) {
+    if (add) { var at = S.sheets.length; S.sheets = S.sheets.concat(sh); S.cur = at; }
+    else { S.sheets = sh; S.cur = cur >= 0 && cur < sh.length ? cur : 0; }
+    hist = {}; sel = null; pend = null; underKey = ""; mapKeyV = ""; closeCtx(); persist(); renderAll(); syncControls(); renderProps();
+  }
+  skfIn.addEventListener("change", function () {
+    var f = skfIn.files && skfIn.files[0]; skfIn.value = ""; if (!f) return;
+    var rd = new FileReader();
+    rd.onerror = function () { status("Couldn't read " + f.name + "."); };
+    rd.onload = function () {
+      var o, sh; try { o = JSON.parse(rd.result); sh = skfSheets(o); } catch (er) { status(er instanceof SyntaxError ? f.name + " isn't a sketch file: it couldn't be read as one." : er.message); return; }
+      var cur = +o.sketch.cur || 0, n = sh.length, what = n + " sheet" + (n > 1 ? "s" : "");
+      var done = function (add) { skfApply(sh, cur, add); status("Opened " + f.name + ": " + what + (add ? " added after your own." : ".") + (sh.some(function (x) { return x.map; }) ? " Map tiles and layer pictures load again from their sources." : "")); };
+      var empty = S.sheets.every(function (x) { return !x.items.length && !x.under.length && !x.map; });
+      if (empty) return done(false);
+      closeCtx(); closeFly(); var old = app.querySelector(".sk-skfdlg"); if (old) old.remove();
+      var dl = document.createElement("div"); dl.className = "sk-dlg sk-skfdlg"; dl.setAttribute("role", "dialog"); dl.setAttribute("aria-label", "Open sketch file");
+      dl.innerHTML = '<div class="sk-dlg-h"><b>Open ' + esc(f.name) + '</b><button type="button" class="sk-win-b" data-skf="x" aria-label="Close">×</button></div>' +
+        '<p class="small">It has ' + what + (o.saved ? ", saved " + esc(new Date(o.saved).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })) : "") + '. You have ' + S.sheets.length + " sheet" + (S.sheets.length > 1 ? "s" : "") + " open now. Replacing them can't be undone, so save a sketch file of your own first if you need them.</p>" +
+        '<div class="sk-lg-foot" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn" data-skf="rep">Replace my sheets</button><button type="button" class="sk-btn" data-skf="add">Add as new sheets</button><button type="button" class="sk-btn" data-skf="save">Save mine first</button><button type="button" class="sk-btn" data-skf="x">Cancel</button></div>';
+      app.appendChild(dl); dl.querySelector(".btn").focus();
+      dl.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-skf]"); if (!b) return; var w = b.dataset.skf;
+        if (w === "save") { saveSketch(); return; }
+        dl.remove(); if (w === "rep") done(false); else if (w === "add") done(true);
+      });
+      dl.addEventListener("keydown", function (e) { if (e.key === "Escape") dl.remove(); });
+    };
+    rd.readAsText(f);
+  });
 
   /* ---------- Map backdrop: OpenStreetMap tiles and EA LiDAR contours ----------
      The sheet is laid out in British National Grid, grid north up, with the centre of the drawing frame
@@ -4259,7 +4319,7 @@
         '<div class="sk-ph-ms"><span class="sk-lab">Sheets</span>' + S.sheets.map(function (s, i) { return mi('data-phs="' + i + '"' + (i === S.cur ? ' aria-current="true"' : ""), esc(s.tb.ref || "Sheet " + (i + 1)), s.tb.title ? esc(s.tb.title) : ""); }).join("") + mi('data-phm="new"', "+ New sheet") + "</div>" +
         '<div class="sk-ph-ms"><span class="sk-lab">More tools</span><div class="sk-ph-mgrid">' + [["dim", "Dimension"], ["leader", "Note with arrow"], ["arrow", "Arrow"], ["hatch", "Hatch"], ["circle", "Circle"], ["rect", "Rectangle"]].map(function (t) { return mi('data-pht="' + t[0] + '"', t[1]); }).join("") + "</div>" + mi('data-phm="all"', "All tools and settings", "Scale, map, title block, layers and every tool") + "</div>" +
         '<div class="sk-ph-ms"><span class="sk-lab">Trace over</span>' + mi('data-phm="cam"', "Take a photo") + mi('data-phm="file"', "Choose a photo or plan") + "</div>" +
-        '<div class="sk-ph-ms"><span class="sk-lab">Save</span><div class="sk-ph-mgrid">' + EXPF.map(function (f) { return mi('data-phx="' + f[0] + '"', f[1]); }).join("") + "</div></div>" +
+        '<div class="sk-ph-ms"><span class="sk-lab">Save</span><div class="sk-ph-mgrid">' + EXPF.map(function (f) { return mi('data-phx="' + f[0] + '"', f[1]); }).join("") + "</div>" + mi('data-phm="skfsave"', "Save sketch file", "Every sheet in one file, to open here later") + mi('data-phm="skfopen"', "Open sketch file") + "</div>" +
         '<div class="sk-ph-ms">' + mi('data-phm="checks"', (document.documentElement.classList.contains("sk-ph-warn") ? "Hide" : "Show") + " drawing checks") + mi('data-phm="clear" class="danger"', "Clear this sheet") + "</div>" +
         '<p class="small">Your sketch stays in this browser. Nothing is uploaded.</p>';
       menu.hidden = false; var f = menu.querySelector(".sk-ph-mi"); if (f) f.focus({ preventScroll: true });
@@ -4286,6 +4346,8 @@
       else if (d.pht) setTool(d.pht);
       else if (d.phx) { $("sk-fmt").value = d.phx; startExport(); }
       else if (d.phm === "new") $("sk-new").click();
+      else if (d.phm === "skfsave") saveSketch();
+      else if (d.phm === "skfopen") openSketch();
       else if (d.phm === "all") { var al = app.querySelector('details.sk-sec[data-sec="alltools"]'); if (al) al.open = true; setDrawer(true); }
       else if (d.phm === "cam") cam.click();
       else if (d.phm === "file") $("sk-img").click();
