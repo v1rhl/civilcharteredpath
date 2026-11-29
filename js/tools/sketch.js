@@ -1436,7 +1436,7 @@
   function panBy(dx, dy, v0) { v0 = v0 || zv || { s: 1, tx: 0, ty: 0 }; zv = clampView({ s: v0.s, tx: v0.tx + dx, ty: v0.ty + dy }); zvSheet = doc(); applyView(); }
   function fitView() { zv = null; applyView(); status(""); }
   var underKey = "";
-  function renderAll() { legBox.frame = null; syncLp();
+  function renderAll() { legBox.frame = null; syncLp(); syncXrefBtn();
     var d = doc(), G = geo();
     svg.setAttribute("viewBox", vbStr()); fitSheet(); var fb0 = $("sk-fit"); if (fb0) fb0.disabled = !zv;
     stage.classList.toggle("port", d.orient === "port");
@@ -1553,6 +1553,8 @@
     bar.innerHTML = '<button type="button" class="sk-warnbar-h" id="sk-warnmin" aria-expanded="' + !S.chkwc + '" title="' + (S.chkwc ? "Show the checklist warnings" : "Fold the checklist warnings away") + '"><span class="sk-warnpill">' + warnCur.length + "</span>" + (S.chkwc ? "" : "<span>Checks</span><span aria-hidden=\"true\">›</span>") + "</button>" +
       (S.chkwc ? "" : '<ol class="sk-warnlist">' + warnCur.map(function (w, i) { return '<li><button type="button" data-wi="' + i + '" title="' + esc(warnTxt(w)) + '"><span class="sk-warnpill' + (w.id === "sp" ? " sp" : "") + '">' + esc(wRef(w)) + "</span><span>" + esc(w.why) + "</span></button>" + (w.id === "sp" ? '<button type="button" class="sk-addw" data-addw="' + esc(w.word) + '" title="Add &quot;' + esc(w.word) + '&quot; to your dictionary (kept in this browser)">+</button>' : "") + "</li>"; }).join("") + "</ol>");
   }
+  /* the topmost xref under a point on the sheet, allowing for its rotation */
+  function underAt(p) { var L = doc().under; for (var i = L.length - 1; i >= 0; i--) { var im = L[i], a = -(im.rot || 0) * Math.PI / 180, dx = p.x - im.x, dy = p.y - im.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= im.w / 2 && Math.abs(ly) <= im.h / 2) return im; } return null; }
   function renderUI() {
     var o = "", sw = 1.5; /* screen px: these outlines use non-scaling strokes */
     if (sel && sel.k === "img") {
@@ -1731,7 +1733,7 @@
     Array.prototype.forEach.call(app.querySelectorAll("[data-ml]"), function (c) { c.checked = !!(d.map && d.map.on && d.map.on[c.dataset.ml]); });
     syncLp(); $("sk-gridinfo").textContent = d.dscale ? "grid " + fmtM(toM(GRID)) : "";
     Array.prototype.forEach.call(app.querySelectorAll("[data-snap]"), function (c) { c.checked = !!S.snaps[c.dataset.snap]; c.disabled = !d.snap; });
-    $("sk-show-draw").checked = d.showDraw; $("sk-lock-draw").checked = d.lockDraw; $("sk-show-under").checked = d.showUnder; $("sk-lock-under").checked = d.lockUnder;
+    $("sk-show-draw").checked = d.showDraw; $("sk-lock-draw").checked = d.lockDraw; $("sk-show-under").checked = d.showUnder; $("sk-lock-under").checked = d.lockUnder; if (typeof syncXrefBtn === "function") syncXrefBtn();
     Array.prototype.forEach.call(app.querySelectorAll("[data-paper]"), function (b) { b.setAttribute("aria-pressed", b.dataset.paper === (d.paper || "A4")); });
     $("sk-showframe").checked = d.frame !== false; $("sk-tbs").value = d.tbs || "medium"; $("sk-rev").checked = !!d.showRev; $("sk-caps").checked = !!d.caps; $("sk-addrev").hidden = !d.showRev || geo().tb.off; $("sk-delrev").hidden = $("sk-addrev").hidden || !(d.revs && d.revs.length > 1); $("sk-fs").value = style.fs; $("sk-hsc").value = style.hsc || 1; $("sk-hang").value = style.ha || 0; $("sk-hbg").value = style.hbg || ""; $("sk-hbo").value = style.hbo == null ? 1 : style.hbo;
     $("sk-wm").value = d.wmc ? "*" : (d.wm || ""); $("sk-wmtext").hidden = !d.wmc; if (d.wmc && document.activeElement !== $("sk-wmtext")) $("sk-wmtext").value = d.wm || "";
@@ -2193,6 +2195,7 @@
     }
     if (t === "select" || t === "xform") {
       var g = e.target.closest("[data-id]"), u = e.target.closest("[data-uid]");
+      if (!g && !u && d.showUnder && !d.lockUnder) { var uh = underAt(p); if (uh) u = gUnder.querySelector('[data-uid="' + uh.id + '"]'); } /* the grid sits over the xref, so find it by where you clicked */
       /* locked items can be selected with a click (so the padlock can unlock them), but not dragged: the move below is skipped for them */
       var add = e.shiftKey || e.ctrlKey || e.metaKey;
       if (g && d.showDraw && add) { /* Shift or Ctrl click adds or removes an item (or its whole group) */
@@ -2482,17 +2485,38 @@
   /* One button for pictures: the Xref button asks whether the picture goes under the drawing to trace over,
      or onto the drawing as an object (this replaced the separate Add image tool). */
   var xrefPop = document.createElement("div"); xrefPop.className = "sk-xrefpop"; xrefPop.hidden = true; xrefPop.setAttribute("role", "menu");
-  xrefPop.innerHTML = '<button type="button" role="menuitem" data-xr="under"><b>Xref to trace over</b><small>Sits faded under the drawing. Lock it with the picture toggle.</small></button><button type="button" role="menuitem" data-xr="item"><b>Picture on the drawing</b><small>An object you can move, resize, lock and export.</small></button>';
+  /* With an xref on the sheet, the same button also shows, hides, locks, selects and removes it. */
+  function xrefMenu() {
+    var d = doc(), has = d.under.length > 0, ck = function (on) { return '<span class="sk-xr-ck" aria-hidden="true">' + (on ? "✓" : "") + "</span>"; };
+    xrefPop.innerHTML = (has ? '<div class="sk-xr-h">Xref on this sheet</div>' +
+        '<button type="button" role="menuitemcheckbox" aria-checked="' + !!d.showUnder + '" data-xr="show" class="sk-xr-row">' + ck(d.showUnder) + "<b>Show xref</b></button>" +
+        '<button type="button" role="menuitemcheckbox" aria-checked="' + !!d.lockUnder + '" data-xr="lock" class="sk-xr-row">' + ck(d.lockUnder) + "<b>Lock xref</b><small>so it can't be picked or moved</small></button>" +
+        '<button type="button" role="menuitem" data-xr="sel" class="sk-xr-row"><span class="sk-xr-ck"></span><b>Move, resize or rotate</b><small>selects it, with handles</small></button>' +
+        '<button type="button" role="menuitem" data-xr="del" class="sk-xr-row sk-xr-del"><span class="sk-xr-ck"></span><b>Remove xref' + (d.under.length > 1 ? "s" : "") + "</b></button>" +
+        '<div class="sk-xr-h">Add</div>' : "") +
+      '<button type="button" role="menuitem" data-xr="under"><b>' + (has ? "Another xref to trace over" : "Xref to trace over") + '</b><small>Sits faded under the drawing, to trace over.</small></button><button type="button" role="menuitem" data-xr="item"><b>Picture on the drawing</b><small>An object you can move, resize, lock and export.</small></button>';
+  }
+  function xrefAct(k) {
+    var d = doc(), flip = function (id) { var c = $(id); c.checked = !c.checked; c.dispatchEvent(new Event("change", { bubbles: true })); };
+    xrefPop.hidden = true;
+    if (k === "show") { flip("sk-show-under"); status(d.showUnder ? "Xref shown." : "Xref hidden."); }
+    else if (k === "lock") { flip("sk-lock-under"); status(d.lockUnder ? "The xref is locked." : "The xref is unlocked: click it to move, resize or rotate it."); }
+    else if (k === "sel") { var im = d.under[d.under.length - 1]; if (!im) return; if (!d.showUnder) flip("sk-show-under"); if (d.lockUnder) flip("sk-lock-under"); setTool("select"); sel = { k: "img", id: im.id }; renderUI(); renderProps(); status("Xref selected. Drag it to move, the square handle to resize and the round one to rotate. Lock it from the Xref button when it's in place."); }
+    else if (k === "del") { if (!d.under.length) return; begin(); d.under = []; commit(); if (sel && sel.k === "img") sel = null; underKey = ""; renderAll(); renderProps(); status("Xref removed. Undo brings it back."); }
+    syncXrefBtn();
+  }
+  function syncXrefBtn() { var b = $("sk-img-btn"), d = doc(); if (b) b.setAttribute("aria-pressed", d.under.length > 0 && d.showUnder !== false); }
   app.appendChild(xrefPop);
   function pickXref(asItem) { xrefPop.hidden = true; xrefFull = document.fullscreenElement === app || app.classList.contains("sk-full"); if (xrefFull) window.addEventListener("focus", function () { setTimeout(xrefBack, 0); }, { once: true }); $(asItem ? "sk-img2" : "sk-img").click(); }
   $("sk-img-btn").addEventListener("click", function () {
     if (isMob()) { pickXref(false); return; }
     if (!xrefPop.hidden) { xrefPop.hidden = true; return; }
-    xrefPop.hidden = false; var r = this.getBoundingClientRect(), pw = xrefPop.offsetWidth, ph = xrefPop.offsetHeight;
+    xrefMenu(); xrefPop.hidden = false; var r = this.getBoundingClientRect(), pw = xrefPop.offsetWidth, ph = xrefPop.offsetHeight;
     var tbr = $("sk-tbar").getBoundingClientRect(), lx = tbr.width < 300 && r.right <= tbr.right + 1 ? tbr.right : r.right; xrefPop.style.left = Math.max(8, Math.min(lx + 8, innerWidth - pw - 8)) + "px"; xrefPop.style.top = Math.max(8, Math.min(r.top, innerHeight - ph - 8)) + "px";
     var f0 = xrefPop.querySelector("button"); if (f0) f0.focus({ preventScroll: true });
   });
-  xrefPop.addEventListener("click", function (e) { var b = e.target.closest("[data-xr]"); if (b) pickXref(b.dataset.xr === "item"); });
+  xrefPop.addEventListener("click", function (e) { var b = e.target.closest("[data-xr]"); if (!b) return; var k = b.dataset.xr; if (k === "under" || k === "item") pickXref(k === "item"); else xrefAct(k); });
+  $("sk-img-btn").addEventListener("contextmenu", function (e) { if (isMob()) return; e.preventDefault(); this.click(); });
   document.addEventListener("pointerdown", function (e) { if (!xrefPop.hidden && !xrefPop.contains(e.target) && !e.target.closest("#sk-img-btn")) xrefPop.hidden = true; }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") xrefPop.hidden = true; });
   $("sk-img").addEventListener("change", function () { if (this.files[0]) addImageFile(this.files[0]); this.value = ""; xrefBack(); });
@@ -3985,7 +4009,7 @@
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
     ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
     ["#sk-export", "Export", "Save as PNG, JPEG, SVG, PDF or DXF for CAD. Your drawing stays in this browser: nothing is uploaded."],
-    ['#sk-tblay', "Utilities", "Hide or show the drawing and the xref with the eye and picture toggles. Right-click either one to lock it: the whole drawing, just text, or just notes. The Xref button adds a picture or plan: under the drawing to trace over, or onto it as an object."],
+    ['#sk-tblay', "Utilities", "Hide or show the drawing with the eye. Right-click it to lock the whole drawing, just text, or just notes. The Xref button adds a picture or plan, under the drawing to trace over or onto it as an object. Once an xref is on the sheet, the same button shows, hides, locks, selects or removes it."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Right-click the magnet to choose which. Hold Alt to draw freely."],
     ["#sk-tball", "All tools", "Every tool is in here. Click the star on a tool to put it on the toolbar."],
     ["#sk-vbar", "View settings", "Grid, the checks list, spelling, scale, scale bar and watermark sit along the bottom. Checks flags drawing checklist items the sheet seems to miss. Once LiDAR is loaded under a map, the terrain tools (Section, Catchment, Fall arrow, Flow lines) join the right of this bar."]
