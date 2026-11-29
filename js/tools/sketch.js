@@ -1888,7 +1888,7 @@
     Array.prototype.forEach.call(pe.querySelectorAll("button[data-act]"), function (b) { var k = b.dataset.act.replace(/^g(?=del|lock|unlock)/, ""); if (!PI[k] || b.dataset.ib) return; var t = b.textContent.trim(); b.dataset.ib = "1"; b.dataset.tip = !b.title ? t : b.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? b.title : t + ": " + b.title; b.removeAttribute("title"); b.setAttribute("aria-label", t); b.innerHTML = PI[k]; b.classList.add("sk-ibtn", "sk-pib"); if (k === "del") b.classList.add("sk-pdel"); });
     Array.prototype.forEach.call(pe.querySelectorAll("label.sk-check"), function (l) { var cb = l.querySelector('input[type="checkbox"]'); if (!cb || !PI[cb.id] || l.dataset.ib) return; var t = l.textContent.trim(); l.dataset.ib = "1"; l.dataset.tip = l.title ? (l.title.toLowerCase().indexOf(t.toLowerCase().split(" ")[0]) > -1 ? l.title : t + ": " + l.title) : t; l.removeAttribute("title"); cb.setAttribute("aria-label", t); Array.prototype.slice.call(l.childNodes).forEach(function (n) { if (n.nodeType === 3) l.removeChild(n); }); l.insertAdjacentHTML("beforeend", PI[cb.id]); l.classList.add("sk-picheck"); });
   }
-  function renderProps() { updateCtx(); renderProps0(); var pe = $("sk-props"); iconProps(pe); if (!pe.innerHTML) pe.innerHTML = '<span class="sk-props-none">Nothing selected. Click an item to change it, or drag a box round several.</span>'; pe.hidden = false; var hn = $("sk-hint"); if (hn) { hn.textContent = HINTS[tool[mode]] || ""; hn.title = hn.textContent; } if (window.innerWidth > 1000) fitSheet(); }
+  function renderProps() { updateCtx(); renderProps0(); var pe = $("sk-props"); if (ctxEl && pe.closest(".sk-ctx") && !selList().length && !(sel && sel.k === "img")) closeCtx(); iconProps(pe); if (!pe.innerHTML) pe.innerHTML = '<span class="sk-props-none">Nothing selected. Click an item to change it, or drag a box round several.</span>'; pe.hidden = false; var hn = $("sk-hint"); if (hn) { hn.textContent = HINTS[tool[mode]] || ""; hn.title = hn.textContent; } if (window.innerWidth > 1000) fitSheet(); }
   function renderProps0() {
     var p = $("sk-props"), it = sel && sel.k === "item" ? byId(sel.id) : null, im = sel && sel.k === "img" ? imgById(sel.id) : null;
     if (im) {
@@ -3865,7 +3865,11 @@
   /* Right-click menu: formatting and actions for whatever is under the pointer (or the selection). The
      controls drive the same side-bar style controls and properties-bar buttons, so they behave alike. */
   var ctxEl = null;
-  function closeCtx() { if (ctxEl) { ctxEl.remove(); ctxEl = null; } }
+  /* On wide screens the item's own options and actions (length, label, size, flip, order, copy, lock, delete)
+     move from the bar under the drawing into this window while it is open, so everything for the item is in one place. */
+  var propsHome = null;
+  function propsBack() { if (propsHome && propsEl.parentNode !== propsHome) propsHome.insertBefore(propsEl, propsHome.firstChild); propsEl.classList.remove("sk-props-in"); }
+  function closeCtx() { if (ctxEl) { propsBack(); ctxEl.remove(); ctxEl = null; } }
   function ctxMenu(e) {
     if (tool[mode] !== "select" && e.type === "contextmenu" && !mapMode) { /* right-click on the drawing with a tool on: finish what's in hand and go back to Select */
       e.preventDefault(); closeCtx(); if (drag && drag.type !== "xs") drag = null; setTool("select"); status("Back to Select."); return;
@@ -3882,9 +3886,12 @@
     if (l.some(function (x) { return x.type === "text" || x.type === "leader" || x.type === "dim" || x.label != null; })) o += '<div class="sk-ctx-row"><span>Text size</span><select data-cs="sk-fs">' + [8, 10, 12, 14, 16, 18, 24, 32].map(function (v) { var cur = l[0].size || l[0].fs || style.fs; return '<option value="' + v + '"' + (cur === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>";
     if (has(/^hatch$/)) { var h0 = l.filter(function (x) { return x.type === "hatch"; })[0]; o += '<div class="sk-ctx-row"><span>Hatch</span><select data-cs="sk-pat">' + PATS.map(function (x) { return '<option value="' + x[0] + '"' + (h0.pat === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><select data-cs="sk-hsc" aria-label="Hatch scale">' + [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map(function (v) { return '<option value="' + v + '"' + ((h0.ps || 1) === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + '</select><select data-cs="sk-hang" aria-label="Hatch angle">' + [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map(function (v) { return '<option value="' + v + '"' + ((h0.ha || 0) === v ? " selected" : "") + ">" + v + "°</option>"; }).join("") + "</select></div>" +
       '<div class="sk-ctx-row"><span>Fill</span><select data-cs="sk-hbg">' + hfillOpts(h0.bg) + '</select><select data-cs="sk-hbo" aria-label="Fill strength">' + hopOpts(h0.bo) + "</select></div>"; }
-    var acts = Array.prototype.map.call(propsEl.querySelectorAll("button[data-act]"), function (b) { return '<button type="button" class="sk-ctx-act' + (b.dataset.act === "del" || b.dataset.act === "gdel" ? " del" : "") + '" data-ca="' + esc(b.dataset.act) + '">' + esc(b.textContent) + "</button>"; });
-    if (acts.length) o += '<div class="sk-ctx-acts">' + acts.join("") + "</div>";
-    ctxEl = document.createElement("div"); ctxEl.className = "sk-ctx"; ctxEl.setAttribute("role", "menu"); ctxEl.innerHTML = o; app.appendChild(ctxEl);
+    var inWin = !isMob();
+    if (!inWin) { var acts = Array.prototype.map.call(propsEl.querySelectorAll("button[data-act]"), function (b) { return '<button type="button" class="sk-ctx-act' + (b.dataset.act === "del" || b.dataset.act === "gdel" ? " del" : "") + '" data-ca="' + esc(b.dataset.act) + '">' + esc(b.textContent) + "</button>"; });
+      if (acts.length) o += '<div class="sk-ctx-acts">' + acts.join("") + "</div>"; }
+    ctxEl = document.createElement("div"); ctxEl.className = "sk-ctx"; ctxEl.setAttribute("role", "menu"); ctxEl.innerHTML = o;
+    if (inWin) { if (!propsHome) propsHome = propsEl.parentNode; var ib = document.createElement("div"); ib.className = "sk-ctx-item"; ib.appendChild(propsEl); propsEl.classList.add("sk-props-in"); ctxEl.appendChild(ib); }
+    app.appendChild(ctxEl);
     var r = ctxEl.getBoundingClientRect(), x = Math.min(e.clientX, window.innerWidth - r.width - 8), y = Math.min(e.clientY, window.innerHeight - r.height - 8);
     ctxEl.style.left = Math.max(4, x) + "px"; ctxEl.style.top = Math.max(4, y) + "px";
     ctxEl.addEventListener("click", function (ev) {

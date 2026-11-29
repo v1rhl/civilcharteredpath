@@ -1103,6 +1103,17 @@ html:not(.sk-mob) .sk-side [data-sec="view"] { display: none; }
 .sk-ctx-act { text-align: left; background: none; border: 0; padding: 5px 8px; border-radius: 4px; cursor: pointer; color: var(--ink); font: inherit; }
 .sk-ctx-act:hover, .sk-ctx-act:focus-visible { background: var(--accent-soft, #e6eff2); }
 .sk-ctx-act.del { color: #b84a32; }
+/* the selected item's own options and actions, moved in from the bar under the drawing while this window is open */
+.sk-ctx { max-width: 380px; }
+.sk-ctx-item { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 2px; }
+.sk-ctx .sk-props-in { position: static !important; display: flex !important; flex-wrap: wrap !important; align-items: center; gap: 6px 8px !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; padding: 0 4px 2px !important; margin: 0; border: 0 !important; background: none !important; box-shadow: none !important; }
+.sk-ctx .sk-props-in > .sk-lab:first-child { display: none; }
+.sk-ctx .sk-props-in > .sk-lab:not(:first-child) { flex-basis: 100%; margin-top: 2px; }
+.sk-ctx .sk-props-in label { white-space: nowrap; }
+.sk-ctx .sk-props-in :is(input[type="text"], input[type="number"], select, textarea) { max-width: 9em; }
+/* in the bar under the drawing, a selection just shows its name: its options are on right-click */
+html:not(.sk-mob) .sk-bar2 > #sk-props:not(:has(.sk-props-none)) > :not(:first-child) { display: none !important; }
+html:not(.sk-mob) .sk-bar2 > #sk-props:not(:has(.sk-props-none))::after { content: "Right-click it for its options"; color: var(--muted); font-size: var(--sk-ts, 0.72rem); white-space: nowrap; }
 .sk-dlg { position: fixed; z-index: 70; right: 24px; top: 90px; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 120px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 36px rgba(0,0,0,.25); padding: 12px 14px; font-size: 0.86rem; }
 .sk-dlg-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .sk-dlg h4 { margin: 10px 0 4px; font: 600 0.72rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
@@ -3431,9 +3442,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261204c"></script>
-<script src="js/tools/sketch.js?v=20261204c"></script>
-<script src="js/tools/drawing-check.js?v=20261204c"></script>
+<script src="js/tools/sketch-templates.js?v=20261204d"></script>
+<script src="js/tools/sketch.js?v=20261204d"></script>
+<script src="js/tools/drawing-check.js?v=20261204d"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3445,7 +3456,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261204c"></script>
+<script src="js/site.js?v=20261204d"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>
