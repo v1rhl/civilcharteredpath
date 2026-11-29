@@ -105,7 +105,7 @@
     moment: "Click to place an applied moment. Reverse it below.",
     dim: "Drag between two points to dimension them. The length is measured for you; type your own text below to override it.",
     arrow: "Drag from the tail to the point. Arrowhead size is in the panel below once it's drawn.",
-    rect: "Drag from one corner to the opposite corner.",
+    rect: "Drag from one corner to the opposite corner. Hold Shift for a square, or pick Square in its right-click options.",
     circle: "Press on the centre and drag out to the radius.",
     curve: "Click points along the curve; it bends smoothly through them. Press Enter or double-click to finish, or click the first point to close it.",
     fig: "Click to place a person, car or item of plant at true size for the drawing scale. Right-click the tool to pick which one: people, cars, vans, excavators, a backhoe loader, roller, dumper, lorries, a mixer truck, telehandler and crane, in plan or profile. Sizes are typical: check the machine you'll actually use.",
@@ -1263,6 +1263,7 @@
         : t === "veg" ? '<label class="sk-check" title="Size of each new stamp: its canopy across for a tree, or its spread. Leave blank to drag each one out.">Canopy diameter <input type="number" data-vcan min="0" step="any" style="width:5.5em" value="' + (style.vcan || "") + '" placeholder="drag"> ' + (measured() ? "m" : "mm") + '</label><label class="sk-check" title="Trees only. Leave blank for a simple dot at the centre.">Trunk diameter <input type="number" data-vtr min="0" step="any" style="width:5em" value="' + (style.vtr || "") + '" placeholder="dot"> ' + (measured() ? "m" : "mm") + "</label>"
         : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" + '<label class="sk-check" title="The name under each figure or vehicle. Changing this sets it for new ones and for all already on this sheet."><input type="checkbox" data-flab' + (style.flab === false ? "" : " checked") + '> Name labels</label>'
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
+        : t === "rect" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Shape"><button type="button" data-rm="rect" aria-pressed="' + (style.rmode !== "sq") + '">Rectangle</button><button type="button" data-rm="sq" aria-pressed="' + (style.rmode === "sq") + '">Square</button></div>'
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
       md.hidden = !md.innerHTML; figPicker(md.querySelector("[data-fk]"));
       var r = btn.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, VW = window.innerWidth, VH = window.innerHeight, x, y;
@@ -1276,6 +1277,7 @@
       if (e.target.closest('[data-tp="x"]')) return close();
       var lm = e.target.closest("[data-lm]"), dm = e.target.closest("[data-dm]");
       if (lm) { style.lmode = lm.dataset.lm; pop.querySelectorAll("[data-lm]").forEach(function (b) { b.setAttribute("aria-pressed", b === lm); }); status(style.lmode === "poly" ? "Polyline: click each point, then press Enter or double-click to finish." : HINTS.line); }
+      var rm = e.target.closest("[data-rm]"); if (rm) { style.rmode = rm.dataset.rm === "sq" ? "sq" : ""; pop.querySelectorAll("[data-rm]").forEach(function (b) { b.setAttribute("aria-pressed", b === rm); }); status(style.rmode === "sq" ? "Square: drag from one corner. The sides stay equal (hold Shift for any rectangle)." : HINTS.rect); }
       var em = e.target.closest("[data-em]"); if (em) { $("sk-erm").value = em.dataset.em; pop.querySelectorAll("[data-em]").forEach(function (b) { b.setAttribute("aria-pressed", b === em); }); status(em.dataset.em === "part" ? "Drag across a line to rub out just that part of it." : HINTS.eraser); }
       if (dm) { style.dmode = dm.dataset.dm; pop.querySelectorAll("[data-dm]").forEach(function (b) { b.setAttribute("aria-pressed", b === dm); }); status(style.dmode === "ang" ? "Angle: click the end of the first line, then the corner, then the end of the second line." : HINTS.dim); }
     });
@@ -2326,7 +2328,8 @@
         drag.el.innerHTML = draw(drag.item); return;
       case "erase": eraseAt(e); return;
       case "seg":
-        var b = snapPt(p); if (e.shiftKey) b = constrain(drag.a, b);
+        var b = snapPt(p); if (drag.temp.type === "rect" && (style.rmode === "sq") !== !!e.shiftKey) { var sdx = b.x - drag.a.x, sdy = b.y - drag.a.y, sz = Math.max(Math.abs(sdx), Math.abs(sdy)); b = { x: r1(drag.a.x + (sdx < 0 ? -sz : sz)), y: r1(drag.a.y + (sdy < 0 ? -sz : sz)) }; } /* Square: equal sides (Shift swaps) */
+        else if (e.shiftKey && drag.temp.type !== "rect") b = constrain(drag.a, b);
         drag.temp.x2 = b.x; drag.temp.y2 = b.y; renderLive(); lenStatus(drag.a, b, drag.temp.type); return;
       case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * Math.max(k, 1) && !drag.fixed) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
       case "hatch0": if (dist(p, drag.start) > 8 * Math.max(k, 1)) drag.type = "hatchR";
