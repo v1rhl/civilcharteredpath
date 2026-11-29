@@ -4171,7 +4171,7 @@
     function render() {
       var F = findings(), U = used();
       var h = '<div class="sk-dlg-h"><b>Colour check</b><button type="button" class="sk-win-b" data-cx="x" aria-label="Close">×</button></div>' +
-        '<p class="small">Checks whether the colours on this sheet can still be told apart by people with colour blindness (about 1 in 12 men), and whether any are too faint on white paper. Worked out in this browser.</p>' +
+        '<p class="small">Checks whether the colours on this sheet can still be told apart by people with colour blindness, and whether any are too faint on white paper. Worked out in this browser.</p>' +
         '<h4>Preview the sheet as</h4><div class="sk-seg sk-seg-sm sk-cvd-seg" role="group" aria-label="Preview">' + [["", "Normal"], ["protan", "Red-blind"], ["deutan", "Green-blind"], ["tritan", "Blue-blind"], ["grey", "Greyscale"]].map(function (x) { return '<button type="button" data-cv="' + x[0] + '" aria-pressed="' + (view === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
         '<p class="small">The preview changes only what you see here. Exports keep the real colours.</p>';
       if (!U.length) h += "<h4>Results</h4><p>Nothing is drawn yet. Run the check when the drawing is finished.</p>";
