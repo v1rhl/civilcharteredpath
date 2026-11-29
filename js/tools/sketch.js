@@ -756,10 +756,10 @@
   function insetFrame(it) {
     var c = it.c || "#15233a";
     /* viewports and details: title top left and scale bar bottom left, inside the box on a white mask */
-    var tt = (it.blank ? String(it.label || "Viewport").toUpperCase() : "DETAIL " + (it.label || "1")) + "  (" + insetScale(it) + ")", tsz = 13, twd = Math.min(it.w - 12, tw(tt, tsz, true) + 14);
+    var tt = (it.blank ? String(it.label || "Viewport").toUpperCase() : "DETAIL " + (it.label || "1")) + "  (" + insetScale(it) + ")", tsz = it.fs || 13, bh = r1(tsz * 1.7), twd = Math.min(it.w - 12, tw(tt, tsz, true) + 14); /* Text size sets the title (and the source box number) */
     return '<rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="none" stroke="' + c + '" stroke-width="2"/>' +
-      '<rect x="' + r1(it.x + 4) + '" y="' + r1(it.y + 4) + '" width="' + r1(twd) + '" height="22" fill="#fff" fill-opacity="0.92" stroke="' + c + '" stroke-width="0.6"/>' +
-      txt(it.x + 11, it.y + 20, tt, c, tsz, "start", ' font-weight="bold"') +
+      '<rect x="' + r1(it.x + 4) + '" y="' + r1(it.y + 4) + '" width="' + r1(twd) + '" height="' + bh + '" fill="#fff" fill-opacity="0.92" stroke="' + c + '" stroke-width="0.6"/>' +
+      txt(it.x + 11, r1(it.y + 4 + bh / 2 + tsz * 0.36), tt, c, tsz, "start", ' font-weight="bold"') +
       (it.sbar !== false && insetN(it) ? sbarAt(it.x + 14, it.y + it.h - 14, insetN(it), Math.max(40, Math.min(220, (it.w - 120) * 0.7)), "", true) : "");
   }
   function insetBody(it) {
@@ -767,7 +767,7 @@
     var d = doc(), k2 = it.k || 2, cx = it.x + it.w / 2, cy = it.y + it.h / 2, cid = "ic-" + it.id, inner = "", c = it.c || "#15233a";
     d.items.forEach(function (o) { if (o.type !== "inset") inner += draw(o); });
     var sw = it.w / k2, sh = it.h / k2, o2 = "";
-    if (!it.nosrc) o2 += '<rect x="' + r1(it.sx - sw / 2) + '" y="' + r1(it.sy - sh / 2) + '" width="' + r1(sw) + '" height="' + r1(sh) + '" fill="none" stroke="' + c + '" stroke-width="1.2" stroke-dasharray="8 5"/>' + txt(it.sx - sw / 2, it.sy - sh / 2 - 6, it.label || "1", c, 13, "start", ' font-weight="bold"');
+    if (!it.nosrc) o2 += '<rect x="' + r1(it.sx - sw / 2) + '" y="' + r1(it.sy - sh / 2) + '" width="' + r1(sw) + '" height="' + r1(sh) + '" fill="none" stroke="' + c + '" stroke-width="1.2" stroke-dasharray="8 5"/>' + txt(it.sx - sw / 2, it.sy - sh / 2 - 6, it.label || "1", c, it.fs || 13, "start", ' font-weight="bold"');
     return o2 + '<clipPath id="' + cid + '"><rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '"/></clipPath><rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="#fff"/>' +
       '<g clip-path="url(#' + cid + ')"><g transform="translate(' + r1(cx) + " " + r1(cy) + ") scale(" + r3(k2) + ") translate(" + r1(-it.sx) + " " + r1(-it.sy) + ')">' + (it.map !== false && d.map && d.map.show !== false ? '<use href="#sk-mapg"/>' : "") + inner + "</g></g>";
   }
@@ -2533,14 +2533,16 @@
   var xrefPop = document.createElement("div"); xrefPop.className = "sk-xrefpop"; xrefPop.hidden = true; xrefPop.setAttribute("role", "menu");
   /* With an xref on the sheet, the same button also shows, hides, locks, selects and removes it. */
   function xrefMenu() {
-    var d = doc(), has = d.under.length > 0, ck = function (on) { return '<span class="sk-xr-ck" aria-hidden="true">' + (on ? "✓" : "") + "</span>"; };
-    xrefPop.innerHTML = (has ? '<div class="sk-xr-h">Xref on this sheet</div>' +
-        '<button type="button" role="menuitemcheckbox" aria-checked="' + !!d.showUnder + '" data-xr="show" class="sk-xr-row">' + ck(d.showUnder) + "<b>Show xref</b></button>" +
-        '<button type="button" role="menuitemcheckbox" aria-checked="' + !!d.lockUnder + '" data-xr="lock" class="sk-xr-row">' + ck(d.lockUnder) + "<b>Lock xref</b><small>so it can't be picked or moved</small></button>" +
-        '<button type="button" role="menuitem" data-xr="sel" class="sk-xr-row"><span class="sk-xr-ck"></span><b>Move, resize or rotate</b><small>selects it, with handles</small></button>' +
-        '<button type="button" role="menuitem" data-xr="del" class="sk-xr-row sk-xr-del"><span class="sk-xr-ck"></span><b>Remove xref' + (d.under.length > 1 ? "s" : "") + "</b></button>" +
-        '<div class="sk-xr-h">Add</div>' : "") +
-      '<button type="button" role="menuitem" data-xr="under"><b>' + (has ? "Another xref to trace over" : "Xref to trace over") + '</b><small>Sits faded under the drawing, to trace over.</small></button><button type="button" role="menuitem" data-xr="item"><b>Picture on the drawing</b><small>An object you can move, resize, lock and export.</small></button>';
+    var d = doc(), has = d.under.length > 0, I = function (path) { return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + "</svg>"; };
+    var row = function (k, icon, label, tip, role, on, cls) { return '<button type="button" role="' + (role || "menuitem") + '"' + (role ? ' aria-checked="' + !!on + '"' : "") + ' data-xr="' + k + '" class="sk-xr-row' + (cls ? " " + cls : "") + '" title="' + tip + '">' + I(icon) + "<span>" + label + "</span>" + (role ? '<i class="sk-xr-ck" aria-hidden="true">' + (on ? "✓" : "") + "</i>" : "") + "</button>"; };
+    xrefPop.innerHTML = (has ? '<div class="sk-xr-h">Xref</div>' +
+        row("show", '<path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', "Show", "Show or hide the xref under the drawing", "menuitemcheckbox", d.showUnder) +
+        row("lock", '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', "Lock", "Lock it so it can't be picked or moved", "menuitemcheckbox", d.lockUnder) +
+        row("sel", '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>', "Move, resize, rotate", "Select it, with handles to move, resize and rotate") +
+        row("del", '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', "Remove", "Remove the xref" + (d.under.length > 1 ? "s" : "") + " from this sheet (undo brings it back)", "", false, "sk-xr-del") +
+        '<div class="sk-xr-sep"></div>' : "") +
+      row("under", '<path d="M4 7l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4" stroke-dasharray="2.2 2"/>', has ? "Add another xref" : "Xref to trace over", "Sits faded under the drawing, to trace over") +
+      row("item", '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/>', "Picture on the drawing", "An object you can move, resize, lock and export");
   }
   function xrefAct(k) {
     var d = doc(), flip = function (id) { var c = $(id); c.checked = !c.checked; c.dispatchEvent(new Event("change", { bubbles: true })); };
@@ -4064,6 +4066,7 @@
     ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
     ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
+    ["#sk-ttools", "LiDAR tools", "Once LiDAR is loaded under the map (EA LiDAR in England, or a file of your own), this panel appears beside the toolbar. Section draws a ground section along a line you drag. Catchment shows the flow lines, then outlines the land draining to a point you click, with its longest flow path and outlet. Fall arrow marks which way the ground falls where you click, with its gradient. Flow lines shows where water runs. Click the panel's heading to fold it down to icons.", "lidar"],
     ["#sk-export", "Export", "Save as PNG, JPEG, SVG, PDF or DXF for CAD. Your drawing stays in this browser: nothing is uploaded."],
     ['#sk-tblay', "Utilities", "Hide or show the drawing with the eye. Right-click it to lock the whole drawing, just text, or just notes. The Xref button adds a picture or plan, under the drawing to trace over or onto it as an object. Once an xref is on the sheet, the same button shows, hides, locks, selects or removes it."],
     ["#sk-snap", "Snapping", "Snap ties points to the grid and to ends, middles and crossings of what you've drawn. Right-click the magnet to choose which. Hold Alt to draw freely."],
@@ -4082,6 +4085,9 @@
   }
   /* The formatting step shows it working: the Line tool's formatting window opens beside the card. */
   function tourDemo(k) {
+    var lt = $("sk-ttools"); /* the LiDAR step shows the terrain tools panel even before any LiDAR is loaded, then hides it again */
+    if (lt && k === "lidar" && !isMob() && lt.parentNode === stage) { if (lt.hidden) { lt.hidden = false; lt.dataset.tourShown = "1"; } return lt; }
+    if (lt && lt.dataset.tourShown) { delete lt.dataset.tourShown; lt.hidden = !(doc().map && (doc().map.c || doc().map.hs)); }
     var tp = $("sk-toolpop"); if (!tp) return null;
     if (k === "fmt" && !isMob()) {
       var lb = document.querySelector('#sk-tbar .sk-tool[data-tool="line"]'); if (!lb || !lb.getClientRects().length) return null;
@@ -4165,7 +4171,7 @@
     function render() {
       var F = findings(), U = used();
       var h = '<div class="sk-dlg-h"><b>Colour check</b><button type="button" class="sk-win-b" data-cx="x" aria-label="Close">×</button></div>' +
-        '<p class="small">Checks whether the colours on this sheet can still be told apart by people with colour blindness (about 1 in 12 men), and whether any are too faint on white paper. Worked out in this browser.</p>' +
+        '<p class="small">Checks whether the colours on this sheet can still be told apart by people with colour blindness, and whether any are too faint on white paper. Worked out in this browser.</p>' +
         '<h4>Preview the sheet as</h4><div class="sk-seg sk-seg-sm sk-cvd-seg" role="group" aria-label="Preview">' + [["", "Normal"], ["protan", "Red-blind"], ["deutan", "Green-blind"], ["tritan", "Blue-blind"], ["grey", "Greyscale"]].map(function (x) { return '<button type="button" data-cv="' + x[0] + '" aria-pressed="' + (view === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
         '<p class="small">The preview changes only what you see here. Exports keep the real colours.</p>';
       if (!U.length) h += "<h4>Results</h4><p>Nothing is drawn yet. Run the check when the drawing is finished.</p>";
