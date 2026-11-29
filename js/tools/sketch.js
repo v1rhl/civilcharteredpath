@@ -1605,7 +1605,7 @@
 
   /* ---------- Toolbar ---------- */
   /* Show only the style options that matter for the active tool or the selected items. */
-  var CTX_TOOL = { veg: /^veg$/, line: /^(pen|line|arrow|rect|circle|poly|member|brk|cloud|hatch)$/, text: /^(text|leader|dim|udl|pload|moment|section|wl)$/, hatch: /^hatch$/ };
+  var CTX_TOOL = { veg: /^veg$/, line: /^(pen|line|curve|contour|arrow|rect|circle|poly|member|brk|cloud|hatch)$/, text: /^(text|leader|dim|udl|pload|moment|section|wl)$/, hatch: /^hatch$/ };
   var CTX_TYPE = { veg: /^veg$/, line: /^(stroke|line|arrow|rect|circle|poly|member|brk|cloud|hatch)$/, text: /^(text|leader|dim|udl|pload|moment|section|wl)$/, hatch: /^hatch$/ };
   function updateCtx() {
     var t = tool[mode], l = sel && sel.k !== "img" ? selList() : [], any = false;
