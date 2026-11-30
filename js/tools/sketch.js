@@ -140,7 +140,7 @@
 
   /* ---------- Storage ---------- */
   function blankSheet(n, from) {
-    return { orient: from ? from.orient : "land", tb: { project: from ? from.tb.project : "", ref: "SK-" + pad(n), title: "", date: today() },
+    return { orient: from ? from.orient : "land", tb: { project: "", ref: "SK-" + pad(n), title: "", date: today() },
       items: [], under: [], seq: 1, grid: true, snap: true, scale: 0.2, showUnder: true, lockUnder: false, showDraw: true, lockDraw: false };
   }
   function loadStore() {
