@@ -2786,6 +2786,8 @@
       miss.map(function (F) { return '<div class="sk-lg-row">' + legSvg(F.L) + '<span class="sk-lg-t">' + esc(legDefault(F.L)) + " <i>(" + esc(Object.keys(F.types).join(", ")) + ")</i></span></div>"; }).join("") +
       '</div><div class="sk-lg-foot" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn" data-lw="add">Add them and export</button><button type="button" class="sk-btn" data-lw="edit">Open the legend editor</button><button type="button" class="sk-btn" data-lw="go">Export as it is</button><label class="sk-check"><input type="checkbox" data-lw="off"> Don\'t check again</label></div>';
     app.appendChild(dl);
+    var lwAway = function (e) { if (!dl.isConnected) { document.removeEventListener("pointerdown", lwAway, true); return; } if (!dl.contains(e.target)) { dl.remove(); document.removeEventListener("pointerdown", lwAway, true); } }; /* clicking away cancels, as the × does */
+    setTimeout(function () { document.addEventListener("pointerdown", lwAway, true); }, 0);
     dl.addEventListener("click", function (e) {
       var b = e.target.closest("[data-lw]"); if (!b || b.tagName === "INPUT") return;
       if (dl.querySelector('input[data-lw="off"]').checked) try { localStorage.setItem("cp-sketch-legwarn", "off"); } catch (er) {}
@@ -2859,6 +2861,8 @@
         dl.remove(); if (w === "rep") done(false); else if (w === "add") done(true);
       });
       dl.addEventListener("keydown", function (e) { if (e.key === "Escape") dl.remove(); });
+      var skfAway = function (e) { if (!dl.isConnected) { document.removeEventListener("pointerdown", skfAway, true); return; } if (!dl.contains(e.target)) { dl.remove(); document.removeEventListener("pointerdown", skfAway, true); } }; /* clicking away cancels, and changes nothing */
+      setTimeout(function () { document.addEventListener("pointerdown", skfAway, true); }, 0);
     };
     rd.readAsText(f);
   });
@@ -4326,7 +4330,8 @@
       tourEl.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); tourEnd(); } else if (e.key === "ArrowRight" && tourI < TOUR.length - 1) { tourI++; tourShow(); } else if (e.key === "ArrowLeft" && tourI) { tourI--; tourShow(); } }); }
     closeFly(); closeCtx(); tourI = 0; tourOne = false; tourEl.hidden = false; window.addEventListener("resize", tourShow); if (topics) tourTopics(); else tourShow();
   }
-  $("sk-help").addEventListener("click", function () { tourStart(true); });
+  $("sk-help").addEventListener("click", function () { if (tourEl && !tourEl.hidden) tourEnd(); else tourStart(true); }); /* the button opens and closes it */
+  document.addEventListener("pointerdown", function (e) { if (!tourEl || tourEl.hidden) return; var t = e.target; if (tourEl.contains(t) || (t.closest && t.closest("#sk-help, .sk-toolpop.sk-tour-demo"))) return; tourEnd(); }, true); /* clicking away closes Help and the tour, like the other pop-outs */
   (function () { var seen = null; try { seen = localStorage.getItem("cp-sketch-tour"); } catch (e) {} if (!seen) setTimeout(function () { if (app.offsetParent || document.fullscreenElement === app) tourStart(); }, 900); })();
   /* ---------- Colour check: can the drawing be read with colour blindness? ----------
      Every colour on the sheet is run through simulations of the three kinds of colour blindness (Machado,
