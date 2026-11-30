@@ -220,8 +220,8 @@
   }
   function segPts(it) { return [{ x: it.x1, y: it.y1 }, { x: it.x2, y: it.y2 }]; }
   /* A slope marker can follow an alignment (pts) instead of a straight line (x1..y2). */
-  function isSeg(t) { return !!isSeg(t) && !(t.type === "slope" && t.pts); }
-  function isPts(t) { return !!isPts(t) || (t.type === "slope" && !!t.pts); }
+  function isSeg(t) { return !!SEG[t.type] && !(t.type === "slope" && t.pts); }
+  function isPts(t) { return !!PTS[t.type] || (t.type === "slope" && !!t.pts); }
   function norm(it) { var dx = it.x2 - it.x1, dy = it.y2 - it.y1, L = Math.hypot(dx, dy) || 1; return { dx: dx / L, dy: dy / L, nx: dy / L, ny: -dx / L, L: L }; }
   /* ---------- Snapping ----------
      Grid plus object snaps. Object snaps look only at items near the pointer, and the
