@@ -2034,7 +2034,7 @@
         (nh ? '<span class="small">' + nh + " item" + (nh > 1 ? "s" : "") + ' frozen</span><button type="button" class="sk-btn" data-dhide="clear" title="Show every frozen item in this detail again">Thaw all</button>' : "");
     }
     if (it.type === "image") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
-    if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + '</span><button type="button" class="sk-btn" data-act="mklabel">Label area</button>'; }
+    if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + "</span>" + (byId(it.alab) ? '<button type="button" class="sk-btn" data-act="mklabel" title="Write the current area into its label again">Update area label</button><button type="button" class="sk-btn" data-act="rmlabel">Remove area label</button>' : '<button type="button" class="sk-btn" data-act="mklabel">Label area</button>'); } /* the shape stays selected, so these stay to hand */
     h += '<button type="button" class="sk-btn" data-act="fmt" aria-pressed="' + (fmtSrc ? "true" : "false") + '" title="Copy formatting: then click other items to give them this colour, weight, line type and text style. Right-click or Esc to stop">Copy formatting</button>';
     h += ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="lock" title="Lock it so it cannot be picked or moved by accident. Right-click it to unlock">Lock</button><button type="button" class="sk-btn danger" data-act="del">Delete</button>';
     p.innerHTML = h;
@@ -2137,7 +2137,10 @@
     var xk = e.target.closest("[data-xk]"); if (xk && sel && sel.k === "item") { var xi = byId(sel.id); if (xi && xi.type === "xhair") { begin(); xi.kind = xk.dataset.xk; style.xk = xi.kind; commit(); renderAll(); renderProps(); } return; }
     var b = e.target.closest("[data-act]"); if (!b || !sel) return; var a = b.dataset.act;
     if (/^o-/.test(a)) { orderSel(a.slice(2)); return; }
-    if (a === "mklabel") { var it0 = byId(sel.id); if (!it0) return; var ar = areaOf(it0), c0 = centroidOf(it0); var tl = addItem(base("text", { x: r1(c0.x - 30), y: r1(c0.y - 9), text: fmtArea(ar, scaleAt(c0.x, c0.y)), size: Math.max(style.fs, 12), mask: true })); selectItem(tl); return; }
+    if (a === "mklabel") { var it0 = byId(sel.id); if (!it0) return; var ar = areaOf(it0), c0 = centroidOf(it0), txt0 = fmtArea(ar, scaleAt(c0.x, c0.y)), tl0 = byId(it0.alab), had0 = !!tl0;
+      begin(); if (tl0) tl0.text = txt0; else { tl0 = base("text", { x: r1(c0.x - 30), y: r1(c0.y - 9), text: txt0, size: Math.max(style.fs, 12), mask: true }); doc().items.push(tl0); it0.alab = tl0.id; } commit();
+      renderAll(); renderProps(); status(!had0 ? "Area label added. Drag it to move it, or double-click it to change the text." : "Area label updated to " + txt0 + "."); return; }
+    if (a === "rmlabel") { var it1 = byId(sel.id), tl1 = it1 && byId(it1.alab); if (!it1) return; begin(); if (tl1) doc().items = doc().items.filter(function (x) { return x !== tl1; }); delete it1.alab; commit(); renderAll(); renderProps(); status("Area label removed."); return; }
     if (sel.k === "img") {
       var im = imgById(sel.id); if (!im) return; begin();
       if (a === "irot90") im.rot = ((im.rot || 0) + 90) % 360; else if (a === "ireset") im.rot = 0; else if (a === "del") { doc().under = doc().under.filter(function (x) { return x.id !== im.id; }); sel = null; }
