@@ -18,7 +18,7 @@
   var WIDTHS = [[1, "Hairline"], [2, "Fine"], [4, "Medium"], [7, "Heavy"], [14, "Marker"]];
   var LINES = [["solid", "Solid"], ["dashed", "Dashed"], ["dashdot", "Dash-dot"], ["dotted", "Dotted"], ["centre", "Centreline"]];
   var VEG = [["tree", "Tree (plan)"], ["conifer", "Conifer (plan)"], ["bush", "Bush or shrub (plan)"], ["grassp", "Grass or planting (plan)"], ["treel", "Tree (section)"], ["shrubl", "Shrub (section)"], ["grassl", "Grass (section)"]];
-  var PATS = [["diag", "Diagonal"], ["cross", "Cross-hatch"], ["concrete", "Concrete"], ["earth", "Soil / earth"], ["steel", "Steel"], ["granular", "Granular stone"], ["sand", "Sand"], ["fill", "Solid fill"], ["solid", "Light tint"], ["none", "No pattern (fill only)"]];
+  var PATS = [["diag", "Diagonal"], ["cross", "Cross-hatch"], ["concrete", "Concrete"], ["earth", "Soil / earth"], ["steel", "Steel"], ["granular", "Granular stone"], ["sand", "Sand"], ["masonry", "Masonry (brick / block)"], ["riprap", "Riprap / rock armour"], ["fill", "Solid fill"], ["solid", "Light tint"], ["none", "No pattern (fill only)"]];
   /* a hatch can also have a solid fill under its pattern, in any colour and strength */
   var HFILLS = [["", "No fill"]].concat(COLORS).concat([["#ffffff", "White"], ["#f2d16b", "Yellow"], ["#9ec5e8", "Light blue"], ["#b9d9a5", "Light green"], ["#d9c2a5", "Buff"]]);
   var HOPS = [[1, "Solid"], [0.75, "75%"], [0.5, "50%"], [0.3, "30%"], [0.15, "15%"]];
@@ -425,6 +425,13 @@
       s = 44; body = [[8, 9, 5, 3.6, 20], [24, 6, 4, 3, -15], [37, 12, 4.5, 3.4, 40], [14, 24, 4, 3.2, 70], [30, 26, 5.5, 3.8, -30], [6, 37, 4.2, 3, 10], [21, 38, 3.6, 2.8, 55], [38, 36, 4, 3.2, -60]].map(function (e) { return '<ellipse cx="' + e[0] + '" cy="' + e[1] + '" rx="' + e[2] + '" ry="' + e[3] + '" transform="rotate(' + e[4] + " " + e[0] + " " + e[1] + ')" fill="none" stroke="' + c + '" stroke-width="0.9"/>'; }).join("");
     } else if (pat === "sand") { /* fine stipple */
       s = 24; body = '<g fill="' + c + '">' + [[2, 3], [9, 1], [16, 5], [21, 2], [5, 10], [13, 9], [19, 12], [1, 16], [8, 17], [15, 15], [22, 19], [4, 22], [11, 21], [18, 22]].map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="0.75"/>'; }).join("") + "</g>";
+    }
+    else if (pat === "masonry") { /* stretcher bond: courses with the joints staggered by half a unit */
+      s = 32; body = L("M0 0H32M0 8H32M0 16H32M0 24H32M8 0V8M24 0V8M0 8V16M16 8V16M8 16V24M24 16V24M0 24V32M16 24V32", 0.9);
+    } else if (pat === "riprap") { /* large angular rocks packed tight with narrow joints; rocks crossing the tile edge are drawn again on the far side so it tiles without seams */
+      s = 84; var rk = "M72.1 4.5L71.8 -7.1L83.9 -13.3L97.4 -2.9L97.7 4.1L81.2 13.1ZM18.3 88.1L18.1 81.3L28.9 72.1L42.6 75.2L41.7 91.5L27.8 98.0ZM67.6 -7.1L67.7 4.4L53.8 11.7L45.7 7.2L46.5 -8.7L54.6 -14.5ZM-1.8 27.1L-1.1 16.2L15.5 7.2L25.2 17.1L24.7 22.1L12.4 36.2ZM29.7 17.2L43.5 11.1L51.4 15.5L54.3 29.9L45.5 36.9L29.5 22.3ZM55.5 15.1L69.6 7.8L78.5 16.5L77.9 26.8L69.4 31.4L58.2 29.7ZM72.7 48.0L71.7 35.1L80.5 30.4L94.1 39.2L95.4 45.5L85.1 56.2ZM14.8 38.8L27.2 24.7L43.6 39.4L42.5 43.8L25.8 50.2L16.0 45.2ZM54.8 57.9L47.2 44.1L48.3 40.0L56.5 33.6L67.7 35.2L68.4 48.1ZM15.6 78.3L2.1 67.4L3.7 59.3L13.8 48.5L23.4 54.1L26.6 68.7ZM27.3 53.6L44.4 46.7L52.0 60.5L52.2 66.1L44.1 71.4L30.8 68.4ZM81.7 67.5L69.7 73.4L56.7 66.5L56.8 60.7L70.5 51.5L83.1 59.3Z", rd = "";
+      [-s, 0, s].forEach(function (ox) { [-s, 0, s].forEach(function (oy) { rd += rk.replace(/(-?[\d.]+) (-?[\d.]+)/g, function (m0, x, y) { return r1(+x + ox) + " " + r1(+y + oy); }); }); });
+      body = L(rd, 1.1).replace('stroke-linecap="round"', 'stroke-linecap="round" stroke-linejoin="round"');
     }
     else if (pat === "concrete") {
       s = 48; body = '<g fill="' + c + '">' + [[6, 8], [30, 5], [42, 20], [18, 26], [8, 41], [34, 38], [24, 14], [44, 44]].map(function (p) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="1.2"/>'; }).join("") + "</g>" +
