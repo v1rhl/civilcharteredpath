@@ -93,27 +93,27 @@
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
     pen: "Draw freehand. Ctrl+Z undoes the last stroke.",
-    line: "Drag to draw a straight line. Hold Shift to keep it horizontal, vertical or at 45°.",
+    line: "Click the start, then click the end (or drag). Hold Shift to keep it horizontal, vertical or at 45°.",
     eraser: "Drag over anything to rub it out. Locked items are left alone.",
     hatch: "Click inside any area enclosed by lines or strokes to hatch it (small gaps are bridged, shapes inside are left clear). Or drag for a rectangle. Switch to \"Draw a shape\" to click points round your own outline.",
     text: "Click where the text should go, then type in the box below the sheet.",
     leader: "Press on the point you're labelling and drag to where the note box should sit. Start on a member or symbol and the arrow stays attached to it.",
-    member: "Drag to draw a beam or column. Ends snap to the grid and to the ends of other members.",
+    member: "Click both ends, or drag, to draw a beam or column. Ends snap to the grid and to the ends of other members.",
     pin: "Click to place a pinned support. Use Rotate to turn it.",
     roller: "Click to place a roller support. Use Rotate to turn it.",
     fixed: "Click to place a fixed support. Rotate it to make a wall for a cantilever.",
     pload: "Click where the load acts. Set its value and direction below.",
     udl: "Drag along the member to place a distributed load. Set its value below.",
     moment: "Click to place an applied moment. Reverse it below.",
-    dim: "Drag between two points to dimension them. The length is measured for you; type your own text below to override it.",
-    arrow: "Drag from the tail to the point. Arrowhead size is in the panel below once it's drawn.",
-    rect: "Drag from one corner to the opposite corner. Hold Shift for a square, or pick Square in its right-click options.",
+    dim: "Click two points, or drag between them, to dimension them. The length is measured for you; type your own text below to override it.",
+    arrow: "Click the tail, then the point (or drag). Arrowhead size is in the panel below once it's drawn.",
+    rect: "Click one corner, then the opposite corner (or drag). Hold Shift for a square, or pick Square in its right-click options.",
     circle: "Press on the centre and drag out to the radius.",
     arc: "Arc: click where it starts, then where it ends, then move to bend it and click. The radius shows as you go.",
     curve: "Click points along the curve; it bends smoothly through them. Press Enter or double-click to finish, or click the first point to close it.",
     fig: "Click to place a person, car or item of plant at true size for the drawing scale. Right-click the tool to pick which one: people, cars, vans, excavators, a backhoe loader, roller, dumper, lorries, a mixer truck, telehandler and crane, in plan or profile. Sizes are typical: check the machine you'll actually use.",
     poly: "Click each corner, then click the first point again (or press Enter, or double-click) to close the shape.",
-    section: "Drag along the line of the cut. Arrows show the viewing direction; Flip side turns them round and you can set the letter.",
+    section: "Click the two ends of the cut, or drag along it. Arrows show the viewing direction; Flip side turns them round and you can set the letter.",
     veg: "Pick tree, bush, grass or planting above, then click to place one or drag to size it. Drag its square handle to resize it later.",
     north: "Click to place a north arrow. Drag its round handle to turn it to any angle, or type the angle below.",
     brk: "Drag where the break line should run; the zigzag goes in the middle.",
@@ -227,9 +227,21 @@
   /* ---------- Snapping ----------
      Grid plus object snaps. Object snaps look only at items near the pointer, and the
      snapped point is marked with a small glyph so you can see what it caught. Hold Alt to draw free. */
-  var SNAPS = [["grid", "Grid"], ["end", "Endpoint"], ["mid", "Midpoint"], ["cen", "Centre"], ["int", "Intersection"], ["perp", "Perpendicular"], ["tan", "Tangent"], ["par", "Parallel"], ["near", "On a line (coincident)"]];
+  var SNAPS = [["grid", "Grid"], ["end", "Endpoint"], ["mid", "Midpoint"], ["cen", "Centre"], ["int", "Intersection"], ["perp", "Perpendicular"], ["tan", "Tangent"], ["par", "Parallel"], ["near", "On a line (coincident)"], ["hv", "Horizontal / vertical"]];
   if (!S.snaps) { S.snaps = {}; SNAPS.forEach(function (x) { S.snaps[x[0]] = x[0] !== "near"; }); }
+  if (S.snaps.hv === undefined) S.snaps.hv = true; /* added later: on by default */
   var noSnap = false, snapHit = null;
+  /* Horizontal and vertical: a segment within 6° of level or plumb locks to it (Snaps: Horizontal / vertical).
+     Holding Shift always locks it, to the nearest 45°. A dashed guide shows while it's locked. */
+  function orthoPt(a, q, e) {
+    if (!a) return q; var A = Array.isArray(a) ? { x: a[0], y: a[1] } : a, dx = q.x - A.x, dy = q.y - A.y, L = Math.hypot(dx, dy); if (L < 1) return q;
+    var out = null, kind = "";
+    if (e && e.shiftKey) { out = constrain(A, q); kind = Math.abs(out.y - A.y) < 0.5 ? "h" : Math.abs(out.x - A.x) < 0.5 ? "v" : "d"; }
+    else if (doc().snap && S.snaps.hv && !noSnap && !snapHit) { var ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI), tol = 6; if (ang < tol || ang > 180 - tol) { out = { x: q.x, y: A.y }; kind = "h"; } else if (Math.abs(ang - 90) < tol) { out = { x: A.x, y: q.y }; kind = "v"; } }
+    if (!out) return q;
+    var g = $("sk-snapg"); if (g) { var ext = 4000; g.innerHTML = kind === "d" ? "" : '<path d="' + (kind === "h" ? "M" + r1(A.x - ext) + " " + r1(A.y) + "H" + r1(A.x + ext) : "M" + r1(A.x) + " " + r1(A.y - ext) + "V" + r1(A.y + ext)) + '" fill="none" stroke="#d9480f" stroke-width="0.8" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>'; }
+    return { x: r1(out.x), y: r1(out.y), hv: kind };
+  }
   function snapGeom(skip) { /* segments, circles and key points of every snappable item */
     var segs = [], circs = [], pts = [];
     doc().items.forEach(function (it) {
@@ -587,13 +599,21 @@
   /* Extra map layers. Natural England publishes its open data as ArcGIS feature services; BGS publishes the
      1:50k geology as a WMS; OS Open Rivers and OS Open Roads come from Esri UK's
      copies in the ArcGIS Living Atlas (public, OGL), and you can load your own GeoJSON instead. */
-  var NE = "https://services.arcgis.com/JJzESW51TqeY9uat/ArcGIS/rest/services/";
+  var NE = "https://services.arcgis.com/JJzESW51TqeY9uat/ArcGIS/rest/services/", HE = "https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/";
   var MAPL = [
     { id: "bgsb", name: "BGS bedrock", kind: "wms", url: "https://map.bgs.ac.uk/arcgis/services/BGS_Detailed_Geology/MapServer/WMSServer", layer: "BGS.50k.Bedrock", rest: "https://map.bgs.ac.uk/arcgis/rest/services/BGS_Detailed_Geology/MapServer/4", src: "BGS Geology 50k WMS", attr: "Geology: contains British Geological Survey materials © UKRI" },
     { id: "bgss", name: "BGS superficial", kind: "wms", url: "https://map.bgs.ac.uk/arcgis/services/BGS_Detailed_Geology/MapServer/WMSServer", layer: "BGS.50k.Superficial.deposits", rest: "https://map.bgs.ac.uk/arcgis/rest/services/BGS_Detailed_Geology/MapServer/3", src: "BGS Geology 50k WMS", attr: "Geology: contains British Geological Survey materials © UKRI" },
     { id: "sssi", name: "SSSI", kind: "fs", url: NE + "SSSI_England/FeatureServer/0", src: "Natural England, Sites of Special Scientific Interest", stroke: "#b84a32", fill: "#b84a32", fo: 0.12, dash: "6 3", attr: "Contains Natural England data © Natural England" },
     { id: "awi", name: "Ancient woodland", kind: "fs", url: NE + "Ancient_Woodland_England/FeatureServer/0", src: "Natural England, Ancient Woodland Inventory", stroke: "#2e7d32", fill: "#2e7d32", fo: 0.15, attr: "Contains Natural England data © Natural England" },
     { id: "phi", name: "Priority habitats", kind: "fs", url: NE + "Priority_Habitats_Inventory_England/FeatureServer/0", src: "Natural England, Priority Habitats Inventory", stroke: "#7a9a2b", fill: "#9bbf3b", fo: 0.12, attr: "Contains Natural England data © Natural England" },
+    { id: "sac", name: "Special Areas of Conservation", kind: "fs", url: NE + "Special_Areas_of_Conservation_England/FeatureServer/0", src: "Natural England, Special Areas of Conservation (SAC)", stroke: "#7b3fa0", fill: "#7b3fa0", fo: 0.1, dash: "8 3 2 3", attr: "Contains Natural England data © Natural England" },
+    { id: "spa", name: "Special Protection Areas", kind: "fs", url: NE + "Special_Protection_Areas_England/FeatureServer/0", src: "Natural England, Special Protection Areas (SPA)", stroke: "#0d6b78", fill: "#0d6b78", fo: 0.1, dash: "2 3", attr: "Contains Natural England data © Natural England" },
+    { id: "ramsar", name: "Ramsar sites", kind: "fs", url: NE + "Ramsar_England/FeatureServer/0", src: "Natural England, Ramsar wetland sites", stroke: "#1f5fa8", fill: "#3f8fd1", fo: 0.12, attr: "Contains Natural England data © Natural England" },
+    /* Historic England, National Heritage List for England and conservation areas */
+    { id: "helb", name: "Listed buildings", kind: "fs", url: HE + "National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/0", src: "Historic England, National Heritage List for England: listed building points", stroke: "#8a1c1c", fill: "#c0392b", fo: 0.9, attr: "Contains Historic England data © Historic England 2026 (OGL)" },
+    { id: "hesm", name: "Scheduled monuments", kind: "fs", url: HE + "National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/6", src: "Historic England, National Heritage List for England: scheduled monuments", stroke: "#8a1c1c", fill: "#c0392b", fo: 0.18, attr: "Contains Historic England data © Historic England 2026 (OGL)" },
+    { id: "hepg", name: "Registered parks and gardens", kind: "fs", url: HE + "National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/7", src: "Historic England, National Heritage List for England: registered parks and gardens", stroke: "#4f7a28", fill: "#6c9a3a", fo: 0.12, dash: "6 3", attr: "Contains Historic England data © Historic England 2026 (OGL)" },
+    { id: "heca", name: "Conservation areas", kind: "fs", url: HE + "Conservation_Areas/FeatureServer/0", src: "Historic England, conservation areas as supplied by local planning authorities (coverage varies)", stroke: "#b07a06", fill: "#e3a81b", fo: 0.12, dash: "10 4", attr: "Contains Historic England data © Historic England 2026 (OGL)" },
     { id: "rivers", grp: "OS open data (ArcGIS Living Atlas, hosted by Esri UK)", name: "OS Open Rivers", kind: "fs", url: "https://services.arcgis.com/qHLhLQrcvEnxjtPr/arcgis/rest/services/OS_OpenRivers/FeatureServer/0", src: "OS Open Rivers (current release), hosted by Esri UK in the ArcGIS Living Atlas. GB watercourses, lakes and canals.", stroke: "#3f6fd1", line: true, attr: "Rivers: contains OS data © Crown copyright and database right 2026 (OGL), via Esri UK" },
     { id: "roads", name: "OS Open Roads", kind: "fs", url: "https://services.arcgis.com/qHLhLQrcvEnxjtPr/arcgis/rest/services/OS_OpenRoads/FeatureServer/1", src: "OS Open Roads road links, hosted by Esri UK in the ArcGIS Living Atlas. GB road network.", stroke: "#8d6e63", line: true, attr: "Roads: contains OS data © Crown copyright and database right 2026 (OGL), via Esri UK" }
   ];
@@ -986,7 +1006,7 @@
     ["sat", "Satellite", "Satellite (Esri World Imagery)", '<svg viewBox="0 0 60 38" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="38" fill="#55663f"/><path d="M0 0h24l-4 16H0z" fill="#6f7f4a"/><path d="M26 0h34v13L30 18z" fill="#8a8b5a"/><path d="M0 18h19l-3 20H0z" fill="#3f5232"/><path d="M33 22l27-5v21H29z" fill="#74864f"/><path d="M-2 17L62 15" stroke="#c9c2b2" stroke-width="2"/><path d="M22 -2l-6 42" stroke="#b9b29f" stroke-width="1.6"/><circle cx="44" cy="7" r="3" fill="#2f4026"/><circle cx="50" cy="9" r="2.4" fill="#2f4026"/></svg>'],
     ["none", "None", "No base map: just the layers you turn on", '<svg viewBox="0 0 60 38" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="60" height="38" fill="#fff"/><path d="M0 9.5h60M0 19h60M0 28.5h60M12 0v38M24 0v38M36 0v38M48 0v38" stroke="#e3e9ec" stroke-width="0.8"/></svg>']
   ];
-  var MLG = [["geo", "Geology", "BGS", ["bgsb", "bgss"]], ["flood", "Flood", "Environment Agency", ["eafz", "earofsw", "eafsa", "eahfm", "eafwa"]], ["des", "Designations", "Natural England", ["sssi", "awi", "phi"]], ["os", "Rivers and roads", "OS", ["rivers", "roads"]]];
+  var MLG = [["geo", "Geology", "BGS", ["bgsb", "bgss"]], ["flood", "Flood", "Environment Agency", ["eafz", "earofsw", "eafsa", "eahfm", "eafwa"]], ["des", "Designations", "Natural England", ["sssi", "sac", "spa", "ramsar", "awi", "phi"]], ["her", "Heritage", "Historic England", ["helb", "hesm", "hepg", "heca"]], ["os", "Rivers and roads", "OS", ["rivers", "roads"]]];
   var app = $("sk-app");
   var EXPF = [["png", "PNG image"], ["jpeg", "JPEG image"], ["svg", "SVG drawing"], ["pdf", "PDF, this sheet"], ["pdfall", "PDF, all sheets"], ["dxf", "DXF for CAD, this sheet"]];
   app.innerHTML =
@@ -1650,7 +1670,11 @@
           if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (isSeg(it)) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
           if (it.type === "poly" && it.arc && it.pts.length >= 3) [0, (it.pts.length - 1) / 2 | 0, it.pts.length - 1].forEach(function (i) { o += hnd("v" + i, it.pts[i][0], it.pts[i][1]); }); /* an arc: its two ends and its middle */
-          else if ((it.type === "hatch" && !it.seed) || it.type === "poly") it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]); });
+          else if ((it.type === "hatch" && !it.seed) || it.type === "poly") { /* every corner has a grip (click one, then Delete, or right-click it, to remove it); the small grips halfway along each side add a corner when dragged */
+            var vOn = vSel && vSel.id === it.id ? vSel.i : -1, np = it.pts.length, nseg = it.type === "poly" && it.open ? np - 1 : np, rm = Math.max(4.5 * k, 4);
+            if (!it.arc && !it.curve) for (var si = 0; si < nseg; si++) { var qa0 = it.pts[si], qb0 = it.pts[(si + 1) % np]; o += '<circle data-h="m' + si + '" cx="' + r1((qa0[0] + qb0[0]) / 2) + '" cy="' + r1((qa0[1] + qb0[1]) / 2) + '" r="' + r1(rm) + '" class="sk-h sk-hmid"><title>Drag to add a corner here</title></circle>'; }
+            it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]).replace('class="sk-h"', 'class="sk-h' + (i === vOn ? " sk-hon" : "") + '"'); });
+          }
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
           if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="1"/>' + hnd("nrot", hx, hy); }
           if (it.type === "image" || it.type === "inset") o += hnd("isz", it.x + it.w, it.y + it.h, "sq");
@@ -1819,7 +1843,7 @@
     $("sk-undo").disabled = !H().u.length; $("sk-redo").disabled = !H().r.length;
   }
   function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
-  function setTool(t) { if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
+  function setTool(t) { if (drag && drag.click) { drag = null; gLive.innerHTML = ""; } if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
 
   /* Turning the sheet keeps everything on it, shifted so it stays centred on the new sheet. */
   function setOrient(o, paper) {
@@ -2236,6 +2260,13 @@
   function deleteSel() { var l = selList().filter(function (x) { return !locked(x); }), ids = l.map(function (x) { return x.id; }); syncLeaders(); doc().items = doc().items.filter(function (x) { return ids.indexOf(x.id) < 0; }); sel = null; }
   function selectItem(it) { sel = it ? { k: "item", id: it.id } : null; renderContent(); renderProps(); }
   function base(type, extra) { var o = { id: newId(), type: type, c: style.c }; if (style.op && style.op < 1) o.op = style.op; if (/^(leader|pload|udl|moment|dim)$/.test(type)) o.fs = style.fs; if (type === "hatch" && style.hsc && style.hsc !== 1) o.ps = style.hsc; if (type === "hatch" && style.ha) o.ha = style.ha; if (type === "hatch" && style.hbg) { o.bg = style.hbg; o.bo = style.hbo == null ? 1 : style.hbo; } for (var p in extra) o[p] = extra[p]; return o; }
+  /* Polyline, polygon and hatch corners: the picked corner (vSel) can be deleted, leaving at least a line or a triangle */
+  var vSel = null;
+  function delVertex(it, i) {
+    if (!it || !it.pts || locked(it) || it.arc || i < 0 || i >= it.pts.length) return false;
+    var min = it.type === "poly" && it.open ? 2 : 3; if (it.pts.length <= min) { status("It needs at least " + min + " corners. Delete the whole " + itemName(it).toLowerCase() + " instead."); return true; }
+    begin(); it.pts.splice(i, 1); delete it.seed; delete it.bids; commit(); vSel = null; renderAll(); renderProps(); status("Corner removed. Ctrl+Z puts it back."); return true;
+  }
   function addItem(it) { begin(); doc().items.push(it); if (it.type === "slope") legAddSlope(it); commit(); return it; }
   /* The first slope marker on a sheet adds a Slope entry to the legend; edit or remove it in the legend editor. */
   function legAddSlope(it) { var d = doc(), L = { kind: "slope", c: it.c || "#15233a" }; d.legItems = d.legItems || []; if (d.legItems.some(function (x) { return x.kind === "slope"; })) return; L.t = legDefault(L); d.legItems = d.legItems.concat([L]); mapKeyV = ""; }
@@ -2293,6 +2324,7 @@
     if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen || (legDlg && legAt)) swallowDown = true;
   }, true);
   svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); return; } /* clicking away only closes the pop-up: the tool stays on */ closeFly(); closeCtx(); if (e.button === 2) return;
+    if (drag && drag.click && drag.type === "seg" && e.button === 0) return; /* the second click of a click-click line: it finishes when the button comes up */
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
        where you clicked. Detected here because the item is redrawn after the first click, so the browser's
        own dblclick event doesn't reach it. */
@@ -2322,7 +2354,7 @@
     if (h && h.dataset.h !== "first" && sel) {
       begin();
       if (sel.k === "img") { var im = imgById(sel.id); drag = { type: "ih", h: h.dataset.h, orig: clone(im), d0: Math.hypot(p.x - im.x, p.y - im.y) || 1 }; }
-      else drag = { type: "h", h: h.dataset.h, orig: clone(byId(sel.id)) };
+      else { drag = { type: "h", h: h.dataset.h, orig: clone(byId(sel.id)) }; vSel = /^v\d+$/.test(h.dataset.h) ? { id: sel.id, i: +h.dataset.h.slice(1) } : null; if (vSel) status("Corner " + (vSel.i + 1) + " picked. Drag it to move it, or press Delete to remove it (right-click it does the same)."); }
       return;
     }
     if (fmtSrc && t === "select") { /* painting: each click restyles what it lands on (its whole group if grouped) */
@@ -2365,6 +2397,7 @@
     if (t === "hatch") {
       var sp = snapPt(p);
       if (pend) {
+        sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e);
         if (pend.pts.length >= 3 && dist(sp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * Math.max(k, 1)) { finishHatch(); return; }
         var last = pend.pts[pend.pts.length - 1]; if (dist(sp, { x: last[0], y: last[1] }) > 2) pend.pts.push([sp.x, sp.y]); renderLive(); return;
       }
@@ -2387,6 +2420,7 @@
     if (t === "poly" || t === "curve" || t === "contour" || (t === "line" && style.lmode === "poly")) {
       var pp = snapPt(p);
       if (pend && pend.poly) {
+        pp = orthoPt(pend.pts[pend.pts.length - 1], pp, e);
         if (pend.pts.length >= 3 && dist(pp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * Math.max(k, 1)) { finishPoly(true); return; }
         var lp = pend.pts[pend.pts.length - 1]; if (dist(pp, { x: lp[0], y: lp[1] }) > 2) pend.pts.push([pp.x, pp.y]); renderLive(); return;
       }
@@ -2465,7 +2499,7 @@
   }
 
   window.addEventListener("pointermove", function (e) {
-    if (pend && !drag) { var sp = snapPt(world(e)); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
+    if (pend && !drag) { var sp = snapPt(world(e)); if (pend.pts && pend.pts.length && !pend.adim && !pend.arc) sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
     if (!drag) { if (e.target.closest && e.target.closest("#sk-svg") && SNAP_TOOLS[tool[mode]]) snapPt(world(e)); else if (snapHit) { snapHit = null; showSnap(); } return; }
     var p = world(e), it;
     switch (drag.type) {
@@ -2476,7 +2510,7 @@
       case "erase": eraseAt(e); return;
       case "seg":
         var b = snapPt(p); if (drag.temp.type === "rect" && (style.rmode === "sq") !== !!e.shiftKey) { var sdx = b.x - drag.a.x, sdy = b.y - drag.a.y, sz = Math.max(Math.abs(sdx), Math.abs(sdy)); b = { x: r1(drag.a.x + (sdx < 0 ? -sz : sz)), y: r1(drag.a.y + (sdy < 0 ? -sz : sz)) }; } /* Square: equal sides (Shift swaps) */
-        else if (e.shiftKey && drag.temp.type !== "rect") b = constrain(drag.a, b);
+        else if (drag.temp.type !== "rect") b = orthoPt(drag.a, b, e);
         drag.temp.x2 = b.x; drag.temp.y2 = b.y; renderLive(); lenStatus(drag.a, b, drag.temp.type); return;
       case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * Math.max(k, 1) && !drag.fixed) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
       case "hatch0": if (dist(p, drag.start) > 8 * Math.max(k, 1)) drag.type = "hatchR";
@@ -2509,6 +2543,7 @@
         else if (hh[0] === "v" && it.arc && it.pts.length >= 3) { var qv2 = snapPt(p), O = drag.orig.pts, on = O.length, vi = +hh.slice(1), A0 = vi === 0 ? [qv2.x, qv2.y] : O[0], B0 = vi === on - 1 ? [qv2.x, qv2.y] : O[on - 1], M0 = vi !== 0 && vi !== on - 1 ? [qv2.x, qv2.y] : O[(on - 1) / 2 | 0];
           var np = vi === 0 || vi === on - 1 ? arcKeepR(O, A0, B0) : arcThrough(A0, M0, B0); if (np) { it.pts = np; arcStatus(it); } }
         else if (hh[0] === "v") { var qv = snapPt(p); it.pts[+hh.slice(1)] = [qv.x, qv.y]; }
+        else if (hh[0] === "m" && /^m\d+$/.test(hh) && it.pts) { var qm = snapPt(p, { skip: it.id }), mi = +hh.slice(1) + 1; it.pts.splice(mi, 0, [qm.x, qm.y]); vSel = { id: it.id, i: mi }; }
         replaceItem(it); renderContent(); return;
       case "xrot":
         var da = (Math.atan2(p.y - drag.cy, p.x - drag.cx) - drag.a0) * 180 / Math.PI, st = e.shiftKey ? 15 : 1; da = Math.round(da / st) * st;
@@ -2539,7 +2574,9 @@
   });
   window.addEventListener("pointerup", function () {
     if (snapHit) { snapHit = null; showSnap(); }
-    if (!drag) { if (!spaceDown) stage.classList.remove("sk-panning"); return; } var d = drag; drag = null;
+    if (!drag) { if (!spaceDown) stage.classList.remove("sk-panning"); return; }
+    if (drag.type === "seg" && !drag.click && !drag.align && Math.hypot(drag.temp.x2 - drag.temp.x1, drag.temp.y2 - drag.temp.y1) < 6) { drag.click = true; status("Now click where it ends. Esc cancels."); return; } /* click, move, click: the same as dragging it out */
+    var d = drag; drag = null; if (d.click) status("");
     switch (d.type) {
       case "pen": d.el.remove(); addItem(d.item); backToSelect(); return;
       case "mappan": mapPanning = false; mapKeyV = ""; renderAll(); persist(); afterMapMove(); mapStatus("Map moved to " + doc().map.e + ", " + doc().map.n + "."); return;
@@ -2591,6 +2628,7 @@
     if (e.key === "Enter" && pend) { e.preventDefault(); if (pend.poly) finishPoly(); else finishHatch(); return; }
     if ((e.key === "f" || e.key === "F") && !mod && !e.altKey) { e.preventDefault(); setFull(!isFull()); return; }
     if (e.key === "Escape" && app.classList.contains("sk-full") && !pend && !sel) { setFull(false); return; }
+    if (e.key === "Escape" && drag && drag.click) { drag = null; gLive.innerHTML = ""; status("Cancelled."); return; }
     if (e.key === "Escape" && mapMode) { setMapMode(mapMode); mapStatus(""); return; }
     if (e.key === "Escape" && fmtSrc) { endFmt(); return; }
     if (e.key === "Escape") { if (pend) { pend = null; renderLive(); } else selectItem(null); return; }
@@ -2605,6 +2643,8 @@
       var st = (e.shiftKey ? 5 : 1) * (kitOn() && doc().snap ? GRID : 4), ddx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, ddy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
       begin(); nl.forEach(function (o) { replaceItem(shifted(o, ddx, ddy)); }); commit(); return;
     }
+    if ((e.key === "Delete" || e.key === "Backspace") && pend && pend.pts && pend.pts.length > 1 && !pend.adim && !pend.arc) { e.preventDefault(); pend.pts.pop(); renderLive(); status("Last point taken off. Keep clicking to carry on, or press Backspace again."); return; } /* while drawing a polyline, polygon or curve */
+    if ((e.key === "Delete" || e.key === "Backspace") && sel && sel.k === "item" && vSel && vSel.id === sel.id && delVertex(byId(sel.id), vSel.i)) { e.preventDefault(); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && sel) {
       e.preventDefault(); begin();
       if (sel.k === "img") { if (!doc().lockUnder) doc().under = doc().under.filter(function (x) { return x.id !== sel.id; }); sel = null; }
@@ -2956,6 +2996,7 @@
       if (j.error) throw new Error(j.error.message || "the service refused the request");
       var nameF = null; (j.fields || []).some(function (f) { if (/^(name|.*_name|sssi_name|name1)$/i.test(f.name) && f.type === "esriFieldTypeString") { nameF = f.name; return true; } return false; });
       if (j.geometryType === "esriGeometryPolyline" && !L.line) L.line = true;
+      (j.features || []).forEach(function (f) { var g = f.geometry; if (g && g.points && g.points.length && g.x == null) { g.x = g.points[0][0]; g.y = g.points[0][1]; } }); /* multipoints, such as listed buildings: drawn at their first point */
       var pts = (j.features || []).filter(function (f) { return f.geometry && f.geometry.x != null; }).slice(0, 3000).map(function (f) { return { n: nameF ? f.attributes[nameF] : null, p: [Math.round((f.geometry.x - m.e) * 10) / 10, Math.round((f.geometry.y - m.n) * 10) / 10] }; });
       var feats = (j.features || []).filter(function (f) { return !(f.geometry && f.geometry.x != null); }).map(function (f) { var g = f.geometry || {}, rings = g.rings || g.paths || []; return { n: nameF ? f.attributes[nameF] : null, r: rings.map(function (rg) { return rg.map(function (q) { return [Math.round((q[0] - m.e) * 10) / 10, Math.round((q[1] - m.n) * 10) / 10]; }); }) }; }).filter(function (f) { return f.r.length; });
       feats = feats.concat(pts);
@@ -4287,7 +4328,9 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && legDlg) closeLeg(); });
   document.addEventListener("pointerdown", function (e) { if (legDlg && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"], #sk-legedit, .sk-legwarn'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
   var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", xhair: "Crosshair", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level" };
-  svg.addEventListener("contextmenu", function (e) { if (fmtSrc) { e.preventDefault(); endFmt(); return; } ctxMenu(e); });
+  svg.addEventListener("contextmenu", function (e) { if (fmtSrc) { e.preventDefault(); endFmt(); return; }
+    var vh = e.target.closest && e.target.closest('[data-h^="v"]'); if (vh && /^v\d+$/.test(vh.dataset.h) && sel && sel.k === "item") { e.preventDefault(); delVertex(byId(sel.id), +vh.dataset.h.slice(1)); return; } /* right-click a corner grip to remove that corner */
+    ctxMenu(e); });
   document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target) && !(e.target.closest && e.target.closest(".sk-figlist"))) closeCtx(); }, true); /* a pattern or figure list opened from it counts as inside */
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ctxEl) closeCtx(); }, true);
   window.addEventListener("wheel", function (e) { if (ctxEl && !ctxEl.contains(e.target) && !(e.target.closest && e.target.closest(".sk-figlist"))) closeCtx(); }, { passive: true });
