@@ -227,9 +227,21 @@
   /* ---------- Snapping ----------
      Grid plus object snaps. Object snaps look only at items near the pointer, and the
      snapped point is marked with a small glyph so you can see what it caught. Hold Alt to draw free. */
-  var SNAPS = [["grid", "Grid"], ["end", "Endpoint"], ["mid", "Midpoint"], ["cen", "Centre"], ["int", "Intersection"], ["perp", "Perpendicular"], ["tan", "Tangent"], ["par", "Parallel"], ["near", "On a line (coincident)"]];
+  var SNAPS = [["grid", "Grid"], ["end", "Endpoint"], ["mid", "Midpoint"], ["cen", "Centre"], ["int", "Intersection"], ["perp", "Perpendicular"], ["tan", "Tangent"], ["par", "Parallel"], ["near", "On a line (coincident)"], ["hv", "Horizontal / vertical"]];
   if (!S.snaps) { S.snaps = {}; SNAPS.forEach(function (x) { S.snaps[x[0]] = x[0] !== "near"; }); }
+  if (S.snaps.hv === undefined) S.snaps.hv = true; /* added later: on by default */
   var noSnap = false, snapHit = null;
+  /* Horizontal and vertical: a segment within 6° of level or plumb locks to it (Snaps: Horizontal / vertical).
+     Holding Shift always locks it, to the nearest 45°. A dashed guide shows while it's locked. */
+  function orthoPt(a, q, e) {
+    if (!a) return q; var A = Array.isArray(a) ? { x: a[0], y: a[1] } : a, dx = q.x - A.x, dy = q.y - A.y, L = Math.hypot(dx, dy); if (L < 1) return q;
+    var out = null, kind = "";
+    if (e && e.shiftKey) { out = constrain(A, q); kind = Math.abs(out.y - A.y) < 0.5 ? "h" : Math.abs(out.x - A.x) < 0.5 ? "v" : "d"; }
+    else if (doc().snap && S.snaps.hv && !noSnap && !snapHit) { var ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI), tol = 6; if (ang < tol || ang > 180 - tol) { out = { x: q.x, y: A.y }; kind = "h"; } else if (Math.abs(ang - 90) < tol) { out = { x: A.x, y: q.y }; kind = "v"; } }
+    if (!out) return q;
+    var g = $("sk-snapg"); if (g) { var ext = 4000; g.innerHTML = kind === "d" ? "" : '<path d="' + (kind === "h" ? "M" + r1(A.x - ext) + " " + r1(A.y) + "H" + r1(A.x + ext) : "M" + r1(A.x) + " " + r1(A.y - ext) + "V" + r1(A.y + ext)) + '" fill="none" stroke="#d9480f" stroke-width="0.8" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>'; }
+    return { x: r1(out.x), y: r1(out.y), hv: kind };
+  }
   function snapGeom(skip) { /* segments, circles and key points of every snappable item */
     var segs = [], circs = [], pts = [];
     doc().items.forEach(function (it) {
@@ -2384,6 +2396,7 @@
     if (t === "hatch") {
       var sp = snapPt(p);
       if (pend) {
+        sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e);
         if (pend.pts.length >= 3 && dist(sp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * Math.max(k, 1)) { finishHatch(); return; }
         var last = pend.pts[pend.pts.length - 1]; if (dist(sp, { x: last[0], y: last[1] }) > 2) pend.pts.push([sp.x, sp.y]); renderLive(); return;
       }
@@ -2406,6 +2419,7 @@
     if (t === "poly" || t === "curve" || t === "contour" || (t === "line" && style.lmode === "poly")) {
       var pp = snapPt(p);
       if (pend && pend.poly) {
+        pp = orthoPt(pend.pts[pend.pts.length - 1], pp, e);
         if (pend.pts.length >= 3 && dist(pp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * Math.max(k, 1)) { finishPoly(true); return; }
         var lp = pend.pts[pend.pts.length - 1]; if (dist(pp, { x: lp[0], y: lp[1] }) > 2) pend.pts.push([pp.x, pp.y]); renderLive(); return;
       }
@@ -2484,7 +2498,7 @@
   }
 
   window.addEventListener("pointermove", function (e) {
-    if (pend && !drag) { var sp = snapPt(world(e)); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
+    if (pend && !drag) { var sp = snapPt(world(e)); if (pend.pts && pend.pts.length && !pend.adim && !pend.arc) sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
     if (!drag) { if (e.target.closest && e.target.closest("#sk-svg") && SNAP_TOOLS[tool[mode]]) snapPt(world(e)); else if (snapHit) { snapHit = null; showSnap(); } return; }
     var p = world(e), it;
     switch (drag.type) {
@@ -2495,7 +2509,7 @@
       case "erase": eraseAt(e); return;
       case "seg":
         var b = snapPt(p); if (drag.temp.type === "rect" && (style.rmode === "sq") !== !!e.shiftKey) { var sdx = b.x - drag.a.x, sdy = b.y - drag.a.y, sz = Math.max(Math.abs(sdx), Math.abs(sdy)); b = { x: r1(drag.a.x + (sdx < 0 ? -sz : sz)), y: r1(drag.a.y + (sdy < 0 ? -sz : sz)) }; } /* Square: equal sides (Shift swaps) */
-        else if (e.shiftKey && drag.temp.type !== "rect") b = constrain(drag.a, b);
+        else if (drag.temp.type !== "rect") b = orthoPt(drag.a, b, e);
         drag.temp.x2 = b.x; drag.temp.y2 = b.y; renderLive(); lenStatus(drag.a, b, drag.temp.type); return;
       case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * Math.max(k, 1) && !drag.fixed) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
       case "hatch0": if (dist(p, drag.start) > 8 * Math.max(k, 1)) drag.type = "hatchR";
