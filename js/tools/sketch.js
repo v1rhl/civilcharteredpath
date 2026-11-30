@@ -1553,7 +1553,7 @@
     if (!tbGet("ref")) { p = tbAt(2, 0); at("tb4", p.x, p.y, "No sketch number in the title block."); }
     if (d.dscale && d.sbar === false) at("sc1", I.x + 24, I.y + I.h - 24, "Drawn to scale but the scale bar is off.");
     if (d.map && d.map.show !== false && !d.items.some(function (it) { return it.type === "north"; })) at("sc4", I.x + I.w - 26, I.y + 24, "There's a map but no north arrow.");
-    var styles = {}, hasHatch = false; d.items.forEach(function (it) { if (it.type === "hatch") hasHatch = true; if (/^(line|stroke|poly|rect|circle|arrow|cloud|hatch)$/.test(it.type)) styles[legKey(it.type === "hatch" ? { kind: "hatch", pat: it.pat, c: it.c, ps: it.ps || 1, ha: it.ha || 0, bg: it.bg, bo: it.bo } : { kind: "line", c: it.c, w: it.w || 2, ls: it.ls || "solid" })] = 1; });
+    var styles = {}, hasHatch = false; d.items.forEach(function (it) { if (it.type === "hatch") hasHatch = true; if (it.type === "slope") styles[legKey({ kind: "slope", c: it.c || "#15233a" })] = 1; if (/^(line|stroke|poly|rect|circle|arrow|cloud|hatch)$/.test(it.type)) styles[legKey(it.type === "hatch" ? { kind: "hatch", pat: it.pat, c: it.c, ps: it.ps || 1, ha: it.ha || 0, bg: it.bg, bo: it.bo } : { kind: "line", c: it.c, w: it.w || 2, ls: it.ls || "solid" })] = 1; });
     var legOn = (d.legItems || []).length || mapLegOn(), lx = I.x + I.w - 26, ly = tbOff ? I.y + I.h - 50 : t.y - 26;
     if (!legOn && (hasHatch || Object.keys(styles).length > 2)) at("lg1", lx, ly, "Hatches or several line types are used but there's no legend.");
     if (legOn) { var have = {}; (d.legItems || []).forEach(function (L) { have[legKey(L)] = 1; }); var miss = Object.keys(styles).filter(function (k2) { return !have[k2]; }).length; if (miss) at("lg2", lx - 34, ly, miss + " line type" + (miss > 1 ? "s or hatches aren't" : " or hatch isn't") + " in the legend."); }
@@ -2234,7 +2234,9 @@
   function deleteSel() { var l = selList().filter(function (x) { return !locked(x); }), ids = l.map(function (x) { return x.id; }); syncLeaders(); doc().items = doc().items.filter(function (x) { return ids.indexOf(x.id) < 0; }); sel = null; }
   function selectItem(it) { sel = it ? { k: "item", id: it.id } : null; renderContent(); renderProps(); }
   function base(type, extra) { var o = { id: newId(), type: type, c: style.c }; if (style.op && style.op < 1) o.op = style.op; if (/^(leader|pload|udl|moment|dim)$/.test(type)) o.fs = style.fs; if (type === "hatch" && style.hsc && style.hsc !== 1) o.ps = style.hsc; if (type === "hatch" && style.ha) o.ha = style.ha; if (type === "hatch" && style.hbg) { o.bg = style.hbg; o.bo = style.hbo == null ? 1 : style.hbo; } for (var p in extra) o[p] = extra[p]; return o; }
-  function addItem(it) { begin(); doc().items.push(it); commit(); return it; }
+  function addItem(it) { begin(); doc().items.push(it); if (it.type === "slope") legAddSlope(it); commit(); return it; }
+  /* The first slope marker on a sheet adds a Slope entry to the legend; edit or remove it in the legend editor. */
+  function legAddSlope(it) { var d = doc(), L = { kind: "slope", c: it.c || "#15233a" }; d.legItems = d.legItems || []; if (d.legItems.some(function (x) { return x.kind === "slope"; })) return; L.t = legDefault(L); d.legItems = d.legItems.concat([L]); mapKeyV = ""; }
   function constrain(a, p) { var dx = p.x - a.x, dy = p.y - a.y, ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), L = Math.hypot(dx, dy); return { x: r1(a.x + Math.cos(ang) * L), y: r1(a.y + Math.sin(ang) * L) }; }
   function nextSectionLetter() { var used = doc().items.filter(function (x) { return x.type === "section"; }).map(function (x) { return x.label; }), L = "ABCDEFGHJKLMNPQRSTUVWXYZ"; for (var i = 0; i < L.length; i++) if (used.indexOf(L[i]) < 0) return L[i]; return "A"; }
   /* Arcs: a true circular arc through a start, an end and a point on the arc. Kept as an open polyline of
@@ -3089,6 +3091,7 @@
      unless it was turned off in the legend editor (legOff). m.leg is the old "Legend for the layers" tick. */
   function legWant(m) { if (!m || m.legOff) return false; if (m.leg || (doc().legItems || []).length) return true; for (var k in m.on || {}) if (m.on[k]) return true; return false; }
   function legSwatch(L, x, y, sw, lh) { /* a legend entry's sample, drawn with the item renderer so it matches the drawing */
+    if (L.kind === "slope") return draw({ type: "slope", x1: r1(x), y1: r1(y + lh - 3), x2: r1(x + sw), y2: r1(y + lh - 3), c: L.c, s: Math.max(0.2, (lh - 5) / 36), side: 1 }); /* ticks rise from a line along the foot of the row */
     if (L.kind === "hatch") return '<defs>' + patDef(L.pat, L.c, L.ps, L.ha) + '</defs>' + draw({ type: "hatch", pts: [[x, y + 2], [x + sw, y + 2], [x + sw, y + lh - 3], [x, y + lh - 3]], pat: L.pat, c: L.c, ps: L.ps, ha: L.ha, bg: L.bg, bo: L.bo, outline: true, w: 1, ls: "solid" });
     return draw({ type: "line", x1: r1(x), y1: r1(y + lh / 2), x2: r1(x + sw), y2: r1(y + lh / 2), c: L.c, w: Math.min(L.w || 2, 8), ls: L.ls || "solid" });
   }
@@ -3123,7 +3126,7 @@
     });
     (doc().legItems || []).forEach(function (L) { rows.push({ kind: "item", L: L, t: L.t || "" }); });
     if (!rows.length) return "";
-    if (rows.some(function (r) { return r.kind === "item" && r.L.kind === "hatch"; })) sw = 30;
+    if (rows.some(function (r) { return r.kind === "item" && (r.L.kind === "hatch" || r.L.kind === "slope"); })) sw = 30;
     var w = 0; rows.forEach(function (r) { w = Math.max(w, r.kind === "img" ? r.w : tw(r.t, r.kind === "head" ? fs + 0.5 : r.kind === "note" ? fs - 1.5 : fs, r.kind === "head") + (r.kind === "head" || r.kind === "note" ? 0 : sw + 8)); });
     var lW = doc().legW, W = Math.min(I.w - 20, lW ? Math.max(90, lW) : w + 20);
     var fsOf = function (r) { return r.kind === "head" ? fs + 0.5 : r.kind === "note" ? fs - 1.5 : fs; };
@@ -4213,11 +4216,11 @@
     });
   }
   /* Legend editor: the line types and hatches used on the drawing, to add to the legend with your own words. */
-  function legKey(L) { return L.kind === "hatch" ? ["h", L.pat, L.c, L.ps || 1, L.ha || 0, L.bg || "", L.bg ? (L.bo == null ? 1 : L.bo) : ""].join("|") : ["l", L.c, L.w, L.ls || "solid"].join("|"); }
+  function legKey(L) { if (L.kind === "slope") return "s|" + L.c; return L.kind === "hatch" ? ["h", L.pat, L.c, L.ps || 1, L.ha || 0, L.bg || "", L.bg ? (L.bo == null ? 1 : L.bo) : ""].join("|") : ["l", L.c, L.w, L.ls || "solid"].join("|"); }
   function legFound() {
     var f = {}, out = [];
     doc().items.forEach(function (it) {
-      var L = it.type === "hatch" ? { kind: "hatch", pat: it.pat, c: it.c, ps: it.ps || 1, ha: it.ha || 0, bg: it.bg, bo: it.bo } : /^(line|member|stroke|poly|rect|circle|arrow|cloud|brk)$/.test(it.type) ? { kind: "line", c: it.c, w: it.w || 2, ls: it.ls || "solid" } : null;
+      var L = it.type === "slope" ? { kind: "slope", c: it.c || "#15233a" } : it.type === "hatch" ? { kind: "hatch", pat: it.pat, c: it.c, ps: it.ps || 1, ha: it.ha || 0, bg: it.bg, bo: it.bo } : /^(line|member|stroke|poly|rect|circle|arrow|cloud|brk)$/.test(it.type) ? { kind: "line", c: it.c, w: it.w || 2, ls: it.ls || "solid" } : null;
       if (!L) return; var k2 = legKey(L);
       if (!f[k2]) { f[k2] = { L: L, n: 0, types: {} }; out.push(f[k2]); }
       f[k2].n++; f[k2].types[NAMES_ALL[it.type] || it.type] = 1;
@@ -4226,6 +4229,7 @@
   }
   function legDefault(L) {
     var cn = (COLORS.filter(function (c) { return c[0] === L.c; })[0] || [0, ""])[1];
+    if (L.kind === "slope") return "Slope (long ticks at the top)";
     if (L.kind === "hatch") return (PATS.filter(function (p) { return p[0] === L.pat; })[0] || [0, "Hatch"])[1];
     var ln = (LINES.filter(function (x) { return x[0] === L.ls; })[0] || [0, "Solid"])[1], wn = (WIDTHS.filter(function (x) { return x[0] === L.w; })[0] || [0, ""])[1];
     return ((wn ? wn + " " : "") + (ln === "Solid" ? "" : ln.toLowerCase() + " ") + (cn ? cn.toLowerCase() + " " : "") + "line").replace(/^./, function (c) { return c.toUpperCase(); });
