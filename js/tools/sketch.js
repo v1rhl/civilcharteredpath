@@ -706,25 +706,29 @@
       hatPrev[v[0]] = '<svg class="sk-hatsw" viewBox="0 0 60 40" width="40" height="40" aria-hidden="true"><defs>' + d + '</defs><rect x="0.5" y="0.5" width="59" height="39" fill="url(#' + id + ')" stroke="#15233a" stroke-width="1"/></svg>'; });
     return hatPrev;
   }
-  function hatPicker(selEl) { figPicker(selEl, { items: PATS, prev: hatPreviews, name: "Hatch pattern", cls: "sk-hatlist" }); }
+  function hatPicker(selEl) { figPicker(selEl, { items: PATS, prev: hatPreviews, name: "Hatch pattern", cls: "sk-hatlist", hide: ["solid"] }); } /* Light tint is left out: transparency does the same */
+  /* Fill colours: a grid of colour swatches, with the name on hover */
+  function fillSw(v) { return v === "*pick" ? '<i class="sk-fsw sk-fsw-any" aria-hidden="true">+</i>' : v ? '<i class="sk-fsw" style="background:' + v + '" aria-hidden="true"></i>' : '<i class="sk-fsw sk-fsw-none" aria-hidden="true"></i>'; }
+  function fillPicker(selEl) { figPicker(selEl, { items: function (sl) { return [].map.call(sl.options, function (o) { return [o.value, o.textContent]; }); }, prev: function () { return fillSw; }, name: "Fill colour", cls: "sk-filllist", swatch: true }); }
   function figPicker(selEl, cfg) {
     if (!selEl || selEl.dataset.fp) return; selEl.dataset.fp = "1"; selEl.classList.add("sk-vegsel");
-    var LST = cfg ? cfg.items : FIG, LNM = cfg ? cfg.name : "People and vehicles";
+    var LST = cfg ? cfg.items : FIG, LNM = cfg ? cfg.name : "People and vehicles", SW = cfg && cfg.swatch; /* swatch: colours only, names as tooltips */
+    var lst = function () { var L = typeof LST === "function" ? LST(selEl) : LST; return cfg && cfg.hide ? L.filter(function (v) { return cfg.hide.indexOf(v[0]) < 0 || v[0] === selEl.value; }) : L; };
     var P = cfg ? cfg.prev() : figPreviews(), btn = document.createElement("button"); btn.type = "button"; btn.className = "sk-figdd" + (cfg ? " " + cfg.cls : ""); btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-label", cfg ? cfg.name : "Figure");
-    var nm = function (k) { var f = LST.filter(function (x) { return x[0] === k; })[0] || LST[0]; return f[1]; };
-    var PV = function (k) { return (P[k] || "").replace(/hpv-/g, "hpv" + (++hatN) + "-"); }; /* each swatch gets its own pattern id: a shared id points at the first copy, which may sit in a hidden popup and draw nothing */
-    var paint = function () { btn.innerHTML = PV(selEl.value) + "<span>" + nm(selEl.value) + '</span><i aria-hidden="true">▾</i>'; };
+    var nm = function (k) { var L = lst(), f = L.filter(function (x) { return x[0] === k; })[0] || L[0]; return f[1]; };
+    var PV = function (k) { return (typeof P === "function" ? P(k) : P[k] || "").replace(/hpv-/g, "hpv" + (++hatN) + "-"); }; /* each swatch gets its own pattern id: a shared id points at the first copy, which may sit in a hidden popup and draw nothing */
+    var paint = function () { btn.innerHTML = PV(selEl.value) + (SW ? "" : "<span>" + nm(selEl.value) + "</span>") + '<i aria-hidden="true">▾</i>'; if (SW) btn.title = nm(selEl.value); };
     paint(); selEl.after(btn); selEl._fpPaint = paint; /* when code sets the value, it repaints the button */
     var list = null, close = function () { if (list) { list.remove(); list = null; btn.setAttribute("aria-expanded", "false"); } };
     btn.addEventListener("click", function () {
       if (list) return close();
       list = document.createElement("div"); list.className = "sk-figlist" + (cfg ? " " + cfg.cls : ""); list.setAttribute("role", "listbox"); list.setAttribute("aria-label", LNM);
-      list.innerHTML = LST.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + PV(v[0]) + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
+      list.innerHTML = SW ? lst().map(function (v) { return '<button type="button" role="option" data-fv="' + esc(v[0]) + '" aria-selected="' + (selEl.value === v[0]) + '" title="' + esc(v[1]) + '" aria-label="' + esc(v[1]) + '">' + PV(v[0]) + "</button>"; }).join("") : lst().map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + PV(v[0]) + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
       popHost().appendChild(list); btn.setAttribute("aria-expanded", "true");
       var r = btn.getBoundingClientRect(), lh = list.offsetHeight, lw = list.offsetWidth, top = r.bottom + 4; if (top + lh > innerHeight - 8) top = Math.max(8, r.top - lh - 4);
       list.style.left = Math.max(8, Math.min(r.left, innerWidth - lw - 8)) + "px"; list.style.top = top + "px";
       var on = list.querySelector('[aria-selected="true"]'); if (on) on.focus({ preventScroll: true }); if (on) on.scrollIntoView({ block: "nearest" });
-      list.addEventListener("click", function (e) { var b = e.target.closest("[data-fv]"); if (!b) return; selEl.value = b.dataset.fv; close(); paint(); selEl.dispatchEvent(new Event("change", { bubbles: true })); });
+      list.addEventListener("click", function (e) { var b = e.target.closest("[data-fv]"); if (!b) return; if (selEl.value !== "*pick") selEl.dataset.prev = selEl.value; selEl.value = b.dataset.fv; close(); paint(); selEl.dispatchEvent(new Event("change", { bubbles: true })); });
       list.addEventListener("keydown", function (e) { var bs = [].slice.call(list.querySelectorAll("[data-fv]")), i = bs.indexOf(document.activeElement); if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = bs[Math.max(0, Math.min(bs.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; if (n) n.focus(); } else if (e.key === "Escape") { e.stopPropagation(); close(); btn.focus(); } });
     });
     selEl.addEventListener("change", paint);
@@ -1803,7 +1807,7 @@
     Array.prototype.forEach.call(app.querySelectorAll("[data-snap]"), function (c) { c.checked = !!S.snaps[c.dataset.snap]; c.disabled = !d.snap; });
     $("sk-show-draw").checked = d.showDraw; $("sk-lock-draw").checked = d.lockDraw; $("sk-show-under").checked = d.showUnder; $("sk-lock-under").checked = d.lockUnder; if (typeof syncXrefBtn === "function") syncXrefBtn();
     Array.prototype.forEach.call(app.querySelectorAll("[data-paper]"), function (b) { b.setAttribute("aria-pressed", b.dataset.paper === (d.paper || "A4")); });
-    $("sk-showframe").checked = d.frame !== false; $("sk-tbs").value = d.tbs || "medium"; $("sk-rev").checked = !!d.showRev; $("sk-caps").checked = !!d.caps; $("sk-addrev").hidden = !d.showRev || geo().tb.off; $("sk-delrev").hidden = $("sk-addrev").hidden || !(d.revs && d.revs.length > 1); $("sk-fs").value = style.fs; $("sk-hsc").value = style.hsc || 1; $("sk-hang").value = style.ha || 0; $("sk-hbg").value = style.hbg || ""; $("sk-hbo").value = style.hbo == null ? 1 : style.hbo;
+    $("sk-showframe").checked = d.frame !== false; $("sk-tbs").value = d.tbs || "medium"; $("sk-rev").checked = !!d.showRev; $("sk-caps").checked = !!d.caps; $("sk-addrev").hidden = !d.showRev || geo().tb.off; $("sk-delrev").hidden = $("sk-addrev").hidden || !(d.revs && d.revs.length > 1); $("sk-fs").value = style.fs; $("sk-hsc").value = style.hsc || 1; $("sk-hang").value = style.ha || 0; $("sk-hbg").value = style.hbg || ""; if ($("sk-hbg")._fpPaint) $("sk-hbg")._fpPaint(); $("sk-hbo").value = style.hbo == null ? 1 : style.hbo;
     $("sk-wm").value = d.wmc ? "*" : (d.wm || ""); $("sk-wmtext").hidden = !d.wmc; if (d.wmc && document.activeElement !== $("sk-wmtext")) $("sk-wmtext").value = d.wm || "";
     $("sk-tabs").innerHTML = S.sheets.map(function (s, i) {
       var on = i === S.cur;
@@ -1869,7 +1873,7 @@
   $("sk-ls").addEventListener("change", function () { style.ls = this.value; restyle(function (it) { if (/^(stroke|line|member|hatch|arrow|rect|circle|poly)$/.test(it.type)) it.ls = style.ls; }); });
   vegPicker($("sk-veg"));
   $("sk-veg").addEventListener("change", function () { style.veg = this.value; vegPicker(this); if (tool[mode] === "veg") return; /* while placing, it just sets the next stamp */ if (!(sel && byId(sel.id) && byId(sel.id).type === "veg")) { setTool("veg"); return; } restyle(function (it) { if (it.type === "veg") it.kind = style.veg; }); renderProps(); });
-  hatPicker($("sk-pat")); /* the hatch list shows a swatch of each pattern */
+  hatPicker($("sk-pat")); fillPicker($("sk-hbg")); /* the hatch list shows a swatch of each pattern, the fill list just the colours */
   $("sk-pat").addEventListener("change", function () { style.pat = this.value; if (tool[mode] !== "hatch" && !(sel && byId(sel.id) && byId(sel.id).type === "hatch")) setTool("hatch"); restyle(function (it) { if (it.type === "hatch") it.pat = style.pat; }); renderProps(); });
   function opt(id, key, after) { $(id).addEventListener("change", function () { doc()[key] = this.type === "checkbox" ? this.checked : +this.value || doc()[key]; persist(); if (after) after(); renderAll(); }); }
   opt("sk-showframe", "frame"); 
@@ -2108,7 +2112,7 @@
     liveEdit("skp-ha", function (it, el) { if (+el.value) it.ha = +el.value; else delete it.ha; });
     liveEdit("skp-bold", function (it, el) { it.bold = el.checked; });
     liveEdit("skp-kind", function (it, el) { it.kind = el.value; });
-    hatPicker($("skp-pat"));
+    hatPicker($("skp-pat")); fillPicker($("skp-hbg"));
     liveEdit("skp-pat", function (it, el) { it.pat = el.value; });
     liveEdit("skp-outline", function (it, el) { it.outline = el.checked; });
     liveEdit("skp-box", function (it, el) { it.nobox = !el.checked; });
@@ -4163,14 +4167,14 @@
     if (l.some(function (x) { return "w" in x; })) o += '<div class="sk-ctx-row"><span>Weight</span>' + WIDTHS.map(function (w) { return '<button type="button" class="sk-chip' + (l[0].w === w[0] ? " on" : "") + '" data-cw="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("") + "</div>";
     if (has(/^(stroke|line|member|hatch|arrow|rect|circle|poly)$/)) o += '<div class="sk-ctx-row"><span>Line</span><select data-cs="sk-ls">' + LINES.map(function (x) { return '<option value="' + x[0] + '"' + ((l[0].ls || "solid") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></div>";
     if (l.some(function (x) { return x.type === "text" || x.type === "leader" || x.type === "dim" || x.label != null; })) o += '<div class="sk-ctx-row"><span>Text size</span><select data-cs="sk-fs">' + [8, 10, 12, 14, 16, 18, 24, 32].map(function (v) { var cur = l[0].size || l[0].fs || style.fs; return '<option value="' + v + '"' + (cur === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>";
-    if (has(/^hatch$/)) { var h0 = l.filter(function (x) { return x.type === "hatch"; })[0]; o += '<div class="sk-ctx-row"><span>Hatch</span><select data-cs="sk-pat">' + PATS.map(function (x) { return '<option value="' + x[0] + '"' + (h0.pat === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><select data-cs="sk-hsc" aria-label="Hatch scale">' + [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map(function (v) { return '<option value="' + v + '"' + ((h0.ps || 1) === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + '</select><select data-cs="sk-hang" aria-label="Hatch angle">' + [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map(function (v) { return '<option value="' + v + '"' + ((h0.ha || 0) === v ? " selected" : "") + ">" + v + "°</option>"; }).join("") + "</select></div>" +
+    if (has(/^hatch$/) && (isMob() || l.length > 1)) { var h0 = l.filter(function (x) { return x.type === "hatch"; })[0]; o += '<div class="sk-ctx-row"><span>Hatch</span><select data-cs="sk-pat">' + PATS.map(function (x) { return '<option value="' + x[0] + '"' + (h0.pat === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><select data-cs="sk-hsc" aria-label="Hatch scale">' + [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map(function (v) { return '<option value="' + v + '"' + ((h0.ps || 1) === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + '</select><select data-cs="sk-hang" aria-label="Hatch angle">' + [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map(function (v) { return '<option value="' + v + '"' + ((h0.ha || 0) === v ? " selected" : "") + ">" + v + "°</option>"; }).join("") + "</select></div>" +
       '<div class="sk-ctx-row"><span>Fill</span><select data-cs="sk-hbg">' + hfillOpts(h0.bg) + '</select><select data-cs="sk-hbo" aria-label="Fill strength">' + hopOpts(h0.bo) + "</select></div>"; }
     var inWin = !isMob();
     if (!inWin) { var acts = Array.prototype.map.call(propsEl.querySelectorAll("button[data-act]"), function (b) { return '<button type="button" class="sk-ctx-act' + (b.dataset.act === "del" || b.dataset.act === "gdel" ? " del" : "") + '" data-ca="' + esc(b.dataset.act) + '">' + esc(b.textContent) + "</button>"; });
       if (acts.length) o += '<div class="sk-ctx-acts">' + acts.join("") + "</div>"; }
     ctxEl = document.createElement("div"); ctxEl.className = "sk-ctx"; ctxEl.setAttribute("role", "menu"); ctxEl.innerHTML = o;
     if (inWin) { if (!propsHome) propsHome = propsEl.parentNode; var ib = document.createElement("div"); ib.className = "sk-ctx-item"; ib.appendChild(propsEl); propsEl.classList.add("sk-props-in"); ctxEl.appendChild(ib); }
-    app.appendChild(ctxEl); Array.prototype.forEach.call(ctxEl.querySelectorAll('select[data-cs="sk-pat"], #skp-pat'), hatPicker);
+    app.appendChild(ctxEl); Array.prototype.forEach.call(ctxEl.querySelectorAll('select[data-cs="sk-pat"], #skp-pat'), hatPicker); Array.prototype.forEach.call(ctxEl.querySelectorAll('select[data-cs="sk-hbg"], #skp-hbg'), fillPicker);
     var r = ctxEl.getBoundingClientRect(), x = Math.min(e.clientX, window.innerWidth - r.width - 8), y = Math.min(e.clientY, window.innerHeight - r.height - 8);
     ctxEl.style.left = Math.max(4, x) + "px"; ctxEl.style.top = Math.max(4, y) + "px";
     ctxEl.addEventListener("click", function (ev) {

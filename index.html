@@ -1757,7 +1757,14 @@ html[data-theme="dark"] .sk-vegb svg { color: #7bc67e; }
 .sk-figlist button small { display: block; color: var(--muted); font-size: 0.68rem; font-weight: 400; }
 .sk-figlist button:hover, .sk-figlist button:focus-visible { background: var(--line); outline: none; }
 .sk-figlist button[aria-selected="true"] { box-shadow: 0 0 0 1px var(--accent) inset; }
-.sk-hatlist { width: 230px; } /* hatch patterns: a swatch of each beside its name */
+.sk-hatlist { width: 230px; }
+.sk-figlist .sk-hatsw, .sk-figdd .sk-hatsw { background: #fff; } /* white paper behind the pattern, so it shows in dark mode too */
+.sk-filllist.sk-figlist { width: auto; display: grid; grid-template-columns: repeat(6, 28px); gap: 4px; padding: 6px; }
+.sk-filllist.sk-figlist button { padding: 2px; justify-content: center; }
+.sk-fsw { display: inline-block; width: 20px; height: 20px; border-radius: 4px; border: 1px solid rgba(0,0,0,.25); flex: none; }
+.sk-fsw-none { background: #fff linear-gradient(to top right, transparent calc(50% - 1px), #b84a32 calc(50% - 1px), #b84a32 calc(50% + 1px), transparent calc(50% + 1px)); }
+.sk-fsw-any { background: conic-gradient(#e33, #ec3, #3c5, #3be, #55e, #d3d, #e33); color: #fff; font: 700 14px/18px var(--font-body); text-align: center; font-style: normal; text-shadow: 0 0 2px #000; }
+.sk-app .sk-figdd.sk-filllist, html:not(.sk-mob) .sk-app #sk-toolpop .sk-figdd.sk-filllist { min-width: 0; width: auto; gap: 4px; padding: 1px 6px 1px 3px; } /* hatch patterns: a swatch of each beside its name */
 .sk-figlist button svg.sk-hatsw { width: 48px; height: 32px; padding: 0; border: 0; border-radius: 3px; }
 .sk-figlist .sk-hatsw *, .sk-figdd .sk-hatsw * { stroke-width: revert-layer; }
 .sk-figdd.sk-hatlist { min-width: 11em; max-width: 15em; width: auto; }
@@ -3514,9 +3521,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261205r"></script>
-<script src="js/tools/sketch.js?v=20261205r"></script>
-<script src="js/tools/drawing-check.js?v=20261205r"></script>
+<script src="js/tools/sketch-templates.js?v=20261205s"></script>
+<script src="js/tools/sketch.js?v=20261205s"></script>
+<script src="js/tools/drawing-check.js?v=20261205s"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3528,7 +3535,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261205r"></script>
+<script src="js/site.js?v=20261205s"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>
