@@ -909,13 +909,29 @@
       else { var a1 = R(n.x1, n.y1), b1 = R(n.x2, n.y2); n.x1 = a1[0]; n.y1 = a1[1]; n.x2 = b1[0]; n.y2 = b1[1]; }
     }
     if (n.type === "leader") { var bb = R(n.bx, n.by); n.bx = bb[0]; n.by = bb[1]; if (!n.att) { var aa = R(n.ax, n.ay); n.ax = aa[0]; n.ay = aa[1]; } }
-    else if ("x" in n && !("x1" in n) && n.type !== "inset") { var xy = R(n.x, n.y); n.x = xy[0]; n.y = xy[1]; if (n.type === "image") n.rot = ((n.rot || 0) + deg) % 360; else addR(); }
+    else if ("x" in n && !("x1" in n) && n.type !== "inset") { if (n.type === "image") { var ic = R(n.x + n.w / 2, n.y + n.h / 2); n.x = r1(ic[0] - n.w / 2); n.y = r1(ic[1] - n.h / 2); } else { var xy = R(n.x, n.y); n.x = xy[0]; n.y = xy[1]; } addR(); }
     return n;
+  }
+  /* How an item's options offer rotation: "abs" shows its angle (rectangles, clouds, text, symbols and figures carry
+     one), "by" turns it by a typed amount (lines and outlines just move their points), "" for none. */
+  function rotKind(it) {
+    if (/^(north|inset|leader)$/.test(it.type)) return "";
+    if (it.type === "rect" || it.type === "cloud" || it.type === "image" || ("x" in it && !("x1" in it))) return "abs";
+    return it.pts || "x1" in it ? "by" : "";
+  }
+  function rotC(it) { return it.type === "image" ? { x: it.x + it.w / 2, y: it.y + it.h / 2 } : "x1" in it ? { x: (it.x1 + it.x2) / 2, y: (it.y1 + it.y2) / 2 } : { x: it.x, y: it.y }; }
+  function curRot(it) { var v = it.xr || 0; v = ((v % 360) + 540) % 360 - 180; return Math.round(v * 10) / 10; }
+  /* turn an item about its own middle, in place */
+  function turnInPlace(it, deg) {
+    if (!deg) return; var cx, cy;
+    if (rotKind(it) === "abs") { var rc = rotC(it); cx = rc.x; cy = rc.y; }
+    else { var e = gContent.querySelector('[data-id="' + it.id + '"] .v'), b = null; try { b = e && e.getBBox(); } catch (er) {} if (!b) return; cx = b.x + b.width / 2; cy = b.y + b.height / 2; }
+    var n = rotateItem(it, cx, cy, deg); Object.keys(it).forEach(function (k) { delete it[k]; }); Object.keys(n).forEach(function (k) { it[k] = n[k]; }); syncLeaders();
   }
   function rotT(it) {
     if (!it.xr) return "";
-    var cx = "x1" in it ? (it.x1 + it.x2) / 2 : it.x, cy = "x1" in it ? (it.y1 + it.y2) / 2 : it.y;
-    return ' transform="rotate(' + it.xr + " " + r1(cx) + " " + r1(cy) + ')"';
+    var c = rotC(it);
+    return ' transform="rotate(' + it.xr + " " + r1(c.x) + " " + r1(c.y) + ')"';
   }
   function replaceItem(n) { var a = doc().items; for (var i = 0; i < a.length; i++) if (a[i].id === n.id) { a[i] = n; return; } }
   function removeItem(id) { syncLeaders(); doc().items = doc().items.filter(function (it) { return it.id !== id; }); }
@@ -2036,6 +2052,8 @@
     if (it.type === "arrow") h += '<label class="sk-check" title="Lock the tail end onto the feature it sits on, so it follows when that moves"><input type="checkbox" id="skp-a1"' + (it.a1 ? " checked" : "") + '> Anchor tail</label><label class="sk-check" title="Lock the arrowhead end onto the feature it points at, so it follows when that moves"><input type="checkbox" id="skp-a2"' + (it.a2 ? " checked" : "") + "> Anchor head</label>";
     if (it.type === "pload" || it.type === "udl" || it.type === "moment" || it.type === "dim") h += '<input type="text" id="skp-label" spellcheck="true" lang="en-GB" value="' + esc(it.label || "") + '" placeholder="' + (it.type === "dim" ? esc(dimAuto(it)) : "Value") + '" aria-label="Label" style="width:9em">';
     if (it.type === "north") h += '<label class="sk-check">Angle <input type="number" id="skp-nrot" min="0" max="360" step="any" style="width:4.5em" value="' + (it.rot || 0) + '">°</label>' + (doc().map ? '<label class="sk-check" title="Turn with the map when it is rotated"><input type="checkbox" id="skp-nfol"' + (it.rotSet ? "" : " checked") + "> Follow the map</label>" : "");
+    if (rotKind(it) === "abs") h += '<label class="sk-check" title="Its angle, clockwise. Or drag the round grip above it; hold Shift for 15° steps.">Angle <input type="number" id="skp-xr" step="any" style="width:4.5em" value="' + curRot(it) + '">°</label>';
+    else if (rotKind(it) === "by") h += '<label class="sk-check" title="Type an angle and press Enter to turn it about its middle, clockwise. Or drag the round grip above it; hold Shift for 15° steps.">Rotate by <input type="number" id="skp-xrby" step="any" style="width:4.5em" placeholder="0">°</label>';
     if (ROT_TYPES[it.type]) h += '<button type="button" class="sk-btn" data-act="rot">Rotate' + (it.type === "north" ? " 45°" : "") + "</button>";
     if (it.type === "udl" || it.type === "dim") h += '<button type="button" class="sk-btn" data-act="flip">Flip side</button>';
     if (it.type === "moment") h += '<button type="button" class="sk-btn" data-act="dir">Reverse</button>';
@@ -2108,6 +2126,8 @@
     liveEdit("skp-border", function (it, el) { if (it.type !== "text") return; if (el.checked) it.border = true; else delete it.border; style.tborder = el.checked; });
     liveEdit("skp-unit", function (it, el) { it.unit = el.value || undefined; });
     liveEdit("skp-border", function (it, el) { it.border = el.checked; });
+    liveEdit("skp-xr", function (it, el) { var v = parseFloat(el.value); if (isFinite(v)) turnInPlace(it, v - curRot(it)); });
+    (function (el) { if (!el) return; var go = function () { var v = parseFloat(el.value), it = sel && byId(sel.id); if (!it || !isFinite(v) || !v) return; begin(); turnInPlace(it, v); el.value = ""; commit(); status("Rotated " + v + "°"); }; el.addEventListener("change", go); el.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } }); })($("skp-xrby"));
     liveEdit("skp-nrot", function (it, el) { var v = parseFloat(el.value); if (isFinite(v)) { it.rot = Math.round(((v % 360) + 360) % 360 * 10) / 10; it.rotSet = true; } });
     liveEdit("skp-nfol", function (it, el) { if (el.checked) { delete it.rotSet; it.rot = doc().map && doc().map.rot ? (doc().map.rot + 360) % 360 : 0; } else it.rotSet = true; });
     liveEdit("skp-rfill", function (it, el) { it.fill = el.checked; });
