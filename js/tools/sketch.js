@@ -826,7 +826,7 @@
     var n = d.items.filter(function (x) { return x.type === "inset"; }).length + 1;
     var it = addItem(base("inset", { x: r1(best[0]), y: r1(best[1]), w: w, h: h, sx: scx, sy: scy, k: k2, label: String(n), c: "#15233a" }));
     selectAfterCreate(it);
-    status("Detail " + n + " added at " + insetScale(it) + (f < 1 ? ", trimmed to fit the sheet" : "") + ". Move it with Select; right-click it to change its scale or hide items in it.");
+    status("Detail " + n + " added at " + insetScale(it) + (f < 1 ? ", trimmed to fit the sheet" : "") + ". Move it with Select; right-click it to change its scale or freeze items in it.");
   }
   function makeWindow(a, b) {
     var d = doc(), x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
@@ -2017,9 +2017,9 @@
       h += '<label class="sk-check">Detail <input type="text" id="skp-ilabel" spellcheck="true" lang="en-GB" size="4" value="' + esc(it.label || "") + '"></label><label class="sk-check">Scale <select id="skp-ik">' + ks.map(function (q) { return '<option value="' + q[0] + '"' + (Math.abs(q[0] - it.k) < 1e-6 ? " selected" : "") + ">" + q[1] + "</option>"; }).join("") + "</select></label>" +
         '<label class="sk-check"><input type="checkbox" id="skp-isrc"' + (it.nosrc ? "" : " checked") + '> Mark the area on the drawing</label><label class="sk-check"><input type="checkbox" id="skp-imap"' + (it.map === false ? "" : " checked") + "> Show map</label>" + (N0 ? '<label class="sk-check"><input type="checkbox" id="skp-isbar"' + (it.sbar === false ? "" : " checked") + "> Scale bar</label>" : "");
       var nh = (it.hid || []).filter(byId).length, hk = it.hk || {};
-      h += '<span class="sk-lab">Hide in this detail</span>' + [["text", "Text and notes"], ["dims", "Dimensions"], ["hatch", "Hatches"]].map(function (q) { return '<label class="sk-check"><input type="checkbox" data-dhk="' + q[0] + '"' + (hk[q[0]] ? " checked" : "") + "> " + q[1] + "</label>"; }).join("") +
-        '<button type="button" class="sk-btn" data-dhide="pick" aria-pressed="' + (dPick && dPick.id === it.id) + '" title="Then click items on the drawing to hide or show them in this detail only">' + (dPick && dPick.id === it.id ? "Done picking" : "Pick items to hide") + "</button>" +
-        (nh ? '<span class="small">' + nh + " item" + (nh > 1 ? "s" : "") + ' hidden</span><button type="button" class="sk-btn" data-dhide="clear">Show all</button>' : "");
+      h += '<span class="sk-lab">Freeze in this detail</span>' + [["text", "Text and notes"], ["dims", "Dimensions"], ["hatch", "Hatches"]].map(function (q) { return '<label class="sk-check"><input type="checkbox" data-dhk="' + q[0] + '"' + (hk[q[0]] ? " checked" : "") + "> " + q[1] + "</label>"; }).join("") +
+        '<button type="button" class="sk-btn sk-icbtn" data-dhide="pick" aria-pressed="' + (dPick && dPick.id === it.id) + '" title="Freeze: then click items on the drawing to hide them in this detail only. Click a frozen item again to thaw it">' + SNOW + "<span>" + (dPick && dPick.id === it.id ? "Done freezing" : "Freeze") + "</span></button>" +
+        (nh ? '<span class="small">' + nh + " item" + (nh > 1 ? "s" : "") + ' frozen</span><button type="button" class="sk-btn" data-dhide="clear" title="Show every frozen item in this detail again">Thaw all</button>' : "");
     }
     if (it.type === "image") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + '</span><button type="button" class="sk-btn" data-act="mklabel">Label area</button>'; }
@@ -2103,23 +2103,23 @@
     if (op) { op.addEventListener("pointerdown", begin); op.addEventListener("focus", begin); op.addEventListener("input", function () { var im = imgById(sel.id); im.op = +op.value; updImg(im); }); op.addEventListener("change", commit); }
   }).observe(propsEl, { childList: true });
   propsEl.addEventListener("change", function (e) { var t0 = e.target; if (!t0.dataset || !t0.dataset.dhk || !sel) return; var di = byId(sel.id); if (!di || di.type !== "inset") return; begin(); di.hk = di.hk || {}; if (t0.checked) di.hk[t0.dataset.dhk] = 1; else delete di.hk[t0.dataset.dhk]; commit(); renderAll(); });
-  /* Picking items to hide in a detail: each click on the drawing toggles one item in or out of the detail. */
-  var dPick = null;
-  function startDPick(di) { dPick = { id: di.id }; renderProps(); renderUI(); status("Click items on the drawing to hide them in detail " + (di.label || "") + ". Click one again to show it. Esc or Done picking to finish."); }
-  function endDPick() { if (!dPick) return; var di = byId(dPick.id); dPick = null; renderUI(); renderProps(); if (di) status((di.hid || []).length ? (di.hid.length + " item" + (di.hid.length > 1 ? "s" : "") + " hidden in detail " + (di.label || "") + ".") : ""); }
+  /* Freezing items in a detail (as in CAD viewports): each click on the drawing toggles one item in or out of the detail. */
+  var dPick = null, SNOW = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.4l3.4-1-1-3.4M20.4 13.6l-3.4 1 1 3.4M3.6 13.6l3.4 1-1 3.4M20.4 10.4l-3.4-1 1-3.4"/></svg>';
+  function startDPick(di) { dPick = { id: di.id }; renderProps(); renderUI(); status("Freeze: click items on the drawing to hide them in detail " + (di.label || "") + ". Click a frozen one again to thaw it. Esc or Done freezing to finish."); }
+  function endDPick() { if (!dPick) return; var di = byId(dPick.id); dPick = null; renderUI(); renderProps(); if (di) status((di.hid || []).length ? (di.hid.length + " item" + (di.hid.length > 1 ? "s" : "") + " frozen in detail " + (di.label || "") + ".") : ""); }
   svg.addEventListener("pointerdown", function (e) {
     if (!dPick || e.button !== 0) return; var di = byId(dPick.id); if (!di) { dPick = null; return; }
     if (e.target.closest && e.target.closest("[data-h]")) return;
     e.stopImmediatePropagation(); e.preventDefault();
     var o = itemAt(e, di.id); if (!o || o.type === "inset") { endDPick(); return; }
     begin(); var L0 = (di.hid || []).filter(byId), i0 = L0.indexOf(o.id); if (i0 >= 0) L0.splice(i0, 1); else L0.push(o.id); if (L0.length) di.hid = L0; else delete di.hid; commit();
-    sel = { k: "item", id: di.id }; renderAll(); renderProps(); status(itemName(o) + (i0 >= 0 ? " shows" : " is hidden") + " in detail " + (di.label || "") + ". " + (L0.length ? L0.length + " hidden. " : "") + "Click more, or Esc to finish.");
+    sel = { k: "item", id: di.id }; renderAll(); renderProps(); status(itemName(o) + (i0 >= 0 ? " thawed" : " frozen") + " in detail " + (di.label || "") + ". " + (L0.length ? L0.length + " frozen. " : "") + "Click more, or Esc to finish.");
   }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && dPick) endDPick(); if (e.key === "Escape" && legSel) { legSel = false; renderUI(); } });
   propsEl.addEventListener("click", function (e) {
     if (e.target.closest("[data-twauto]") && sel && sel.k === "item") { var ti0 = byId(sel.id); if (ti0 && ti0.tw) { begin(); delete ti0.tw; commit(); renderAll(); renderProps(); } return; }
     var dh = e.target.closest("[data-dhide]"); if (dh && sel && sel.k === "item") { var di = byId(sel.id); if (!di || di.type !== "inset") return;
-      if (dh.dataset.dhide === "clear") { begin(); delete di.hid; commit(); endDPick(); renderAll(); renderProps(); status("Everything shows in detail " + (di.label || "") + " again."); }
+      if (dh.dataset.dhide === "clear") { begin(); delete di.hid; commit(); endDPick(); renderAll(); renderProps(); status("Everything is thawed in detail " + (di.label || "") + "."); }
       else if (dPick && dPick.id === di.id) endDPick(); else startDPick(di); return; }
     var xk = e.target.closest("[data-xk]"); if (xk && sel && sel.k === "item") { var xi = byId(sel.id); if (xi && xi.type === "xhair") { begin(); xi.kind = xk.dataset.xk; style.xk = xi.kind; commit(); renderAll(); renderProps(); } return; }
     var b = e.target.closest("[data-act]"); if (!b || !sel) return; var a = b.dataset.act;
