@@ -699,7 +699,7 @@
     tmp.remove(); return figPrev;
   }
   /* Hatch patterns: the same kind of list, with a swatch of each pattern */
-  var hatPrev = null;
+  var hatPrev = null, hatN = 0;
   function hatPreviews() {
     if (hatPrev) return hatPrev; hatPrev = {};
     PATS.forEach(function (v) { var d = patDef0(v[0], "#15233a").replace(/id="hp-/, 'id="hpv-'), id = (d.match(/id="([^"]+)"/) || [])[1];
@@ -712,13 +712,14 @@
     var LST = cfg ? cfg.items : FIG, LNM = cfg ? cfg.name : "People and vehicles";
     var P = cfg ? cfg.prev() : figPreviews(), btn = document.createElement("button"); btn.type = "button"; btn.className = "sk-figdd" + (cfg ? " " + cfg.cls : ""); btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-label", cfg ? cfg.name : "Figure");
     var nm = function (k) { var f = LST.filter(function (x) { return x[0] === k; })[0] || LST[0]; return f[1]; };
-    var paint = function () { btn.innerHTML = (P[selEl.value] || "") + "<span>" + nm(selEl.value) + '</span><i aria-hidden="true">▾</i>'; };
+    var PV = function (k) { return (P[k] || "").replace(/hpv-/g, "hpv" + (++hatN) + "-"); }; /* each swatch gets its own pattern id: a shared id points at the first copy, which may sit in a hidden popup and draw nothing */
+    var paint = function () { btn.innerHTML = PV(selEl.value) + "<span>" + nm(selEl.value) + '</span><i aria-hidden="true">▾</i>'; };
     paint(); selEl.after(btn); selEl._fpPaint = paint; /* when code sets the value, it repaints the button */
     var list = null, close = function () { if (list) { list.remove(); list = null; btn.setAttribute("aria-expanded", "false"); } };
     btn.addEventListener("click", function () {
       if (list) return close();
       list = document.createElement("div"); list.className = "sk-figlist" + (cfg ? " " + cfg.cls : ""); list.setAttribute("role", "listbox"); list.setAttribute("aria-label", LNM);
-      list.innerHTML = LST.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + P[v[0]] + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
+      list.innerHTML = LST.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + PV(v[0]) + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
       popHost().appendChild(list); btn.setAttribute("aria-expanded", "true");
       var r = btn.getBoundingClientRect(), lh = list.offsetHeight, lw = list.offsetWidth, top = r.bottom + 4; if (top + lh > innerHeight - 8) top = Math.max(8, r.top - lh - 4);
       list.style.left = Math.max(8, Math.min(r.left, innerWidth - lw - 8)) + "px"; list.style.top = top + "px";
@@ -2107,6 +2108,7 @@
     liveEdit("skp-ha", function (it, el) { if (+el.value) it.ha = +el.value; else delete it.ha; });
     liveEdit("skp-bold", function (it, el) { it.bold = el.checked; });
     liveEdit("skp-kind", function (it, el) { it.kind = el.value; });
+    hatPicker($("skp-pat"));
     liveEdit("skp-pat", function (it, el) { it.pat = el.value; });
     liveEdit("skp-outline", function (it, el) { it.outline = el.checked; });
     liveEdit("skp-box", function (it, el) { it.nobox = !el.checked; });
