@@ -1011,7 +1011,7 @@
         '<label class="sr-only" for="sk-hsc">Hatch scale</label><select id="sk-hsc" title="Hatch pattern scale">' + [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map(function (v) { return '<option value="' + v + '">×' + v + "</option>"; }).join("") + "</select>" +
         '<label class="sr-only" for="sk-hbg">Hatch fill</label><select id="sk-hbg" title="Solid fill under the hatch">' + hfillOpts("") + '</select><label class="sr-only" for="sk-hbo">Fill strength</label><select id="sk-hbo" title="Fill strength">' + hopOpts(1) + "</select>" +
         '<label class="sr-only" for="sk-hang">Hatch angle</label><select id="sk-hang" title="Hatch pattern angle">' + [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map(function (v) { return '<option value="' + v + '">' + v + "°</option>"; }).join("") + "</select>" +
-        '<label class="sr-only" for="sk-hby">Hatch by</label><select id="sk-hby"><option value="pick">Click inside an area</option><option value="shape">Draw a shape</option></select></div>' +
+        '<label class="sr-only" for="sk-hby">Hatch by</label><select id="sk-hby"><option value="pick">Click inside an area</option><option value="outline">Select an outline</option><option value="shape">Draw a shape</option></select></div>' +
       '<p class="small" id="sk-ctxhint" hidden>Pick a drawing tool or select something to see its line, text and hatch options.</p>' +
     "</div>" +
     '<div class="sk-style sk-sheetopts">' +
@@ -2554,6 +2554,7 @@
         if (Math.hypot(d.temp.x2 - d.temp.x1, d.temp.y2 - d.temp.y1) < 6) return; var it = addItem(d.temp); if (it.type !== "line") selectAfterCreate(it); else backToSelect(); if (it.type === "udl" || it.type === "dim") setTimeout(function () { var el = $("skp-label"); if (el) el.focus({ preventScroll: true }); }, 0); return;
       case "hatch0":
         if (hatchBy === "pick") { pickHatch(d.raw || d.start); return; }
+        if (hatchBy === "outline") { outlineHatch(d.raw || d.start); return; }
         pend = { pts: [[d.start.x, d.start.y]], cur: d.start }; renderLive(); return;
       case "hatchR": renderLive(); var w = Math.abs(d.temp.pts[2][0] - d.temp.pts[0][0]), h = Math.abs(d.temp.pts[2][1] - d.temp.pts[0][1]); if (w > 4 && h > 4) selectAfterCreate(addItem(d.temp)); return;
       case "leader": renderLive(); selectAfterCreate(addItem(d.temp)); focusText(); return;
@@ -3956,7 +3957,7 @@
      (islands) become holes. The hatch remembers the point and the items that bound it, and is traced again
      whenever one of those items changes. */
   var hatchBy = "pick", GAP = 4; /* 4 units = 1 mm on the printed sheet */
-  $("sk-hby").addEventListener("change", function () { hatchBy = this.value; pend = null; renderLive(); setTool("hatch"); });
+  $("sk-hby").addEventListener("change", function () { hatchBy = this.value; pend = null; renderLive(); setTool("hatch"); if (hatchBy === "outline") status("Click a rectangle, circle, polygon, cloud or closed pen stroke, on its line or inside it, to hatch it."); });
   /* Each item's outline as polylines, for working out which items bound a hatch. */
   function outlineOf(it) {
     if (it.type === "rect") { var a = Math.min(it.x1, it.x2), b = Math.min(it.y1, it.y2), c = Math.max(it.x1, it.x2), d = Math.max(it.y1, it.y2); return [[a, b], [c, b], [c, d], [a, d], [a, b]]; }
@@ -4061,10 +4062,31 @@
     begin(); doc().items.unshift(it); commit(); selectAfterCreate(it); /* picked hatches sit under the lines that bound them */
     status("Hatched " + (r.loops.length > 1 ? "the area, leaving " + (r.loops.length - 1) + (r.loops.length === 2 ? " island" : " islands") + " clear" : "the area") + ". It follows its boundary if you edit those lines." + (Date.now() - t0 > 1500 ? "" : ""));
   }
+  /* Select an outline: click a closed shape (rectangle, circle, polygon, cloud or a closed pen stroke), on its
+     line or inside it, and the hatch fills it exactly. The hatch follows the shape when it is edited. */
+  function closedPts(it) {
+    if (!it) return null;
+    if (it.type === "rect" || it.type === "cloud") return outlineOf({ type: "rect", x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2 }).slice(0, -1);
+    if (it.type === "circle") { var R = Math.hypot(it.x2 - it.x1, it.y2 - it.y1), n = Math.max(48, Math.ceil(R / 2)), o = []; for (var i = 0; i < n; i++) o.push([it.x1 + R * Math.cos(i / n * 2 * Math.PI), it.y1 + R * Math.sin(i / n * 2 * Math.PI)]); return o; } /* smooth enough to sit on the drawn circle */
+    if (it.type === "poly" && it.pts && it.pts.length > 2 && !it.open) return it.pts.slice();
+    if (it.type === "stroke" && it.pts && it.pts.length > 2) { var a = it.pts[0], b = it.pts[it.pts.length - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 8) return it.pts.slice(0, -1); }
+    return null;
+  }
+  function inPoly(P, x, y) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
+  function polyArea(P) { var a = 0; for (var i = 0, j = P.length - 1; i < P.length; j = i++) a += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return Math.abs(a / 2); }
+  function outlineHatch(p) {
+    var hit = itemAtPt(p), src = closedPts(hit) ? hit : null;
+    if (!src) { var best = null, ba = Infinity; doc().items.forEach(function (it) { if (it.type === "hatch") return; var P = closedPts(it); if (P && inPoly(P, p.x, p.y)) { var A = polyArea(P); if (A < ba) { ba = A; best = it; } } }); src = best; } /* inside several: the smallest */
+    if (!src) { status(hit ? "That " + itemName(hit).toLowerCase() + " isn't a closed outline. Click a rectangle, circle, polygon, cloud or closed pen stroke." : "Click the line of a closed shape, or inside it, to hatch it."); return; }
+    var it = base("hatch", { pts: closedPts(src).map(function (q) { return [r1(q[0]), r1(q[1])]; }), pat: style.pat, outline: false, w: Math.min(style.w, 4), ls: style.ls, src: src.id, sig: sigOf([src.id]) });
+    begin(); var ix = doc().items.indexOf(src); doc().items.splice(Math.max(0, ix), 0, it); commit(); selectAfterCreate(it); /* just under its shape */
+    status("Hatched the " + itemName(src).toLowerCase() + ". The hatch follows it if you edit the shape.");
+  }
   /* Called on every commit: re-trace any picked hatch whose boundary items have changed. */
   function reHatch() {
     var warn = false;
     doc().items.forEach(function (it) {
+      if (it.type === "hatch" && it.src) { var so = byId(it.src), sg0 = sigOf([it.src]); if (so && sg0 !== it.sig) { var P0 = closedPts(so); if (P0) it.pts = P0.map(function (q) { return [r1(q[0]), r1(q[1])]; }); it.sig = sg0; } return; } /* an outline hatch follows its shape */
       if (it.type !== "hatch" || !it.seed || !it.bids) return;
       var sg = sigOf(it.bids); if (sg === it.sig) return;
       var r = traceRegion(it.seed);
