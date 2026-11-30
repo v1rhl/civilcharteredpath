@@ -93,27 +93,27 @@
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
     pen: "Draw freehand. Ctrl+Z undoes the last stroke.",
-    line: "Drag to draw a straight line. Hold Shift to keep it horizontal, vertical or at 45°.",
+    line: "Click the start, then click the end (or drag). Hold Shift to keep it horizontal, vertical or at 45°.",
     eraser: "Drag over anything to rub it out. Locked items are left alone.",
     hatch: "Click inside any area enclosed by lines or strokes to hatch it (small gaps are bridged, shapes inside are left clear). Or drag for a rectangle. Switch to \"Draw a shape\" to click points round your own outline.",
     text: "Click where the text should go, then type in the box below the sheet.",
     leader: "Press on the point you're labelling and drag to where the note box should sit. Start on a member or symbol and the arrow stays attached to it.",
-    member: "Drag to draw a beam or column. Ends snap to the grid and to the ends of other members.",
+    member: "Click both ends, or drag, to draw a beam or column. Ends snap to the grid and to the ends of other members.",
     pin: "Click to place a pinned support. Use Rotate to turn it.",
     roller: "Click to place a roller support. Use Rotate to turn it.",
     fixed: "Click to place a fixed support. Rotate it to make a wall for a cantilever.",
     pload: "Click where the load acts. Set its value and direction below.",
     udl: "Drag along the member to place a distributed load. Set its value below.",
     moment: "Click to place an applied moment. Reverse it below.",
-    dim: "Drag between two points to dimension them. The length is measured for you; type your own text below to override it.",
-    arrow: "Drag from the tail to the point. Arrowhead size is in the panel below once it's drawn.",
-    rect: "Drag from one corner to the opposite corner. Hold Shift for a square, or pick Square in its right-click options.",
+    dim: "Click two points, or drag between them, to dimension them. The length is measured for you; type your own text below to override it.",
+    arrow: "Click the tail, then the point (or drag). Arrowhead size is in the panel below once it's drawn.",
+    rect: "Click one corner, then the opposite corner (or drag). Hold Shift for a square, or pick Square in its right-click options.",
     circle: "Press on the centre and drag out to the radius.",
     arc: "Arc: click where it starts, then where it ends, then move to bend it and click. The radius shows as you go.",
     curve: "Click points along the curve; it bends smoothly through them. Press Enter or double-click to finish, or click the first point to close it.",
     fig: "Click to place a person, car or item of plant at true size for the drawing scale. Right-click the tool to pick which one: people, cars, vans, excavators, a backhoe loader, roller, dumper, lorries, a mixer truck, telehandler and crane, in plan or profile. Sizes are typical: check the machine you'll actually use.",
     poly: "Click each corner, then click the first point again (or press Enter, or double-click) to close the shape.",
-    section: "Drag along the line of the cut. Arrows show the viewing direction; Flip side turns them round and you can set the letter.",
+    section: "Click the two ends of the cut, or drag along it. Arrows show the viewing direction; Flip side turns them round and you can set the letter.",
     veg: "Pick tree, bush, grass or planting above, then click to place one or drag to size it. Drag its square handle to resize it later.",
     north: "Click to place a north arrow. Drag its round handle to turn it to any angle, or type the angle below.",
     brk: "Drag where the break line should run; the zigzag goes in the middle.",
@@ -1843,7 +1843,7 @@
     $("sk-undo").disabled = !H().u.length; $("sk-redo").disabled = !H().r.length;
   }
   function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
-  function setTool(t) { if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
+  function setTool(t) { if (drag && drag.click) { drag = null; gLive.innerHTML = ""; } if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
 
   /* Turning the sheet keeps everything on it, shifted so it stays centred on the new sheet. */
   function setOrient(o, paper) {
@@ -2324,6 +2324,7 @@
     if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen || (legDlg && legAt)) swallowDown = true;
   }, true);
   svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); return; } /* clicking away only closes the pop-up: the tool stays on */ closeFly(); closeCtx(); if (e.button === 2) return;
+    if (drag && drag.click && drag.type === "seg" && e.button === 0) return; /* the second click of a click-click line: it finishes when the button comes up */
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
        where you clicked. Detected here because the item is redrawn after the first click, so the browser's
        own dblclick event doesn't reach it. */
@@ -2573,7 +2574,9 @@
   });
   window.addEventListener("pointerup", function () {
     if (snapHit) { snapHit = null; showSnap(); }
-    if (!drag) { if (!spaceDown) stage.classList.remove("sk-panning"); return; } var d = drag; drag = null;
+    if (!drag) { if (!spaceDown) stage.classList.remove("sk-panning"); return; }
+    if (drag.type === "seg" && !drag.click && !drag.align && Math.hypot(drag.temp.x2 - drag.temp.x1, drag.temp.y2 - drag.temp.y1) < 6) { drag.click = true; status("Now click where it ends. Esc cancels."); return; } /* click, move, click: the same as dragging it out */
+    var d = drag; drag = null; if (d.click) status("");
     switch (d.type) {
       case "pen": d.el.remove(); addItem(d.item); backToSelect(); return;
       case "mappan": mapPanning = false; mapKeyV = ""; renderAll(); persist(); afterMapMove(); mapStatus("Map moved to " + doc().map.e + ", " + doc().map.n + "."); return;
@@ -2625,6 +2628,7 @@
     if (e.key === "Enter" && pend) { e.preventDefault(); if (pend.poly) finishPoly(); else finishHatch(); return; }
     if ((e.key === "f" || e.key === "F") && !mod && !e.altKey) { e.preventDefault(); setFull(!isFull()); return; }
     if (e.key === "Escape" && app.classList.contains("sk-full") && !pend && !sel) { setFull(false); return; }
+    if (e.key === "Escape" && drag && drag.click) { drag = null; gLive.innerHTML = ""; status("Cancelled."); return; }
     if (e.key === "Escape" && mapMode) { setMapMode(mapMode); mapStatus(""); return; }
     if (e.key === "Escape" && fmtSrc) { endFmt(); return; }
     if (e.key === "Escape") { if (pend) { pend = null; renderLive(); } else selectItem(null); return; }
