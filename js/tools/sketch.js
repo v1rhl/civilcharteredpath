@@ -1642,7 +1642,7 @@
   /* the topmost xref under a point on the sheet, allowing for its rotation */
   function underAt(p) { var L = doc().under; for (var i = L.length - 1; i >= 0; i--) { var im = L[i], a = -(im.rot || 0) * Math.PI / 180, dx = p.x - im.x, dy = p.y - im.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= im.w / 2 && Math.abs(ly) <= im.h / 2) return im; } return null; }
   function renderUI() {
-    var o = "", sw = 1.5; /* screen px: these outlines use non-scaling strokes */
+    var o = "", vg = "", sw = 1.5; /* screen px: these outlines use non-scaling strokes. vg: corner grips, drawn last so the box grips never cover them */
     if (sel && sel.k === "img") {
       var im = imgById(sel.id);
       if (im) {
@@ -1672,8 +1672,8 @@
           if (it.type === "poly" && it.arc && it.pts.length >= 3) [0, (it.pts.length - 1) / 2 | 0, it.pts.length - 1].forEach(function (i) { o += hnd("v" + i, it.pts[i][0], it.pts[i][1]); }); /* an arc: its two ends and its middle */
           else if ((it.type === "hatch" && !it.seed) || it.type === "poly") { /* every corner has a grip (click one, then Delete, or right-click it, to remove it); the small grips halfway along each side add a corner when dragged */
             var vOn = vSel && vSel.id === it.id ? vSel.i : -1, np = it.pts.length, nseg = it.type === "poly" && it.open ? np - 1 : np, rm = Math.max(4.5 * k, 4);
-            if (!it.arc && !it.curve) for (var si = 0; si < nseg; si++) { var qa0 = it.pts[si], qb0 = it.pts[(si + 1) % np]; o += '<circle data-h="m' + si + '" cx="' + r1((qa0[0] + qb0[0]) / 2) + '" cy="' + r1((qa0[1] + qb0[1]) / 2) + '" r="' + r1(rm) + '" class="sk-h sk-hmid"><title>Drag to add a corner here</title></circle>'; }
-            it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]).replace('class="sk-h"', 'class="sk-h' + (i === vOn ? " sk-hon" : "") + '"'); });
+            if (!it.arc && !it.curve) for (var si = 0; si < nseg; si++) { var qa0 = it.pts[si], qb0 = it.pts[(si + 1) % np]; vg += '<circle data-h="m' + si + '" cx="' + r1((qa0[0] + qb0[0]) / 2) + '" cy="' + r1((qa0[1] + qb0[1]) / 2) + '" r="' + r1(rm) + '" class="sk-h sk-hmid"><title>Drag to add a corner here</title></circle>'; }
+            it.pts.forEach(function (q, i) { vg += hnd("v" + i, q[0], q[1]).replace('class="sk-h"', 'class="sk-h' + (i === vOn ? " sk-hon" : "") + '"'); });
           }
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
           if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="1"/>' + hnd("nrot", hx, hy); }
@@ -1692,7 +1692,7 @@
       if (xl.length && !xl.some(locked) && !(one && one.type === "inset")) {
         var xb = null; xl.forEach(function (gi) { var e3 = gContent.querySelector('[data-id="' + gi.id + '"] .v'); if (!e3) return; try { var b3 = e3.getBBox(); if (!xb) xb = { x1: b3.x, y1: b3.y, x2: b3.x + b3.width, y2: b3.y + b3.height }; else { xb.x1 = Math.min(xb.x1, b3.x); xb.y1 = Math.min(xb.y1, b3.y); xb.x2 = Math.max(xb.x2, b3.x + b3.width); xb.y2 = Math.max(xb.y2, b3.y + b3.height); } } catch (er) {} });
         if (xb && xb.x2 - xb.x1 + xb.y2 - xb.y1 > 2) {
-          if (one && one.xr) boxGrips = true; xbox = xb; if (!one || one.xr) o = o.replace(/<(circle|rect) data-h="(?!xs)[^"]*"[^>]*\/>/g, "");
+          if (one && one.xr) boxGrips = true; xbox = xb; if (!one || one.xr) { o = o.replace(/<(circle|rect) data-h="(?!xs)[^"]*"[^>]*\/>/g, ""); vg = ""; }
           if (boxGrips) { o += '<rect x="' + r1(xb.x1) + '" y="' + r1(xb.y1) + '" width="' + r1(xb.x2 - xb.x1) + '" height="' + r1(xb.y2 - xb.y1) + '" class="sk-sel" stroke-width="1.5"/>';
             [[xb.x1, xb.y1], [xb.x2, xb.y1], [xb.x2, xb.y2], [xb.x1, xb.y2]].forEach(function (q, i) { o += hnd("xs" + i, q[0], q[1], "sq"); }); }
           var rgx = (xb.x1 + xb.x2) / 2, rgy = xb.y1 - 30 * Math.max(k, 1);
@@ -1701,6 +1701,7 @@
       }
     }
     if (dPick) { var dpi = byId(dPick.id); ((dpi && dpi.hid) || []).forEach(function (id) { var e4 = gContent.querySelector('[data-id="' + id + '"] .v'); if (!e4) return; try { var b4 = e4.getBBox(); o += '<rect x="' + r1(b4.x - 4) + '" y="' + r1(b4.y - 4) + '" width="' + r1(b4.width + 8) + '" height="' + r1(b4.height + 8) + '" fill="rgba(200,85,61,0.08)" stroke="#c8553d" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>'; } catch (er) {} }); }
+    o += vg;
     var LB = legBox.map || legBox.frame; /* the legend's width grip, on its free side */
     if (LB && legSel && tool[mode] === "select" && !doc().lockDraw) o += '<rect x="' + r1(LB.x - 4) + '" y="' + r1(LB.y - 4) + '" width="' + r1(LB.w + 8) + '" height="' + r1(LB.h + 8) + '" class="sk-sel" stroke-width="1.5"/>';
     if (LB && legSel && tool[mode] === "select" && !doc().lockDraw && !drag) o += '<g class="sk-legw"><title>Drag to make the legend wider or narrower; the entries wrap to fit. Double-click the legend to edit it.</title>' + hnd("legw", LB.right ? LB.x : LB.x + LB.w, LB.y + LB.h / 2, "sq") + "</g>";
