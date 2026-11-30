@@ -34,6 +34,7 @@
       e.stopImmediatePropagation(); target = sl; sl.value = sl.dataset.prev || "";
       if (!inp) { inp = document.createElement("input"); inp.type = "color"; inp.className = "sk-anypick"; inp.setAttribute("aria-label", "Pick any colour"); inp.style.cssText = "position:fixed;opacity:0;width:1px;height:1px;pointer-events:none;"; document.body.appendChild(inp);
         inp.addEventListener("change", function () { if (!target) return; var v = inp.value, sel2 = target; target = null; var op = sel2.querySelector('option[value="' + v + '"]'); if (!op) { op = document.createElement("option"); op.value = v; op.textContent = "Custom " + v; sel2.insertBefore(op, sel2.querySelector('option[value="*pick"]')); } sel2.value = v; sel2.dataset.prev = v; sel2.dispatchEvent(new Event("change", { bubbles: true })); }); }
+      if (inp.parentNode !== popHost()) popHost().appendChild(inp);
       var r = sl.getBoundingClientRect(); inp.style.left = r.left + "px"; inp.style.top = r.bottom + "px"; inp.value = /^#[0-9a-f]{6}$/i.test(sl.dataset.prev || "") ? sl.dataset.prev : "#9ec5e8";
       try { inp.showPicker(); } catch (er) { inp.click(); }
     }, true);
@@ -478,6 +479,13 @@
     return out.length > 1 ? out : null;
   }
 
+  /* Words wrapped to a width: a text box with its width set by its grip (it.tw), and the legend. */
+  function wrapWords(line, W, sz, bold) {
+    var out = [], cur = ""; String(line).split(/ +/).forEach(function (w0) { var t = cur ? cur + " " + w0 : w0; if (cur && tw(t, sz, bold) > W) { out.push(cur); cur = w0; } else cur = t; }); out.push(cur); return out;
+  }
+  function textLines(it) { var raw = String(it.text || "").split("\n"); if (!it.tw) return raw; var out = []; raw.forEach(function (l) { out = out.concat(wrapWords(l, it.tw, it.size || 18, it.bold)); }); return out; }
+  function textBox(it) { var sz = it.size || 18, ls = textLines(it), w = 0; ls.forEach(function (l) { w = Math.max(w, tw(l, sz, it.bold)); }); if (it.tw) w = it.tw; return { x: it.x, y: it.y, w: w, h: ls.length * sz * 1.25 }; }
+
   /* ---------- Items ---------- */
   function draw(it) {
     var c = it.c || "#15233a", o = "", i;
@@ -524,8 +532,8 @@
       case "inset": return insetFrame(it);
       case "image": return '<image href="' + it.src + '" x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" preserveAspectRatio="none"/>' + (it.border ? '<rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="none" stroke="' + c + '" stroke-width="1.5"/>' : "");
       case "text":
-        var sz = it.size || 18, ls = String(it.text || "").split("\n"), mw = 0;
-        if (it.mask !== false || it.border) ls.forEach(function (l) { mw = Math.max(mw, tw(l, sz, it.bold)); });
+        var sz = it.size || 18, ls = textLines(it), mw = 0;
+        if (it.mask !== false || it.border) { ls.forEach(function (l) { mw = Math.max(mw, tw(l, sz, it.bold)); }); if (it.tw) mw = it.tw; }
         var bp = it.border ? 6 : 4; /* a border sits a little further out than the plain mask */
         return (it.mask !== false || it.border ? '<rect x="' + r1(it.x - bp) + '" y="' + r1(it.y - bp + 2) + '" width="' + r1(mw + 2 * bp) + '" height="' + r1(ls.length * sz * 1.25 + 2 * bp - 4) + '" fill="' + (it.mask !== false ? "#fff" : "none") + '"' + (it.border ? ' stroke="' + c + '" stroke-width="' + r1(Math.max(1, sz / 14)) + '"' : "") + "/>" : "") + '<text font-family="' + FONT + '" font-size="' + sz + '" fill="' + c + '"' + (it.bold ? ' font-weight="bold"' : "") + ">" + ls.map(function (l, j) { return '<tspan x="' + it.x + '" y="' + r1(it.y + sz * 0.85 + j * sz * 1.25) + '">' + (esc(cap(l)) || " ") + "</tspan>"; }).join("") + "</text>";
       case "arrow": return arrow(it.x1, it.y1, it.x2, it.y2, c, it.w, it.ah || Math.max(11, it.w * 4)).replace("<line ", "<line" + dash(it.ls, it.w) + " ");
@@ -701,7 +709,7 @@
       if (list) return close();
       list = document.createElement("div"); list.className = "sk-figlist"; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "People and vehicles");
       list.innerHTML = FIG.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + P[v[0]] + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
-      document.body.appendChild(list); btn.setAttribute("aria-expanded", "true");
+      popHost().appendChild(list); btn.setAttribute("aria-expanded", "true");
       var r = btn.getBoundingClientRect(), lh = list.offsetHeight, lw = list.offsetWidth, top = r.bottom + 4; if (top + lh > innerHeight - 8) top = Math.max(8, r.top - lh - 4);
       list.style.left = Math.max(8, Math.min(r.left, innerWidth - lw - 8)) + "px"; list.style.top = top + "px";
       var on = list.querySelector('[aria-selected="true"]'); if (on) on.focus({ preventScroll: true }); if (on) on.scrollIntoView({ block: "nearest" });
@@ -795,10 +803,14 @@
       txt(it.x + 11, r1(it.y + 4 + bh / 2 + tsz * 0.36), tt, c, tsz, "start", ' font-weight="bold"') +
       (it.sbar !== false && insetN(it) ? sbarAt(it.x + 14, it.y + it.h - 14, insetN(it), Math.max(40, Math.min(220, (it.w - 120) * 0.7)), "", true) : "");
   }
+  /* Items left out of a detail: picked one by one (hid, a list of ids), or whole kinds (hk: text, dims, hatch).
+     The main drawing keeps them; only the enlarged copy drops them, like freezing a layer in a CAD viewport. */
+  var DHK = { text: /^(text|leader|clab)$/, dims: /^(dim|adim)$/, hatch: /^hatch$/ };
+  function hidInDetail(D, o) { if (D.hid && D.hid.indexOf(o.id) >= 0) return true; for (var k3 in D.hk || {}) if (D.hk[k3] && DHK[k3] && DHK[k3].test(o.type)) return true; return false; }
   function insetBody(it) {
     if (it.blank) return '<rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="#fff"/>';
     var d = doc(), k2 = it.k || 2, cx = it.x + it.w / 2, cy = it.y + it.h / 2, cid = "ic-" + it.id, inner = "", c = it.c || "#15233a";
-    d.items.forEach(function (o) { if (o.type !== "inset") inner += draw(o); });
+    d.items.forEach(function (o) { if (o.type !== "inset" && !hidInDetail(it, o)) inner += draw(o); });
     var sw = it.w / k2, sh = it.h / k2, o2 = "";
     if (!it.nosrc) o2 += '<rect x="' + r1(it.sx - sw / 2) + '" y="' + r1(it.sy - sh / 2) + '" width="' + r1(sw) + '" height="' + r1(sh) + '" fill="none" stroke="' + c + '" stroke-width="1.2" stroke-dasharray="8 5"/>' + txt(it.sx - sw / 2, it.sy - sh / 2 - 6, it.label || "1", c, it.fs || 13, "start", ' font-weight="bold"');
     return o2 + '<clipPath id="' + cid + '"><rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '"/></clipPath><rect x="' + it.x + '" y="' + it.y + '" width="' + it.w + '" height="' + it.h + '" fill="#fff"/>' +
@@ -814,7 +826,7 @@
     var n = d.items.filter(function (x) { return x.type === "inset"; }).length + 1;
     var it = addItem(base("inset", { x: r1(best[0]), y: r1(best[1]), w: w, h: h, sx: scx, sy: scy, k: k2, label: String(n), c: "#15233a" }));
     selectAfterCreate(it);
-    status("Detail " + n + " added at " + insetScale(it) + (f < 1 ? ", trimmed to fit the sheet" : "") + ". Move it with Select; change its scale above.");
+    status("Detail " + n + " added at " + insetScale(it) + (f < 1 ? ", trimmed to fit the sheet" : "") + ". Move it with Select; right-click it to change its scale or hide items in it.");
   }
   function makeWindow(a, b) {
     var d = doc(), x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
@@ -1625,6 +1637,7 @@
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
           if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="1"/>' + hnd("nrot", hx, hy); }
           if (it.type === "image" || it.type === "inset") o += hnd("isz", it.x + it.w, it.y + it.h, "sq");
+          if (it.type === "text") { var tbx = textBox(it); o += hnd("tw", tbx.x + tbx.w + (it.border ? 6 : 4), tbx.y + tbx.h / 2, "sq"); } /* drag to set the box width: the words wrap to it */
           if (it.type === "brk") { var zn = norm(it), zs = it.s || 1; o += hnd("zsz", (it.x1 + it.x2) / 2 - zn.dx * 4 * zs + zn.nx * 16 * zs, (it.y1 + it.y2) / 2 - zn.dy * 4 * zs + zn.ny * 16 * zs, "sq"); } /* drag the zigzag's peak to make it bigger or smaller */
           if (it.type === "section") { var sn3 = norm(it), sd3 = it.side === -1 ? -1 : 1, sa3 = 28 * (it.s || 1); o += hnd("zsz", it.x2 + sn3.nx * sd3 * sa3, it.y2 + sn3.ny * sd3 * sa3, "sq"); } /* drag the arrow tip to size the marker */
           if (it.type === "veg") { var vh = vegHandle(it); o += hnd("vr", vh.x, vh.y, "sq"); }
@@ -1646,6 +1659,9 @@
         }
       }
     }
+    if (dPick) { var dpi = byId(dPick.id); ((dpi && dpi.hid) || []).forEach(function (id) { var e4 = gContent.querySelector('[data-id="' + id + '"] .v'); if (!e4) return; try { var b4 = e4.getBBox(); o += '<rect x="' + r1(b4.x - 4) + '" y="' + r1(b4.y - 4) + '" width="' + r1(b4.width + 8) + '" height="' + r1(b4.height + 8) + '" fill="rgba(200,85,61,0.08)" stroke="#c8553d" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>'; } catch (er) {} }); }
+    var LB = legBox.map || legBox.frame; /* the legend's width grip, on its free side */
+    if (LB && tool[mode] === "select" && !doc().lockDraw && !drag) o += '<g class="sk-legw"><title>Drag to make the legend wider or narrower; the entries wrap to fit. Double-click the legend to edit it.</title>' + hnd("legw", LB.right ? LB.x : LB.x + LB.w, LB.y + LB.h / 2, "sq") + "</g>";
     gUI.innerHTML = o;
   }
   var xbox = null;
@@ -1744,7 +1760,8 @@
     };
     var show = function (el) {
       if (isMob() || !el || hasWin(el)) return hide(); var bar = $("sk-tbar"), inProps = $("sk-props") && $("sk-props").contains(el); if (!inProps && (!bar || !bar.contains(el))) return hide();
-      if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "sk-tip"; tipEl.setAttribute("role", "tooltip"); document.body.appendChild(tipEl); }
+      if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "sk-tip"; tipEl.setAttribute("role", "tooltip"); }
+      if (tipEl.parentNode !== popHost()) popHost().appendChild(tipEl);
       cur = el; tipEl.textContent = el.getAttribute("data-tip"); tipEl.hidden = false;
       var r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight, x, y;
       if (inProps) { x = r.left + r.width / 2 - w / 2; y = r.top - h - 6; if (y < 4) y = r.bottom + 6; } /* selection bar: above the button */
@@ -1984,6 +2001,7 @@
       '<label class="sk-check">Angle <select id="skp-ha">' + [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map(function (v) { return '<option value="' + v + '"' + ((it.ha || 0) === v ? " selected" : "") + ">" + v + "°</option>"; }).join("") + "</select></label>";
     if (it.type === "leader") h += '<label class="sk-check"><input type="checkbox" id="skp-box"' + (it.nobox ? "" : " checked") + "> Box</label>";
     if (it.type === "leader" && it.att) h += '<button type="button" class="sk-btn" data-act="detach">Detach arrow</button>';
+    if (it.type === "text" && it.tw) h += '<button type="button" class="sk-btn" data-twauto title="Let the box fit the longest line again">Auto width</button>';
     if (it.type === "text") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (it.type === "text" || it.type === "dim" || (it.type === "leader" && it.nobox)) h += '<label class="sk-check"><input type="checkbox" id="skp-mask"' + (it.mask !== false ? " checked" : "") + "> Mask behind</label>";
     if (it.type === "dim") h += '<label class="sk-check">Units <select id="skp-unit"><option value="">Auto</option><option value="m"' + (it.unit === "m" ? " selected" : "") + '>m</option><option value="mm"' + (it.unit === "mm" ? " selected" : "") + ">mm</option></select></label>";
@@ -1997,6 +2015,10 @@
       if (!ks.some(function (q) { return Math.abs(q[0] - it.k) < 1e-6; })) ks.push([it.k, insetScale(it)]);
       h += '<label class="sk-check">Detail <input type="text" id="skp-ilabel" spellcheck="true" lang="en-GB" size="4" value="' + esc(it.label || "") + '"></label><label class="sk-check">Scale <select id="skp-ik">' + ks.map(function (q) { return '<option value="' + q[0] + '"' + (Math.abs(q[0] - it.k) < 1e-6 ? " selected" : "") + ">" + q[1] + "</option>"; }).join("") + "</select></label>" +
         '<label class="sk-check"><input type="checkbox" id="skp-isrc"' + (it.nosrc ? "" : " checked") + '> Mark the area on the drawing</label><label class="sk-check"><input type="checkbox" id="skp-imap"' + (it.map === false ? "" : " checked") + "> Show map</label>" + (N0 ? '<label class="sk-check"><input type="checkbox" id="skp-isbar"' + (it.sbar === false ? "" : " checked") + "> Scale bar</label>" : "");
+      var nh = (it.hid || []).filter(byId).length, hk = it.hk || {};
+      h += '<span class="sk-lab">Hide in this detail</span>' + [["text", "Text and notes"], ["dims", "Dimensions"], ["hatch", "Hatches"]].map(function (q) { return '<label class="sk-check"><input type="checkbox" data-dhk="' + q[0] + '"' + (hk[q[0]] ? " checked" : "") + "> " + q[1] + "</label>"; }).join("") +
+        '<button type="button" class="sk-btn" data-dhide="pick" aria-pressed="' + (dPick && dPick.id === it.id) + '" title="Then click items on the drawing to hide or show them in this detail only">' + (dPick && dPick.id === it.id ? "Done picking" : "Pick items to hide") + "</button>" +
+        (nh ? '<span class="small">' + nh + " item" + (nh > 1 ? "s" : "") + ' hidden</span><button type="button" class="sk-btn" data-dhide="clear">Show all</button>' : "");
     }
     if (it.type === "image") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + '</span><button type="button" class="sk-btn" data-act="mklabel">Label area</button>'; }
@@ -2079,7 +2101,25 @@
     var op = $("skp-op");
     if (op) { op.addEventListener("pointerdown", begin); op.addEventListener("focus", begin); op.addEventListener("input", function () { var im = imgById(sel.id); im.op = +op.value; updImg(im); }); op.addEventListener("change", commit); }
   }).observe(propsEl, { childList: true });
+  propsEl.addEventListener("change", function (e) { var t0 = e.target; if (!t0.dataset || !t0.dataset.dhk || !sel) return; var di = byId(sel.id); if (!di || di.type !== "inset") return; begin(); di.hk = di.hk || {}; if (t0.checked) di.hk[t0.dataset.dhk] = 1; else delete di.hk[t0.dataset.dhk]; commit(); renderAll(); });
+  /* Picking items to hide in a detail: each click on the drawing toggles one item in or out of the detail. */
+  var dPick = null;
+  function startDPick(di) { dPick = { id: di.id }; renderProps(); renderUI(); status("Click items on the drawing to hide them in detail " + (di.label || "") + ". Click one again to show it. Esc or Done picking to finish."); }
+  function endDPick() { if (!dPick) return; var di = byId(dPick.id); dPick = null; renderUI(); renderProps(); if (di) status((di.hid || []).length ? (di.hid.length + " item" + (di.hid.length > 1 ? "s" : "") + " hidden in detail " + (di.label || "") + ".") : ""); }
+  svg.addEventListener("pointerdown", function (e) {
+    if (!dPick || e.button !== 0) return; var di = byId(dPick.id); if (!di) { dPick = null; return; }
+    if (e.target.closest && e.target.closest("[data-h]")) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    var o = itemAt(e, di.id); if (!o || o.type === "inset") { endDPick(); return; }
+    begin(); var L0 = (di.hid || []).filter(byId), i0 = L0.indexOf(o.id); if (i0 >= 0) L0.splice(i0, 1); else L0.push(o.id); if (L0.length) di.hid = L0; else delete di.hid; commit();
+    sel = { k: "item", id: di.id }; renderAll(); renderProps(); status(itemName(o) + (i0 >= 0 ? " shows" : " is hidden") + " in detail " + (di.label || "") + ". " + (L0.length ? L0.length + " hidden. " : "") + "Click more, or Esc to finish.");
+  }, true);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && dPick) endDPick(); });
   propsEl.addEventListener("click", function (e) {
+    if (e.target.closest("[data-twauto]") && sel && sel.k === "item") { var ti0 = byId(sel.id); if (ti0 && ti0.tw) { begin(); delete ti0.tw; commit(); renderAll(); renderProps(); } return; }
+    var dh = e.target.closest("[data-dhide]"); if (dh && sel && sel.k === "item") { var di = byId(sel.id); if (!di || di.type !== "inset") return;
+      if (dh.dataset.dhide === "clear") { begin(); delete di.hid; commit(); endDPick(); renderAll(); renderProps(); status("Everything shows in detail " + (di.label || "") + " again."); }
+      else if (dPick && dPick.id === di.id) endDPick(); else startDPick(di); return; }
     var xk = e.target.closest("[data-xk]"); if (xk && sel && sel.k === "item") { var xi = byId(sel.id); if (xi && xi.type === "xhair") { begin(); xi.kind = xk.dataset.xk; style.xk = xi.kind; commit(); renderAll(); renderProps(); } return; }
     var b = e.target.closest("[data-act]"); if (!b || !sel) return; var a = b.dataset.act;
     if (/^o-/.test(a)) { orderSel(a.slice(2)); return; }
@@ -2244,6 +2284,7 @@
     try { svg.setPointerCapture(e.pointerId); } catch (er) {}
     e.preventDefault();
     var h = e.target.closest("[data-h]");
+    if (h && h.dataset.h === "legw") { var LB0 = legBox.map || legBox.frame; if (LB0) { begin(); drag = { type: "legw", LB: { x: LB0.x, w: LB0.w, right: LB0.right } }; } return; }
     if (h && /^xs\d$/.test(h.dataset.h) && sel && xbox) { begin(); var ci = +h.dataset.h[2], cx0 = ci === 0 || ci === 3 ? xbox.x2 : xbox.x1, cy0 = ci < 2 ? xbox.y2 : xbox.y1; drag = { type: "xs", orig: clone(selList()), ax: cx0, ay: cy0, cx: ci === 0 || ci === 3 ? xbox.x1 : xbox.x2, cy: ci < 2 ? xbox.y1 : xbox.y2 }; return; }
     if (h && h.dataset.h === "xrot" && sel && xbox) { begin(); var rcx = (xbox.x1 + xbox.x2) / 2, rcy = (xbox.y1 + xbox.y2) / 2; drag = { type: "xrot", orig: clone(selList()), cx: rcx, cy: rcy, a0: Math.atan2(p.y - rcy, p.x - rcx) }; return; }
     if (h && h.dataset.h === "glk" && sel && !doc().lockDraw) { var lkl = selList(), lkOn = !lkl.some(function (x) { return x.lock; }); begin(); lkl.forEach(function (x) { x.lock = lkOn; }); commit(); renderProps(); status(lkOn ? "Locked. Click the padlock, or right-click it, to unlock." : "Unlocked."); return; }
@@ -2421,12 +2462,14 @@
         var gdx = snapDelta(p.x - drag.start.x), gdy = snapDelta(p.y - drag.start.y); drag.orig.forEach(function (o) { replaceItem(shifted(o, gdx, gdy)); }); renderContent(); return;
       case "move":
         var n = shifted(drag.orig, snapDelta(p.x - drag.start.x), snapDelta(p.y - drag.start.y)); replaceItem(n); renderContent(); return;
+      case "legw": var LBd = drag.LB, nw0 = LBd.right ? LBd.x + LBd.w - p.x : p.x - LBd.x; doc().legW = r1(Math.max(90, nw0)); legBox.map = legBox.frame = null; mapKeyV = ""; renderAll(); return;
       case "h":
         it = clone(drag.orig); var hh = drag.h;
         if ((hh === "p1" || hh === "p2") && it.type === "arrow" && it["a" + hh[1]]) { var tga = itemAt(e, it.id); it["a" + hh[1]] = tga ? makeAttach(tga, p, true) : null; } /* an anchored end re-anchors where you drop it, or lets go off any feature */
         if (hh === "p1" || hh === "p2") { var q = snapPt(p, { skip: it.id }); var other = hh === "p1" ? { x: it.x2, y: it.y2 } : { x: it.x1, y: it.y1 }; if (e.shiftKey) q = constrain(other, q); it[hh === "p1" ? "x1" : "x2"] = q.x; it[hh === "p1" ? "y1" : "y2"] = q.y; }
         else if (hh === "off") { var nn = norm(it); it.o = r1((p.x - it.x1) * nn.nx + (p.y - it.y1) * nn.ny); }
         else if (hh === "anc") { var tg = itemAt(e, it.id); it.att = makeAttach(tg, p); var ap = tg ? p : snapPt(p); it.ax = r1(ap.x); it.ay = r1(ap.y); if (!tg) it.att = null; }
+        else if (hh === "tw" && it.type === "text") { it.tw = r1(Math.max((it.size || 18) * 2, p.x - it.x - (it.border ? 6 : 4))); }
         else if (hh === "isz" && it.type === "inset") { it.w = r1(Math.max(40, p.x - it.x)); it.h = r1(Math.max(40, p.y - it.y)); }
         else if (hh === "vr") { var vk = it.kind || "tree"; it.r = r1(Math.max(6, /^(treel|shrubl|grassl)$/.test(vk) ? Math.abs(p.x - it.x) : Math.hypot(p.x - it.x, p.y - it.y))); vegStatus(it); }
         else if (hh === "nrot") { var na = Math.atan2(p.x - it.x, -(p.y - it.y)) * 180 / Math.PI, nst = e.shiftKey ? 15 : 0.1; it.rotSet = true; it.rot = Math.round(((Math.round(na / nst) * nst) % 360 + 360) % 360 * 10) / 10; status("North arrow at " + it.rot + "°" + (e.shiftKey ? "" : ". Hold Shift to snap to 15° steps.")); }
@@ -2712,6 +2755,7 @@
   function expClose() { expMenu.hidden = true; $("sk-export").setAttribute("aria-expanded", "false"); }
   $("sk-export").addEventListener("click", function () {
     if (!expMenu.hidden) return expClose();
+    if (expMenu.parentNode !== popHost()) popHost().appendChild(expMenu);
     var r = this.getBoundingClientRect(); expMenu.hidden = false; this.setAttribute("aria-expanded", "true");
     var mh = expMenu.offsetHeight, mw = expMenu.offsetWidth;
     expMenu.style.left = Math.max(8, Math.min(r.left, innerWidth - mw - 8)) + "px";
@@ -2828,7 +2872,7 @@
   function rotS(F, x, y, sg) { var a = (sg || 1) * F.rot * Math.PI / 180, c = Math.cos(a), s2 = Math.sin(a), dx = x - F.cx, dy = y - F.cy; return { x: F.cx + dx * c - dy * s2, y: F.cy + dx * s2 + dy * c }; }
   function unrotS(F, x, y) { return rotS(F, x, y, -1); }
   function rotBox(F, I) { if (!F.rot) return I; var cs = [[I.x, I.y], [I.x + I.w, I.y], [I.x, I.y + I.h], [I.x + I.w, I.y + I.h]].map(function (q) { return unrotS(F, q[0], q[1]); }), x0 = Math.min.apply(null, cs.map(function (q) { return q.x; })), x1 = Math.max.apply(null, cs.map(function (q) { return q.x; })), y0 = Math.min.apply(null, cs.map(function (q) { return q.y; })), y1 = Math.max.apply(null, cs.map(function (q) { return q.y; })); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
-  function mapKey() { var d = doc(), m = d.map; return m ? [m.e, m.n, m.rot || 0, m.legOff, d.dscale, d.paper, d.orient, d.tbs, m.show, m.osm, m.base, m.rlab, m.cont, m.op, m.cop, m.clab, m.grey, m.box, m.c ? m.c.lines.length + ":" + m.c.iv + ":" + m.c.oe : "", JSON.stringify(m.on || {}), Object.keys(m.L || {}).map(function (k2) { return k2 + (m.L[k2].f || []).length; }).join(), m.leg, m.legpos, legVer, JSON.stringify(d.legItems || []), m.flow, m.fl ? m.fl.lines.length + ":" + m.fl.oe + ":" + m.fl.on : "", m.hsOn, m.hsUnder, m.hop, m.hs ? m.hs.x0 + ":" + m.hs.yt + ":" + m.hs.w : ""].join("|") : ""; }
+  function mapKey() { var d = doc(), m = d.map; return m ? [m.e, m.n, m.rot || 0, m.legOff, d.legW, d.dscale, d.paper, d.orient, d.tbs, m.show, m.osm, m.base, m.rlab, m.cont, m.op, m.cop, m.clab, m.grey, m.box, m.c ? m.c.lines.length + ":" + m.c.iv + ":" + m.c.oe : "", JSON.stringify(m.on || {}), Object.keys(m.L || {}).map(function (k2) { return k2 + (m.L[k2].f || []).length; }).join(), m.leg, m.legpos, legVer, JSON.stringify(d.legItems || []), m.flow, m.fl ? m.fl.lines.length + ":" + m.fl.oe + ":" + m.fl.on : "", m.hsOn, m.hsUnder, m.hop, m.hs ? m.hs.x0 + ":" + m.hs.yt + ":" + m.hs.w : ""].join("|") : ""; }
   /* contours and vector layers are stored in metres from their own origin, so the map can move under them */
   function cOff(m, c) { return [(c.oe == null ? m.e : c.oe) - m.e, (c.on == null ? m.n : c.on) - m.n]; }
   function mapLayers() { return MAPL.concat(doc().map && doc().map.extra || []); }
@@ -3001,7 +3045,7 @@
       var nm = mm[1].replace(/\s*\[Obsolete[^\]]*\]/i, "").trim(); lexN[lx] = { n: nm };
       try { var st2 = JSON.parse(localStorage.getItem("cp-lex") || "{}"); st2[lx] = nm; localStorage.setItem("cp-lex", JSON.stringify(st2)); } catch (e) {}
       legVer++; mapKeyV = ""; renderAll();
-    }).catch(function () { lexN[lx] = { n: "" }; lexFail = Date.now(); setTimeout(function () { if (lexN[lx] && !lexN[lx].n) delete lexN[lx]; }, 300000); legVer++; mapKeyV = ""; renderAll(); }); /* try again in five minutes */
+    }).catch(function () { if (lexN[lx] && lexN[lx].n) return; lexN[lx] = { n: "" }; lexFail = Date.now(); setTimeout(function () { if (lexN[lx] && !lexN[lx].n) delete lexN[lx]; }, 300000); legVer++; mapKeyV = ""; renderAll(); }); /* try again in five minutes */
     return "";
   }
   function legImg(u) { /* the service's own key image: fetched once, measured, then drawn into the legend */
@@ -3050,14 +3094,17 @@
     if (!rows.length) return "";
     if (rows.some(function (r) { return r.kind === "item" && r.L.kind === "hatch"; })) sw = 30;
     var w = 0; rows.forEach(function (r) { w = Math.max(w, r.kind === "img" ? r.w : tw(r.t, r.kind === "head" ? fs + 0.5 : r.kind === "note" ? fs - 1.5 : fs, r.kind === "head") + (r.kind === "head" || r.kind === "note" ? 0 : sw + 8)); });
-    var lh = 15, rh = function (r) { return r.kind === "img" ? r.h + 4 : lh; }, W = Math.min(I.w - 20, w + 20), H = 26 + rows.reduce(function (a, r) { return a + rh(r); }, 0), pos = m.legpos || "br";
+    var lW = doc().legW, W = Math.min(I.w - 20, lW ? Math.max(90, lW) : w + 20);
+    var fsOf = function (r) { return r.kind === "head" ? fs + 0.5 : r.kind === "note" ? fs - 1.5 : fs; };
+    rows.forEach(function (r) { if (r.kind === "img") return; var av = W - 20 - (r.kind === "line" || r.kind === "fill" || r.kind === "item" ? sw + 8 : 0); r.lines = wrapWords(r.t, Math.max(30, av), fsOf(r), r.kind === "head"); }); /* each row wraps to the legend's width */
+    var lh = 15, rh = function (r) { return r.kind === "img" ? r.h + 4 : lh * (r.lines ? r.lines.length : 1); }, H = 26 + rows.reduce(function (a, r) { return a + rh(r); }, 0), pos = m.legpos || "br";
     var x = pos[1] === "l" ? I.x + 10 : I.x + I.w - W - 10, y = pos[0] === "t" ? I.y + 10 : I.y + I.h - H - 22;
     var TB = geo().tb; if (pos === "br" && doc().frame !== false && !TB.off && x + W > TB.x && y + H > TB.y) y = Math.max(I.y + 10, TB.y - H - 10); /* keep clear of the title block */
     var D0 = doc(), G0 = geo(); if (D0.dscale && D0.sbar !== false && pos[0] === "b") { /* and stack above the sheet scale bar, never on it */
       var sbm = /<rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.-]+)"/.exec(scaleBar(G0, D0)), sbY = sbm ? +sbm[2] : G0.inner.y + G0.inner.h - 40, sbX1 = sbm ? +sbm[1] + +sbm[3] + 8 : G0.inner.x + 516;
       if (x < sbX1 && y + H > sbY) y = Math.max(I.y + 10, sbY - H - 8);
     }
-    if (!forExport) legBox[which] = { x: x, y: y, w: W, h: H }; /* for double-click to open the legend editor */
+    if (!forExport) legBox[which] = { x: x, y: y, w: W, h: H, right: pos[1] !== "l" }; /* for double-click to open the legend editor */
     var o = '<g><rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(W) + '" height="' + r1(H) + '" fill="#fff" fill-opacity="0.94" stroke="#15233a" stroke-width="1"/>' + txt(x + 10, y + 16, "LEGEND", "#15233a", fs + 1, "start", ' font-weight="bold"');
     var yc = y + 24;
     rows.forEach(function (r) {
@@ -3067,7 +3114,7 @@
       if (r.kind === "fill") o += '<rect x="' + r1(tx) + '" y="' + r1(yy + 2) + '" width="' + sw + '" height="' + (lh - 5) + '" fill="' + r.c + '" fill-opacity="' + r.fo + '" stroke="' + (r.st || r.c) + '" stroke-width="' + (r.st ? 1.1 : 0.4) + '"' + (r.dash ? ' stroke-dasharray="' + r.dash + '"' : "") + "/>";
       if (r.kind === "item") o += legSwatch(r.L, tx, yy, sw, lh);
       if (r.kind === "line" || r.kind === "fill" || r.kind === "item") tx += sw + 8;
-      o += txt(tx, yy + lh / 2 + 3.5, r.t, r.kind === "note" ? "#5a6677" : "#15233a", r.kind === "head" ? fs + 0.5 : r.kind === "note" ? fs - 1.5 : fs, "start", r.kind === "head" ? ' font-weight="bold"' : r.kind === "note" ? ' font-style="italic"' : "");
+      (r.lines || [r.t]).forEach(function (ln0, j) { o += txt(tx, yy + lh / 2 + 3.5 + j * lh, ln0, r.kind === "note" ? "#5a6677" : "#15233a", r.kind === "head" ? fs + 0.5 : r.kind === "note" ? fs - 1.5 : fs, "start", r.kind === "head" ? ' font-weight="bold"' : r.kind === "note" ? ' font-style="italic"' : ""); });
     });
     return o + "</g>";
   }
@@ -3092,16 +3139,16 @@
       }).then(function (src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { rej(new Error("couldn't read the geology map")); }; im.src = src; }); });
       Promise.all([rend, img]).then(function (r) {
         var R = r[0], im = r[1], cv = document.createElement("canvas"); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
-        var cx = cv.getContext("2d"); cx.drawImage(im, 0, 0); var px = cx.getImageData(0, 0, cv.width, cv.height).data, cnt = {}, tot = 0;
-        for (var i = 0; i < px.length; i += 4) { if (px[i + 3] < 250) continue; tot++; var k = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2]; cnt[k] = (cnt[k] || 0) + 1; }
+        var cx = cv.getContext("2d"); cx.drawImage(im, 0, 0); var px = cx.getImageData(0, 0, cv.width, cv.height).data, cnt = {}, tot = 0, at = {};
+        for (var i = 0; i < px.length; i += 4) { if (px[i + 3] < 250) continue; tot++; var k = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2]; cnt[k] = (cnt[k] || 0) + 1; if (cnt[k] === 8) at[k] = i / 4; } /* a pixel well inside each colour, to ask the service about */
         var list = [];
         Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).forEach(function (k) {
           if (cnt[k] < Math.max(12, tot * 0.002)) return; var rr = (k >> 16) & 255, gg = (k >> 8) & 255, bb = k & 255, labs = [];
           R.forEach(function (q) { if (Math.abs(q.rgb[0] - rr) + Math.abs(q.rgb[1] - gg) + Math.abs(q.rgb[2] - bb) <= 6 && labs.indexOf(q.label) < 0) labs.push(q.label); });
-          if (labs.length) list.push({ c: "rgb(" + rr + "," + gg + "," + bb + ")", labels: labs, n: cnt[k] });
+          if (labs.length) list.push({ c: "rgb(" + rr + "," + gg + "," + bb + ")", labels: labs, n: cnt[k], at: at[k] != null ? [at[k] % cv.width, Math.floor(at[k] / cv.width)] : null });
         });
         if (mapClipKey(L) !== key) return; bgsUnits[L.id] = { key: key, list: list }; legVer++; mapKeyV = ""; renderAll();
-        namesFromService(L);
+        namesFromService(L); namesFromWms(L, key, list);
       }).catch(function (er) { fail(er.message || "couldn't read the BGS key"); });
     });
   }
@@ -3120,6 +3167,25 @@
       });
       if (got) { legVer++; mapKeyV = ""; renderAll(); }
     }).catch(function () {});
+  }
+  /* Unit names from the geology map itself: a WMS GetFeatureInfo at one pixel of each unit's colour returns
+     that unit's attributes, LEX_D (its name) among them. Same server as the map image, so if the map shows,
+     this works even when the Lexicon site and the feature query don't answer. */
+  var wmsNameTried = {};
+  function namesFromWms(L, key, list) {
+    var W = +(/WIDTH=(\d+)/.exec(key) || [])[1], H = +(/HEIGHT=(\d+)/.exec(key) || [])[1]; if (!W || !H) return;
+    list.slice(0, 14).forEach(function (q) {
+      if (!q.at) return; var lx = String(q.labels[0]).split("-")[0].toUpperCase(); if (lexN[lx] && lexN[lx].n) return;
+      var k1 = key + "|" + q.at.join(","); if (wmsNameTried[k1]) return; wmsNameTried[k1] = 1;
+      var u = key.replace("REQUEST=GetMap", "REQUEST=GetFeatureInfo") + "&QUERY_LAYERS=" + encodeURIComponent(L.layer) + "&INFO_FORMAT=text%2Fxml&FEATURE_COUNT=1&I=" + q.at[0] + "&J=" + q.at[1];
+      fetch(u).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) {
+        var get = function (f) { var m1 = new RegExp("\\b" + f + '="([^"]*)"', "i").exec(t) || new RegExp("<(?:\\w+:)?" + f + ">([^<]*)<", "i").exec(t); return m1 ? plain(m1[1]).trim() : ""; };
+        var nm = get("LEX_D"), cd = (get("LEX") || get("LEX_RCS").split("-")[0] || lx).toUpperCase(); if (!nm) return;
+        nm = nm.replace(/\s*\[Obsolete[^\]]*\]/i, "").trim(); lexN[cd] = { n: nm }; if (cd !== lx && !(lexN[lx] && lexN[lx].n)) lexN[lx] = { n: nm };
+        try { var st = JSON.parse(localStorage.getItem("cp-lex") || "{}"); st[cd] = nm; localStorage.setItem("cp-lex", JSON.stringify(st)); } catch (e) {}
+        legVer++; mapKeyV = ""; renderAll();
+      }).catch(function () {});
+    });
   }
   /* marching squares over the terrain grid, joined into polylines and simplified */
   function traceContours(g, iv, e0, n0) {
@@ -4136,13 +4202,14 @@
       return '<div class="sk-lg-row">' + legSvg(L) + '<input type="text" data-lgt="' + i + '" value="' + esc(L.t || "") + '" aria-label="Legend label"><button type="button" class="sk-btn" data-lg="up" data-i="' + i + '"' + (i ? "" : " disabled") + ' aria-label="Move up">↑</button><button type="button" class="sk-btn" data-lg="down" data-i="' + i + '"' + (i < items.length - 1 ? "" : " disabled") + ' aria-label="Move down">↓</button><button type="button" class="sk-btn" data-lg="del" data-i="' + i + '" aria-label="Remove">✕</button></div>';
     }).join("") + "</div>" : '<p class="small">Empty. Add entries from the list above.</p>');
     if (d.map) o += '<label class="sk-check" style="margin-top:8px" title="Geology, flood and the other layers you turn on are listed in the legend by themselves"><input type="checkbox" data-lgmap' + (d.map.legOff ? "" : " checked") + "> List the map layers in the legend</label>";
-    o += '<div class="sk-lg-foot"><label class="sk-check">Position <select data-lgpos><option value="br">bottom right</option><option value="bl">bottom left</option><option value="tr">top right</option><option value="tl">top left</option></select></label>' + (items.length ? '<button type="button" class="sk-btn" data-lg="clear">Remove all</button>' : "") + "</div>";
+    o += '<div class="sk-lg-foot"><label class="sk-check">Position <select data-lgpos><option value="br">bottom right</option><option value="bl">bottom left</option><option value="tr">top right</option><option value="tl">top left</option></select></label>' + (items.length ? '<button type="button" class="sk-btn" data-lg="clear">Remove all</button>' : "") + (d.legW ? '<button type="button" class="sk-btn" data-lg="autow" title="Let the legend fit its longest entry again">Auto width</button>' : "") + "</div>";
     legDlg.innerHTML = o; legDlg.querySelector("[data-lgpos]").value = pos; legDlg._found = found; placeLeg();
   }
   function wireLeg() {
     legDlg.addEventListener("click", function (e) {
       var b = e.target.closest("[data-lg]"); if (!b) return; var a = b.dataset.lg, i = +b.dataset.i, d = doc();
       if (a === "close") { closeLeg(); return; }
+      if (a === "autow") { begin(); delete d.legW; commit(); mapKeyV = ""; renderAll(); openLeg(); return; }
       begin(); d.legItems = (d.legItems || []).slice();
       if (a === "add") { var F = legDlg._found[i], inp = legDlg.querySelector('[data-lgnew="' + i + '"]'), L = clone(F.L); L.t = inp ? inp.value : legDefault(F.L); d.legItems.push(L); }
       else if (a === "del") d.legItems.splice(i, 1);
@@ -4445,6 +4512,9 @@
 
   window.addEventListener("resize", function () { if (!view.hidden) { renderAll(); if (tbKey) closeTB(true); } });
   /* On opening, scroll so the toolbars sit at the top of the window with the sheet below them. */
+  /* Pop-ups made outside the sketch pad (drop-down lists, the export menu, tooltips) go inside it while it is
+     full screen: the browser shows only the full-screen element, and the fallback full-screen sits on top of the page. */
+  function popHost() { return isFull() ? app : document.body; }
   function isFull() { return document.fullscreenElement === app || app.classList.contains("sk-full"); }
   function setFull(on) {
     if (on) { if (app.requestFullscreen) app.requestFullscreen().catch(function () { app.classList.add("sk-full"); afterFull(); }); else { app.classList.add("sk-full"); afterFull(); } }
