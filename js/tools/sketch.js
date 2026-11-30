@@ -1658,7 +1658,11 @@
           if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (isSeg(it)) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
           if (it.type === "poly" && it.arc && it.pts.length >= 3) [0, (it.pts.length - 1) / 2 | 0, it.pts.length - 1].forEach(function (i) { o += hnd("v" + i, it.pts[i][0], it.pts[i][1]); }); /* an arc: its two ends and its middle */
-          else if ((it.type === "hatch" && !it.seed) || it.type === "poly") it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]); });
+          else if ((it.type === "hatch" && !it.seed) || it.type === "poly") { /* every corner has a grip (click one, then Delete, or right-click it, to remove it); the small grips halfway along each side add a corner when dragged */
+            var vOn = vSel && vSel.id === it.id ? vSel.i : -1, np = it.pts.length, nseg = it.type === "poly" && it.open ? np - 1 : np, rm = Math.max(4.5 * k, 4);
+            if (!it.arc && !it.curve) for (var si = 0; si < nseg; si++) { var qa0 = it.pts[si], qb0 = it.pts[(si + 1) % np]; o += '<circle data-h="m' + si + '" cx="' + r1((qa0[0] + qb0[0]) / 2) + '" cy="' + r1((qa0[1] + qb0[1]) / 2) + '" r="' + r1(rm) + '" class="sk-h sk-hmid"><title>Drag to add a corner here</title></circle>'; }
+            it.pts.forEach(function (q, i) { o += hnd("v" + i, q[0], q[1]).replace('class="sk-h"', 'class="sk-h' + (i === vOn ? " sk-hon" : "") + '"'); });
+          }
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
           if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="1"/>' + hnd("nrot", hx, hy); }
           if (it.type === "image" || it.type === "inset") o += hnd("isz", it.x + it.w, it.y + it.h, "sq");
@@ -2244,6 +2248,13 @@
   function deleteSel() { var l = selList().filter(function (x) { return !locked(x); }), ids = l.map(function (x) { return x.id; }); syncLeaders(); doc().items = doc().items.filter(function (x) { return ids.indexOf(x.id) < 0; }); sel = null; }
   function selectItem(it) { sel = it ? { k: "item", id: it.id } : null; renderContent(); renderProps(); }
   function base(type, extra) { var o = { id: newId(), type: type, c: style.c }; if (style.op && style.op < 1) o.op = style.op; if (/^(leader|pload|udl|moment|dim)$/.test(type)) o.fs = style.fs; if (type === "hatch" && style.hsc && style.hsc !== 1) o.ps = style.hsc; if (type === "hatch" && style.ha) o.ha = style.ha; if (type === "hatch" && style.hbg) { o.bg = style.hbg; o.bo = style.hbo == null ? 1 : style.hbo; } for (var p in extra) o[p] = extra[p]; return o; }
+  /* Polyline, polygon and hatch corners: the picked corner (vSel) can be deleted, leaving at least a line or a triangle */
+  var vSel = null;
+  function delVertex(it, i) {
+    if (!it || !it.pts || locked(it) || it.arc || i < 0 || i >= it.pts.length) return false;
+    var min = it.type === "poly" && it.open ? 2 : 3; if (it.pts.length <= min) { status("It needs at least " + min + " corners. Delete the whole " + itemName(it).toLowerCase() + " instead."); return true; }
+    begin(); it.pts.splice(i, 1); delete it.seed; delete it.bids; commit(); vSel = null; renderAll(); renderProps(); status("Corner removed. Ctrl+Z puts it back."); return true;
+  }
   function addItem(it) { begin(); doc().items.push(it); if (it.type === "slope") legAddSlope(it); commit(); return it; }
   /* The first slope marker on a sheet adds a Slope entry to the legend; edit or remove it in the legend editor. */
   function legAddSlope(it) { var d = doc(), L = { kind: "slope", c: it.c || "#15233a" }; d.legItems = d.legItems || []; if (d.legItems.some(function (x) { return x.kind === "slope"; })) return; L.t = legDefault(L); d.legItems = d.legItems.concat([L]); mapKeyV = ""; }
@@ -2330,7 +2341,7 @@
     if (h && h.dataset.h !== "first" && sel) {
       begin();
       if (sel.k === "img") { var im = imgById(sel.id); drag = { type: "ih", h: h.dataset.h, orig: clone(im), d0: Math.hypot(p.x - im.x, p.y - im.y) || 1 }; }
-      else drag = { type: "h", h: h.dataset.h, orig: clone(byId(sel.id)) };
+      else { drag = { type: "h", h: h.dataset.h, orig: clone(byId(sel.id)) }; vSel = /^v\d+$/.test(h.dataset.h) ? { id: sel.id, i: +h.dataset.h.slice(1) } : null; if (vSel) status("Corner " + (vSel.i + 1) + " picked. Drag it to move it, or press Delete to remove it (right-click it does the same)."); }
       return;
     }
     if (fmtSrc && t === "select") { /* painting: each click restyles what it lands on (its whole group if grouped) */
@@ -2517,6 +2528,7 @@
         else if (hh[0] === "v" && it.arc && it.pts.length >= 3) { var qv2 = snapPt(p), O = drag.orig.pts, on = O.length, vi = +hh.slice(1), A0 = vi === 0 ? [qv2.x, qv2.y] : O[0], B0 = vi === on - 1 ? [qv2.x, qv2.y] : O[on - 1], M0 = vi !== 0 && vi !== on - 1 ? [qv2.x, qv2.y] : O[(on - 1) / 2 | 0];
           var np = vi === 0 || vi === on - 1 ? arcKeepR(O, A0, B0) : arcThrough(A0, M0, B0); if (np) { it.pts = np; arcStatus(it); } }
         else if (hh[0] === "v") { var qv = snapPt(p); it.pts[+hh.slice(1)] = [qv.x, qv.y]; }
+        else if (hh[0] === "m" && /^m\d+$/.test(hh) && it.pts) { var qm = snapPt(p, { skip: it.id }), mi = +hh.slice(1) + 1; it.pts.splice(mi, 0, [qm.x, qm.y]); vSel = { id: it.id, i: mi }; }
         replaceItem(it); renderContent(); return;
       case "xrot":
         var da = (Math.atan2(p.y - drag.cy, p.x - drag.cx) - drag.a0) * 180 / Math.PI, st = e.shiftKey ? 15 : 1; da = Math.round(da / st) * st;
@@ -2613,6 +2625,8 @@
       var st = (e.shiftKey ? 5 : 1) * (kitOn() && doc().snap ? GRID : 4), ddx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, ddy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
       begin(); nl.forEach(function (o) { replaceItem(shifted(o, ddx, ddy)); }); commit(); return;
     }
+    if ((e.key === "Delete" || e.key === "Backspace") && pend && pend.pts && pend.pts.length > 1 && !pend.adim && !pend.arc) { e.preventDefault(); pend.pts.pop(); renderLive(); status("Last point taken off. Keep clicking to carry on, or press Backspace again."); return; } /* while drawing a polyline, polygon or curve */
+    if ((e.key === "Delete" || e.key === "Backspace") && sel && sel.k === "item" && vSel && vSel.id === sel.id && delVertex(byId(sel.id), vSel.i)) { e.preventDefault(); return; }
     if ((e.key === "Delete" || e.key === "Backspace") && sel) {
       e.preventDefault(); begin();
       if (sel.k === "img") { if (!doc().lockUnder) doc().under = doc().under.filter(function (x) { return x.id !== sel.id; }); sel = null; }
@@ -4296,7 +4310,9 @@
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && legDlg) closeLeg(); });
   document.addEventListener("pointerdown", function (e) { if (legDlg && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"], #sk-legedit, .sk-legwarn'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
   var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", xhair: "Crosshair", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level" };
-  svg.addEventListener("contextmenu", function (e) { if (fmtSrc) { e.preventDefault(); endFmt(); return; } ctxMenu(e); });
+  svg.addEventListener("contextmenu", function (e) { if (fmtSrc) { e.preventDefault(); endFmt(); return; }
+    var vh = e.target.closest && e.target.closest('[data-h^="v"]'); if (vh && /^v\d+$/.test(vh.dataset.h) && sel && sel.k === "item") { e.preventDefault(); delVertex(byId(sel.id), +vh.dataset.h.slice(1)); return; } /* right-click a corner grip to remove that corner */
+    ctxMenu(e); });
   document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target) && !(e.target.closest && e.target.closest(".sk-figlist"))) closeCtx(); }, true); /* a pattern or figure list opened from it counts as inside */
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ctxEl) closeCtx(); }, true);
   window.addEventListener("wheel", function (e) { if (ctxEl && !ctxEl.contains(e.target) && !(e.target.closest && e.target.closest(".sk-figlist"))) closeCtx(); }, { passive: true });
