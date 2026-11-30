@@ -1011,7 +1011,7 @@
         '<label class="sr-only" for="sk-hsc">Hatch scale</label><select id="sk-hsc" title="Hatch pattern scale">' + [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map(function (v) { return '<option value="' + v + '">×' + v + "</option>"; }).join("") + "</select>" +
         '<label class="sr-only" for="sk-hbg">Hatch fill</label><select id="sk-hbg" title="Solid fill under the hatch">' + hfillOpts("") + '</select><label class="sr-only" for="sk-hbo">Fill strength</label><select id="sk-hbo" title="Fill strength">' + hopOpts(1) + "</select>" +
         '<label class="sr-only" for="sk-hang">Hatch angle</label><select id="sk-hang" title="Hatch pattern angle">' + [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map(function (v) { return '<option value="' + v + '">' + v + "°</option>"; }).join("") + "</select>" +
-        '<label class="sr-only" for="sk-hby">Hatch by</label><select id="sk-hby"><option value="pick">Click inside an area</option><option value="shape">Draw a shape</option></select></div>' +
+        '<label class="sr-only" for="sk-hby">Hatch by</label><select id="sk-hby"><option value="pick">Click inside an area</option><option value="outline">Select an outline</option><option value="shape">Draw a shape</option></select></div>' +
       '<p class="small" id="sk-ctxhint" hidden>Pick a drawing tool or select something to see its line, text and hatch options.</p>' +
     "</div>" +
     '<div class="sk-style sk-sheetopts">' +
@@ -1553,7 +1553,7 @@
     if (!tbGet("ref")) { p = tbAt(2, 0); at("tb4", p.x, p.y, "No sketch number in the title block."); }
     if (d.dscale && d.sbar === false) at("sc1", I.x + 24, I.y + I.h - 24, "Drawn to scale but the scale bar is off.");
     if (d.map && d.map.show !== false && !d.items.some(function (it) { return it.type === "north"; })) at("sc4", I.x + I.w - 26, I.y + 24, "There's a map but no north arrow.");
-    var styles = {}, hasHatch = false; d.items.forEach(function (it) { if (it.type === "hatch") hasHatch = true; if (/^(line|stroke|poly|rect|circle|arrow|cloud|hatch)$/.test(it.type)) styles[legKey(it.type === "hatch" ? { kind: "hatch", pat: it.pat, c: it.c, ps: it.ps || 1, ha: it.ha || 0, bg: it.bg, bo: it.bo } : { kind: "line", c: it.c, w: it.w || 2, ls: it.ls || "solid" })] = 1; });
+    var styles = {}, hasHatch = false; d.items.forEach(function (it) { if (it.type === "hatch") hasHatch = true; if (it.type === "slope") styles[legKey({ kind: "slope", c: it.c || "#15233a" })] = 1; if (/^(line|stroke|poly|rect|circle|arrow|cloud|hatch)$/.test(it.type)) styles[legKey(it.type === "hatch" ? { kind: "hatch", pat: it.pat, c: it.c, ps: it.ps || 1, ha: it.ha || 0, bg: it.bg, bo: it.bo } : { kind: "line", c: it.c, w: it.w || 2, ls: it.ls || "solid" })] = 1; });
     var legOn = (d.legItems || []).length || mapLegOn(), lx = I.x + I.w - 26, ly = tbOff ? I.y + I.h - 50 : t.y - 26;
     if (!legOn && (hasHatch || Object.keys(styles).length > 2)) at("lg1", lx, ly, "Hatches or several line types are used but there's no legend.");
     if (legOn) { var have = {}; (d.legItems || []).forEach(function (L) { have[legKey(L)] = 1; }); var miss = Object.keys(styles).filter(function (k2) { return !have[k2]; }).length; if (miss) at("lg2", lx - 34, ly, miss + " line type" + (miss > 1 ? "s or hatches aren't" : " or hatch isn't") + " in the legend."); }
@@ -2234,7 +2234,9 @@
   function deleteSel() { var l = selList().filter(function (x) { return !locked(x); }), ids = l.map(function (x) { return x.id; }); syncLeaders(); doc().items = doc().items.filter(function (x) { return ids.indexOf(x.id) < 0; }); sel = null; }
   function selectItem(it) { sel = it ? { k: "item", id: it.id } : null; renderContent(); renderProps(); }
   function base(type, extra) { var o = { id: newId(), type: type, c: style.c }; if (style.op && style.op < 1) o.op = style.op; if (/^(leader|pload|udl|moment|dim)$/.test(type)) o.fs = style.fs; if (type === "hatch" && style.hsc && style.hsc !== 1) o.ps = style.hsc; if (type === "hatch" && style.ha) o.ha = style.ha; if (type === "hatch" && style.hbg) { o.bg = style.hbg; o.bo = style.hbo == null ? 1 : style.hbo; } for (var p in extra) o[p] = extra[p]; return o; }
-  function addItem(it) { begin(); doc().items.push(it); commit(); return it; }
+  function addItem(it) { begin(); doc().items.push(it); if (it.type === "slope") legAddSlope(it); commit(); return it; }
+  /* The first slope marker on a sheet adds a Slope entry to the legend; edit or remove it in the legend editor. */
+  function legAddSlope(it) { var d = doc(), L = { kind: "slope", c: it.c || "#15233a" }; d.legItems = d.legItems || []; if (d.legItems.some(function (x) { return x.kind === "slope"; })) return; L.t = legDefault(L); d.legItems = d.legItems.concat([L]); mapKeyV = ""; }
   function constrain(a, p) { var dx = p.x - a.x, dy = p.y - a.y, ang = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4), L = Math.hypot(dx, dy); return { x: r1(a.x + Math.cos(ang) * L), y: r1(a.y + Math.sin(ang) * L) }; }
   function nextSectionLetter() { var used = doc().items.filter(function (x) { return x.type === "section"; }).map(function (x) { return x.label; }), L = "ABCDEFGHJKLMNPQRSTUVWXYZ"; for (var i = 0; i < L.length; i++) if (used.indexOf(L[i]) < 0) return L[i]; return "A"; }
   /* Arcs: a true circular arc through a start, an end and a point on the arc. Kept as an open polyline of
@@ -2554,6 +2556,7 @@
         if (Math.hypot(d.temp.x2 - d.temp.x1, d.temp.y2 - d.temp.y1) < 6) return; var it = addItem(d.temp); if (it.type !== "line") selectAfterCreate(it); else backToSelect(); if (it.type === "udl" || it.type === "dim") setTimeout(function () { var el = $("skp-label"); if (el) el.focus({ preventScroll: true }); }, 0); return;
       case "hatch0":
         if (hatchBy === "pick") { pickHatch(d.raw || d.start); return; }
+        if (hatchBy === "outline") { outlineHatch(d.raw || d.start); return; }
         pend = { pts: [[d.start.x, d.start.y]], cur: d.start }; renderLive(); return;
       case "hatchR": renderLive(); var w = Math.abs(d.temp.pts[2][0] - d.temp.pts[0][0]), h = Math.abs(d.temp.pts[2][1] - d.temp.pts[0][1]); if (w > 4 && h > 4) selectAfterCreate(addItem(d.temp)); return;
       case "leader": renderLive(); selectAfterCreate(addItem(d.temp)); focusText(); return;
@@ -3088,6 +3091,7 @@
      unless it was turned off in the legend editor (legOff). m.leg is the old "Legend for the layers" tick. */
   function legWant(m) { if (!m || m.legOff) return false; if (m.leg || (doc().legItems || []).length) return true; for (var k in m.on || {}) if (m.on[k]) return true; return false; }
   function legSwatch(L, x, y, sw, lh) { /* a legend entry's sample, drawn with the item renderer so it matches the drawing */
+    if (L.kind === "slope") return draw({ type: "slope", x1: r1(x), y1: r1(y + lh - 3), x2: r1(x + sw), y2: r1(y + lh - 3), c: L.c, s: Math.max(0.2, (lh - 5) / 36), side: 1 }); /* ticks rise from a line along the foot of the row */
     if (L.kind === "hatch") return '<defs>' + patDef(L.pat, L.c, L.ps, L.ha) + '</defs>' + draw({ type: "hatch", pts: [[x, y + 2], [x + sw, y + 2], [x + sw, y + lh - 3], [x, y + lh - 3]], pat: L.pat, c: L.c, ps: L.ps, ha: L.ha, bg: L.bg, bo: L.bo, outline: true, w: 1, ls: "solid" });
     return draw({ type: "line", x1: r1(x), y1: r1(y + lh / 2), x2: r1(x + sw), y2: r1(y + lh / 2), c: L.c, w: Math.min(L.w || 2, 8), ls: L.ls || "solid" });
   }
@@ -3122,7 +3126,7 @@
     });
     (doc().legItems || []).forEach(function (L) { rows.push({ kind: "item", L: L, t: L.t || "" }); });
     if (!rows.length) return "";
-    if (rows.some(function (r) { return r.kind === "item" && r.L.kind === "hatch"; })) sw = 30;
+    if (rows.some(function (r) { return r.kind === "item" && (r.L.kind === "hatch" || r.L.kind === "slope"); })) sw = 30;
     var w = 0; rows.forEach(function (r) { w = Math.max(w, r.kind === "img" ? r.w : tw(r.t, r.kind === "head" ? fs + 0.5 : r.kind === "note" ? fs - 1.5 : fs, r.kind === "head") + (r.kind === "head" || r.kind === "note" ? 0 : sw + 8)); });
     var lW = doc().legW, W = Math.min(I.w - 20, lW ? Math.max(90, lW) : w + 20);
     var fsOf = function (r) { return r.kind === "head" ? fs + 0.5 : r.kind === "note" ? fs - 1.5 : fs; };
@@ -3956,7 +3960,7 @@
      (islands) become holes. The hatch remembers the point and the items that bound it, and is traced again
      whenever one of those items changes. */
   var hatchBy = "pick", GAP = 4; /* 4 units = 1 mm on the printed sheet */
-  $("sk-hby").addEventListener("change", function () { hatchBy = this.value; pend = null; renderLive(); setTool("hatch"); });
+  $("sk-hby").addEventListener("change", function () { hatchBy = this.value; pend = null; renderLive(); setTool("hatch"); if (hatchBy === "outline") status("Click a rectangle, circle, polygon, cloud or closed pen stroke, on its line or inside it, to hatch it."); });
   /* Each item's outline as polylines, for working out which items bound a hatch. */
   function outlineOf(it) {
     if (it.type === "rect") { var a = Math.min(it.x1, it.x2), b = Math.min(it.y1, it.y2), c = Math.max(it.x1, it.x2), d = Math.max(it.y1, it.y2); return [[a, b], [c, b], [c, d], [a, d], [a, b]]; }
@@ -4061,10 +4065,31 @@
     begin(); doc().items.unshift(it); commit(); selectAfterCreate(it); /* picked hatches sit under the lines that bound them */
     status("Hatched " + (r.loops.length > 1 ? "the area, leaving " + (r.loops.length - 1) + (r.loops.length === 2 ? " island" : " islands") + " clear" : "the area") + ". It follows its boundary if you edit those lines." + (Date.now() - t0 > 1500 ? "" : ""));
   }
+  /* Select an outline: click a closed shape (rectangle, circle, polygon, cloud or a closed pen stroke), on its
+     line or inside it, and the hatch fills it exactly. The hatch follows the shape when it is edited. */
+  function closedPts(it) {
+    if (!it) return null;
+    if (it.type === "rect" || it.type === "cloud") return outlineOf({ type: "rect", x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2 }).slice(0, -1);
+    if (it.type === "circle") { var R = Math.hypot(it.x2 - it.x1, it.y2 - it.y1), n = Math.max(48, Math.ceil(R / 2)), o = []; for (var i = 0; i < n; i++) o.push([it.x1 + R * Math.cos(i / n * 2 * Math.PI), it.y1 + R * Math.sin(i / n * 2 * Math.PI)]); return o; } /* smooth enough to sit on the drawn circle */
+    if (it.type === "poly" && it.pts && it.pts.length > 2 && !it.open) return it.pts.slice();
+    if (it.type === "stroke" && it.pts && it.pts.length > 2) { var a = it.pts[0], b = it.pts[it.pts.length - 1]; if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 8) return it.pts.slice(0, -1); }
+    return null;
+  }
+  function inPoly(P, x, y) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
+  function polyArea(P) { var a = 0; for (var i = 0, j = P.length - 1; i < P.length; j = i++) a += (P[j][0] + P[i][0]) * (P[j][1] - P[i][1]); return Math.abs(a / 2); }
+  function outlineHatch(p) {
+    var hit = itemAtPt(p), src = closedPts(hit) ? hit : null;
+    if (!src) { var best = null, ba = Infinity; doc().items.forEach(function (it) { if (it.type === "hatch") return; var P = closedPts(it); if (P && inPoly(P, p.x, p.y)) { var A = polyArea(P); if (A < ba) { ba = A; best = it; } } }); src = best; } /* inside several: the smallest */
+    if (!src) { status(hit ? "That " + itemName(hit).toLowerCase() + " isn't a closed outline. Click a rectangle, circle, polygon, cloud or closed pen stroke." : "Click the line of a closed shape, or inside it, to hatch it."); return; }
+    var it = base("hatch", { pts: closedPts(src).map(function (q) { return [r1(q[0]), r1(q[1])]; }), pat: style.pat, outline: false, w: Math.min(style.w, 4), ls: style.ls, src: src.id, sig: sigOf([src.id]) });
+    begin(); var ix = doc().items.indexOf(src); doc().items.splice(Math.max(0, ix), 0, it); commit(); selectAfterCreate(it); /* just under its shape */
+    status("Hatched the " + itemName(src).toLowerCase() + ". The hatch follows it if you edit the shape.");
+  }
   /* Called on every commit: re-trace any picked hatch whose boundary items have changed. */
   function reHatch() {
     var warn = false;
     doc().items.forEach(function (it) {
+      if (it.type === "hatch" && it.src) { var so = byId(it.src), sg0 = sigOf([it.src]); if (so && sg0 !== it.sig) { var P0 = closedPts(so); if (P0) it.pts = P0.map(function (q) { return [r1(q[0]), r1(q[1])]; }); it.sig = sg0; } return; } /* an outline hatch follows its shape */
       if (it.type !== "hatch" || !it.seed || !it.bids) return;
       var sg = sigOf(it.bids); if (sg === it.sig) return;
       var r = traceRegion(it.seed);
@@ -4191,11 +4216,11 @@
     });
   }
   /* Legend editor: the line types and hatches used on the drawing, to add to the legend with your own words. */
-  function legKey(L) { return L.kind === "hatch" ? ["h", L.pat, L.c, L.ps || 1, L.ha || 0, L.bg || "", L.bg ? (L.bo == null ? 1 : L.bo) : ""].join("|") : ["l", L.c, L.w, L.ls || "solid"].join("|"); }
+  function legKey(L) { if (L.kind === "slope") return "s|" + L.c; return L.kind === "hatch" ? ["h", L.pat, L.c, L.ps || 1, L.ha || 0, L.bg || "", L.bg ? (L.bo == null ? 1 : L.bo) : ""].join("|") : ["l", L.c, L.w, L.ls || "solid"].join("|"); }
   function legFound() {
     var f = {}, out = [];
     doc().items.forEach(function (it) {
-      var L = it.type === "hatch" ? { kind: "hatch", pat: it.pat, c: it.c, ps: it.ps || 1, ha: it.ha || 0, bg: it.bg, bo: it.bo } : /^(line|member|stroke|poly|rect|circle|arrow|cloud|brk)$/.test(it.type) ? { kind: "line", c: it.c, w: it.w || 2, ls: it.ls || "solid" } : null;
+      var L = it.type === "slope" ? { kind: "slope", c: it.c || "#15233a" } : it.type === "hatch" ? { kind: "hatch", pat: it.pat, c: it.c, ps: it.ps || 1, ha: it.ha || 0, bg: it.bg, bo: it.bo } : /^(line|member|stroke|poly|rect|circle|arrow|cloud|brk)$/.test(it.type) ? { kind: "line", c: it.c, w: it.w || 2, ls: it.ls || "solid" } : null;
       if (!L) return; var k2 = legKey(L);
       if (!f[k2]) { f[k2] = { L: L, n: 0, types: {} }; out.push(f[k2]); }
       f[k2].n++; f[k2].types[NAMES_ALL[it.type] || it.type] = 1;
@@ -4204,6 +4229,7 @@
   }
   function legDefault(L) {
     var cn = (COLORS.filter(function (c) { return c[0] === L.c; })[0] || [0, ""])[1];
+    if (L.kind === "slope") return "Slope (long ticks at the top)";
     if (L.kind === "hatch") return (PATS.filter(function (p) { return p[0] === L.pat; })[0] || [0, "Hatch"])[1];
     var ln = (LINES.filter(function (x) { return x[0] === L.ls; })[0] || [0, "Solid"])[1], wn = (WIDTHS.filter(function (x) { return x[0] === L.w; })[0] || [0, ""])[1];
     return ((wn ? wn + " " : "") + (ln === "Solid" ? "" : ln.toLowerCase() + " ") + (cn ? cn.toLowerCase() + " " : "") + "line").replace(/^./, function (c) { return c.toUpperCase(); });
