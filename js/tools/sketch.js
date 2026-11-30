@@ -698,17 +698,27 @@
       figPrev[v[0]] = '<svg viewBox="' + r1(bb.x + bb.width / 2 - w2 / 2) + " " + r1(bb.y + bb.height / 2 - h2 / 2) + " " + r1(w2) + " " + r1(h2) + '" width="40" height="40" aria-hidden="true" vector-effect="non-scaling-stroke">' + g + "</svg>"; });
     tmp.remove(); return figPrev;
   }
-  function figPicker(selEl) {
+  /* Hatch patterns: the same kind of list, with a swatch of each pattern */
+  var hatPrev = null;
+  function hatPreviews() {
+    if (hatPrev) return hatPrev; hatPrev = {};
+    PATS.forEach(function (v) { var d = patDef0(v[0], "#15233a").replace(/id="hp-/, 'id="hpv-'), id = (d.match(/id="([^"]+)"/) || [])[1];
+      hatPrev[v[0]] = '<svg class="sk-hatsw" viewBox="0 0 60 40" width="40" height="40" aria-hidden="true"><defs>' + d + '</defs><rect x="0.5" y="0.5" width="59" height="39" fill="url(#' + id + ')" stroke="#15233a" stroke-width="1"/></svg>'; });
+    return hatPrev;
+  }
+  function hatPicker(selEl) { figPicker(selEl, { items: PATS, prev: hatPreviews, name: "Hatch pattern", cls: "sk-hatlist" }); }
+  function figPicker(selEl, cfg) {
     if (!selEl || selEl.dataset.fp) return; selEl.dataset.fp = "1"; selEl.classList.add("sk-vegsel");
-    var P = figPreviews(), btn = document.createElement("button"); btn.type = "button"; btn.className = "sk-figdd"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-label", "Figure");
-    var nm = function (k) { var f = FIG.filter(function (x) { return x[0] === k; })[0] || FIG[0]; return f[1]; };
+    var LST = cfg ? cfg.items : FIG, LNM = cfg ? cfg.name : "People and vehicles";
+    var P = cfg ? cfg.prev() : figPreviews(), btn = document.createElement("button"); btn.type = "button"; btn.className = "sk-figdd" + (cfg ? " " + cfg.cls : ""); btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-label", cfg ? cfg.name : "Figure");
+    var nm = function (k) { var f = LST.filter(function (x) { return x[0] === k; })[0] || LST[0]; return f[1]; };
     var paint = function () { btn.innerHTML = (P[selEl.value] || "") + "<span>" + nm(selEl.value) + '</span><i aria-hidden="true">▾</i>'; };
-    paint(); selEl.after(btn);
+    paint(); selEl.after(btn); selEl._fpPaint = paint; /* when code sets the value, it repaints the button */
     var list = null, close = function () { if (list) { list.remove(); list = null; btn.setAttribute("aria-expanded", "false"); } };
     btn.addEventListener("click", function () {
       if (list) return close();
-      list = document.createElement("div"); list.className = "sk-figlist"; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "People and vehicles");
-      list.innerHTML = FIG.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + P[v[0]] + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
+      list = document.createElement("div"); list.className = "sk-figlist" + (cfg ? " " + cfg.cls : ""); list.setAttribute("role", "listbox"); list.setAttribute("aria-label", LNM);
+      list.innerHTML = LST.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + P[v[0]] + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
       popHost().appendChild(list); btn.setAttribute("aria-expanded", "true");
       var r = btn.getBoundingClientRect(), lh = list.offsetHeight, lw = list.offsetWidth, top = r.bottom + 4; if (top + lh > innerHeight - 8) top = Math.max(8, r.top - lh - 4);
       list.style.left = Math.max(8, Math.min(r.left, innerWidth - lw - 8)) + "px"; list.style.top = top + "px";
@@ -1332,7 +1342,7 @@
       if (e.target.matches("[data-flab]")) { style.flab = e.target.checked; var figs = doc().items.filter(function (x) { return x.type === "fig" && !locked(x); }); if (figs.length) { begin(); figs.forEach(function (x) { if (style.flab) delete x.lab; else x.lab = false; }); commit(); renderProps(); } status((style.flab ? "Name labels on" : "Name labels off") + (figs.length ? " for the " + figs.length + " figure" + (figs.length > 1 ? "s" : "") + " on this sheet and new ones." : " for new figures.")); }
       if (e.target.matches("[data-vcan], [data-vtr]")) { var vv = parseFloat(e.target.value), vkey = e.target.matches("[data-vcan]") ? "vcan" : "vtr"; if (vv > 0) style[vkey] = vv; else { delete style[vkey]; e.target.value = ""; } }
       if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-tborder]")) { style.tborder = e.target.checked; var ti = sel && byId(sel.id); if (ti && ti.type === "text" && !locked(ti)) { begin(); if (style.tborder) ti.border = true; else delete ti.border; commit(); renderProps(); } } if (e.target.matches("[data-clev]") && e.target.value !== "") style.clev = +e.target.value; if (e.target.matches("[data-cstep]")) style.cstep = +e.target.value; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
-    document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target))) close(); }, true);
+    document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target)) && !(e.target.closest && e.target.closest(".sk-figlist"))) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
   })();
@@ -1783,7 +1793,7 @@
     Array.prototype.forEach.call(app.querySelectorAll("[data-color]"), function (b) { b.setAttribute("aria-pressed", b.dataset.color === style.c); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-w]"), function (b) { b.setAttribute("aria-pressed", +b.dataset.w === style.w); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-orient]"), function (b) { b.setAttribute("aria-pressed", b.dataset.orient === d.orient); });
-    $("sk-color").value = style.c; if (document.activeElement !== $("sk-hex")) $("sk-hex").value = style.c; $("sk-ls").value = style.ls; $("sk-op").value = String(style.op || 1); $("sk-pat").value = style.pat;
+    $("sk-color").value = style.c; if (document.activeElement !== $("sk-hex")) $("sk-hex").value = style.c; $("sk-ls").value = style.ls; $("sk-op").value = String(style.op || 1); $("sk-pat").value = style.pat; if ($("sk-pat")._fpPaint) $("sk-pat")._fpPaint();
     $("sk-grid").checked = d.grid; $("sk-chkw").checked = S.chkw !== false; $("sk-spell").checked = S.spell !== false; $("sk-snap").checked = d.snap; $("sk-scale").value = d.scale; $("sk-dscale").value = d.dscale || 0; $("sk-sbar-l").hidden = !d.dscale; $("sk-sbar").checked = d.sbar !== false;
     $("sk-gsq").hidden = !!d.dscale || !kitOn(); $("sk-mapshow-l").hidden = !d.map; if (d.map) { $("sk-mapshow").checked = d.map.show !== false; $("sk-mapleg").checked = !!d.map.leg; $("sk-mapbase").value = d.map.base || "osm"; $("sk-mapflow").checked = !!d.map.fl && d.map.flow !== false; $("sk-mapflow").disabled = !d.map.fl; $("sk-maplegpos").value = d.map.legpos || "br"; $("sk-maposm").checked = d.map.osm !== false; $("sk-mapcont").checked = d.map.cont !== false; $("sk-mapgrey").checked = d.map.grey !== false; if (document.activeElement !== $("sk-maprot")) $("sk-maprot").value = d.map.rot || 0; $("sk-maprot-r").value = d.map.rot || 0; $("sk-mapop").value = d.map.op || 0.55; $("sk-mapcop").value = d.map.cop || 1; $("sk-mapclab").checked = d.map.clab !== false; if (!(terrain && terrain.sheet === d)) $("sk-ivprev").hidden = true; $("sk-maphs").checked = !!d.map.hsOn; $("sk-maphsu").checked = !!d.map.hsUnder; $("sk-maphop").value = d.map.hop || 0.5; }
     renderMapExtra();
@@ -1858,6 +1868,7 @@
   $("sk-ls").addEventListener("change", function () { style.ls = this.value; restyle(function (it) { if (/^(stroke|line|member|hatch|arrow|rect|circle|poly)$/.test(it.type)) it.ls = style.ls; }); });
   vegPicker($("sk-veg"));
   $("sk-veg").addEventListener("change", function () { style.veg = this.value; vegPicker(this); if (tool[mode] === "veg") return; /* while placing, it just sets the next stamp */ if (!(sel && byId(sel.id) && byId(sel.id).type === "veg")) { setTool("veg"); return; } restyle(function (it) { if (it.type === "veg") it.kind = style.veg; }); renderProps(); });
+  hatPicker($("sk-pat")); /* the hatch list shows a swatch of each pattern */
   $("sk-pat").addEventListener("change", function () { style.pat = this.value; if (tool[mode] !== "hatch" && !(sel && byId(sel.id) && byId(sel.id).type === "hatch")) setTool("hatch"); restyle(function (it) { if (it.type === "hatch") it.pat = style.pat; }); renderProps(); });
   function opt(id, key, after) { $(id).addEventListener("change", function () { doc()[key] = this.type === "checkbox" ? this.checked : +this.value || doc()[key]; persist(); if (after) after(); renderAll(); }); }
   opt("sk-showframe", "frame"); 
@@ -3460,7 +3471,7 @@
   var mapMode = null, mapPanning = false;
   function closeFly() { Array.prototype.forEach.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { if (!winState(d.dataset.sec).pin) closeWin(d); }); }
   /* a click anywhere outside an unpinned window closes it (its own toggle buttons, menus and dialogs excepted) */
-  document.addEventListener("pointerdown", function (e) { if (isMob() || !document.querySelector(".sk-sec.sk-fly[open]")) return; var t = e.target; if (t && t.closest && t.closest(".sk-sec.sk-fly, #sk-tball, .sk-ctx, .sk-dlg")) return; closeFly(); }, true);
+  document.addEventListener("pointerdown", function (e) { if (isMob() || !document.querySelector(".sk-sec.sk-fly[open]")) return; var t = e.target; if (t && t.closest && t.closest(".sk-sec.sk-fly, #sk-tball, .sk-ctx, .sk-dlg, .sk-figlist")) return; closeFly(); }, true);
   function setMapMode(mm) { mapMode = mapMode === mm ? null : mm; if (mapMode) closeFly(); $("sk-mappan").setAttribute("aria-pressed", mapMode === "pan"); $("sk-mapbox").setAttribute("aria-pressed", mapMode === "box"); $("sk-mapsect").setAttribute("aria-pressed", mapMode === "sect"); $("sk-mapcatch").setAttribute("aria-pressed", mapMode === "catch"); $("sk-mapfall").setAttribute("aria-pressed", mapMode === "fall"); stage.dataset.map = mapMode || ""; if (mapMode === "sect" || mapMode === "catch" || mapMode === "fall") mapStatus(mapMode === "sect" ? "Drag a line across the map where you want the ground section." : mapMode === "fall" ? "Click on the map to add a fall arrow there." : "Finding the flow lines. Then click on one where you want the outlet."); else if (mapMode) mapStatus(mapMode === "pan" ? "Drag on the sheet to move the map. Your drawing stays where it is. Click Move map again to finish." : "Drag a box on the sheet for the map area."); }
   $("sk-mappan").addEventListener("click", function () { if (!doc().map) { mapStatus("Place the map first."); return; } setMapMode("pan"); });
   $("sk-mapbox").addEventListener("click", function () { if (!doc().map) { mapStatus("Place the map first."); return; } setMapMode("box"); });
@@ -4154,7 +4165,7 @@
       if (acts.length) o += '<div class="sk-ctx-acts">' + acts.join("") + "</div>"; }
     ctxEl = document.createElement("div"); ctxEl.className = "sk-ctx"; ctxEl.setAttribute("role", "menu"); ctxEl.innerHTML = o;
     if (inWin) { if (!propsHome) propsHome = propsEl.parentNode; var ib = document.createElement("div"); ib.className = "sk-ctx-item"; ib.appendChild(propsEl); propsEl.classList.add("sk-props-in"); ctxEl.appendChild(ib); }
-    app.appendChild(ctxEl);
+    app.appendChild(ctxEl); Array.prototype.forEach.call(ctxEl.querySelectorAll('select[data-cs="sk-pat"], #skp-pat'), hatPicker);
     var r = ctxEl.getBoundingClientRect(), x = Math.min(e.clientX, window.innerWidth - r.width - 8), y = Math.min(e.clientY, window.innerHeight - r.height - 8);
     ctxEl.style.left = Math.max(4, x) + "px"; ctxEl.style.top = Math.max(4, y) + "px";
     ctxEl.addEventListener("click", function (ev) {
@@ -4240,9 +4251,9 @@
   document.addEventListener("pointerdown", function (e) { if (legDlg && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"], #sk-legedit, .sk-legwarn'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
   var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", xhair: "Crosshair", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level" };
   svg.addEventListener("contextmenu", function (e) { if (fmtSrc) { e.preventDefault(); endFmt(); return; } ctxMenu(e); });
-  document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
+  document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target) && !(e.target.closest && e.target.closest(".sk-figlist"))) closeCtx(); }, true); /* a pattern or figure list opened from it counts as inside */
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ctxEl) closeCtx(); }, true);
-  window.addEventListener("wheel", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, { passive: true });
+  window.addEventListener("wheel", function (e) { if (ctxEl && !ctxEl.contains(e.target) && !(e.target.closest && e.target.closest(".sk-figlist"))) closeCtx(); }, { passive: true });
   /* Phones and tablets: the side bar is a strip of pinned tools under the sheet; More opens the rest as a drawer. */
   function setDrawer(on) { var sd = side0(); sd.classList.toggle("sk-drawer", on); var mb = $("sk-more"); if (mb) { mb.setAttribute("aria-expanded", on); mb.textContent = on ? "Close" : "More"; } }
   $("sk-more").addEventListener("click", function () { setDrawer(!side0().classList.contains("sk-drawer")); });
