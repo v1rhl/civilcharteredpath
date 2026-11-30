@@ -1180,12 +1180,14 @@
   }
   function frameStr(forExport) {
     var G = geo(), d = doc(), c = "#15233a", o = "";
+    if (!forExport) legBox.map = legBox.frame = null; /* set again by whichever legend is drawn */
     if (d.wm) { /* watermark: big, pale and diagonal across the drawing area */
       var wi = G.inner, wcx = wi.x + wi.w / 2, wcy = wi.y + wi.h / 2, wang = -Math.atan2(wi.h, wi.w) * 180 / Math.PI, wlen = Math.hypot(wi.w, wi.h) * 0.8, wsz = Math.min(wi.h * 0.22, wlen / Math.max(4, d.wm.length * 0.62));
       o += '<g class="sk-wm" opacity="0.13" pointer-events="none" transform="rotate(' + r1(wang) + " " + r1(wcx) + " " + r1(wcy) + ')">' + txt(wcx, wcy + wsz * 0.35, d.wm, "#7a1f1f", r1(wsz), "middle", ' font-weight="bold" letter-spacing="2"') + "</g>";
     }
     if (d.dscale && d.sbar !== false) o += scaleBar(G, d);
-    if (!mapLegOn() && d.legItems && d.legItems.length) o += legendStr(null, G.inner, forExport);
+    if (mapLegOn()) o += legendStr(d.map, mapArea(d.map), forExport); /* drawn with the frame, over the map, grid and drawing, on solid white */
+    else if (d.legItems && d.legItems.length) o += legendStr(null, G.inner, forExport);
     if (d.frame !== false) o += '<rect x="' + G.inner.x + '" y="' + G.inner.y + '" width="' + G.inner.w + '" height="' + G.inner.h + '" fill="none" stroke="' + c + '" stroke-width="2"/>';
     if (G.tb.off) return o;
     var K = G.k, t = G.tbBlock, rh = G.rh, lw = Math.max(1, 1.6 * K);
@@ -2999,9 +3001,10 @@
     return true;
   }
   var mapMissing = 0;
+  function mapArea(m, F) { return m.box ? { x: Math.min(m.box[0], m.box[2]), y: Math.min(m.box[1], m.box[3]), w: Math.abs(m.box[2] - m.box[0]), h: Math.abs(m.box[3] - m.box[1]) } : (F || mapFrame()).inner; }
   function mapStr(forExport) {
     var d = doc(), m = d.map; mapMissing = 0; if (!m || m.show === false || !d.dscale || !RO()) return "";
-    var F = mapFrame(), I = m.box ? { x: Math.min(m.box[0], m.box[2]), y: Math.min(m.box[1], m.box[3]), w: Math.abs(m.box[2] - m.box[0]), h: Math.abs(m.box[3] - m.box[1]) } : F.inner, o = '<clipPath id="sk-mapclipg' + (forExport ? "x" : "") + '"><rect x="' + I.x + '" y="' + I.y + '" width="' + I.w + '" height="' + I.h + '"/></clipPath><g clip-path="url(#sk-mapclipg' + (forExport ? "x" : "") + ')">';
+    var F = mapFrame(), I = mapArea(m, F), o = '<clipPath id="sk-mapclipg' + (forExport ? "x" : "") + '"><rect x="' + I.x + '" y="' + I.y + '" width="' + I.w + '" height="' + I.h + '"/></clipPath><g clip-path="url(#sk-mapclipg' + (forExport ? "x" : "") + ')">';
     var I0 = I; I = rotBox(F, I0); /* the map-frame area that covers the clip once turned */
     if (F.rot) o += '<g transform="rotate(' + r1(F.rot) + " " + r1(F.cx) + " " + r1(F.cy) + ')">';
     var oB = o.length; /* the base map's tiles: kept aside so the hillshade can go under or over them */
@@ -3057,7 +3060,6 @@
     I = I0;
     var attr = credOnBar(doc()) ? "" : mapAttr(m); /* with a scale bar, the credits sit in its box */
     if (m.box) o += '<rect x="' + r1(I.x) + '" y="' + r1(I.y) + '" width="' + r1(I.w) + '" height="' + r1(I.h) + '" fill="none" stroke="#15233a" stroke-width="1.2"/>';
-    if (legWant(m)) o += legendStr(m, I, forExport);
     if (attr) o += txt(I.x + 6, I.y + I.h - 6, attr, "#5a6677", 8, "start", ' stroke="#fff" stroke-width="3" paint-order="stroke"');
     return o + "</g>";
   }
@@ -3139,7 +3141,7 @@
       if (x < sbX1 && y + H > sbY) y = Math.max(I.y + 10, sbY - H - 8);
     }
     if (!forExport) legBox[which] = { x: x, y: y, w: W, h: H, right: pos[1] !== "l" }; /* for double-click to open the legend editor */
-    var o = '<g><rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(W) + '" height="' + r1(H) + '" fill="#fff" fill-opacity="0.94" stroke="#15233a" stroke-width="1"/>' + txt(x + 10, y + 16, "LEGEND", "#15233a", fs + 1, "start", ' font-weight="bold"');
+    var o = '<g><rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(W) + '" height="' + r1(H) + '" fill="#fff" stroke="#15233a" stroke-width="1"/>' + txt(x + 10, y + 16, "LEGEND", "#15233a", fs + 1, "start", ' font-weight="bold"');
     var yc = y + 24;
     rows.forEach(function (r) {
       var yy = yc, tx = x + 10; yc += rh(r);
