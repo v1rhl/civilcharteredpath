@@ -167,7 +167,7 @@
   var tool = { free: "select", struct: "select" }; /* the sketch pad opens on Select */
   var style = { c: COLORS[0][0], w: 2, ls: "solid", pat: "diag", fs: 14, veg: "tree", op: 1 };
   var sel = null; /* {k:"item"|"img", id} */
-  var drag = null, pend = null, before = null, k = 1, legBox = {};
+  var drag = null, pend = null, before = null, k = 1, legBox = {}, legSel = false;
   var hist = {}; function H() { var id = S.cur; return hist[id] || (hist[id] = { u: [], r: [] }); }
 
   function byId(id) { var a = doc().items; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
@@ -1661,7 +1661,8 @@
     }
     if (dPick) { var dpi = byId(dPick.id); ((dpi && dpi.hid) || []).forEach(function (id) { var e4 = gContent.querySelector('[data-id="' + id + '"] .v'); if (!e4) return; try { var b4 = e4.getBBox(); o += '<rect x="' + r1(b4.x - 4) + '" y="' + r1(b4.y - 4) + '" width="' + r1(b4.width + 8) + '" height="' + r1(b4.height + 8) + '" fill="rgba(200,85,61,0.08)" stroke="#c8553d" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>'; } catch (er) {} }); }
     var LB = legBox.map || legBox.frame; /* the legend's width grip, on its free side */
-    if (LB && tool[mode] === "select" && !doc().lockDraw && !drag) o += '<g class="sk-legw"><title>Drag to make the legend wider or narrower; the entries wrap to fit. Double-click the legend to edit it.</title>' + hnd("legw", LB.right ? LB.x : LB.x + LB.w, LB.y + LB.h / 2, "sq") + "</g>";
+    if (LB && legSel && tool[mode] === "select" && !doc().lockDraw) o += '<rect x="' + r1(LB.x - 4) + '" y="' + r1(LB.y - 4) + '" width="' + r1(LB.w + 8) + '" height="' + r1(LB.h + 8) + '" class="sk-sel" stroke-width="1.5"/>';
+    if (LB && legSel && tool[mode] === "select" && !doc().lockDraw && !drag) o += '<g class="sk-legw"><title>Drag to make the legend wider or narrower; the entries wrap to fit. Double-click the legend to edit it.</title>' + hnd("legw", LB.right ? LB.x : LB.x + LB.w, LB.y + LB.h / 2, "sq") + "</g>";
     gUI.innerHTML = o;
   }
   var xbox = null;
@@ -2114,7 +2115,7 @@
     begin(); var L0 = (di.hid || []).filter(byId), i0 = L0.indexOf(o.id); if (i0 >= 0) L0.splice(i0, 1); else L0.push(o.id); if (L0.length) di.hid = L0; else delete di.hid; commit();
     sel = { k: "item", id: di.id }; renderAll(); renderProps(); status(itemName(o) + (i0 >= 0 ? " shows" : " is hidden") + " in detail " + (di.label || "") + ". " + (L0.length ? L0.length + " hidden. " : "") + "Click more, or Esc to finish.");
   }, true);
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && dPick) endDPick(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && dPick) endDPick(); if (e.key === "Escape" && legSel) { legSel = false; renderUI(); } });
   propsEl.addEventListener("click", function (e) {
     if (e.target.closest("[data-twauto]") && sel && sel.k === "item") { var ti0 = byId(sel.id); if (ti0 && ti0.tw) { begin(); delete ti0.tw; commit(); renderAll(); renderProps(); } return; }
     var dh = e.target.closest("[data-dhide]"); if (dh && sel && sel.k === "item") { var di = byId(sel.id); if (!di || di.type !== "inset") return;
@@ -2285,6 +2286,10 @@
     e.preventDefault();
     var h = e.target.closest("[data-h]");
     if (h && h.dataset.h === "legw") { var LB0 = legBox.map || legBox.frame; if (LB0) { begin(); drag = { type: "legw", LB: { x: LB0.x, w: LB0.w, right: LB0.right } }; } return; }
+    /* a click on the legend selects it, showing its width grip; a click anywhere else lets it go */
+    var onLeg = t === "select" && !h && [legBox.map, legBox.frame].some(function (b) { return b && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h; });
+    if (onLeg) { legSel = true; if (sel) { sel = null; renderProps(); } renderUI(); status("Legend: drag its square grip to make it wider or narrower. Double-click it to edit the entries."); return; }
+    if (legSel) { legSel = false; renderUI(); }
     if (h && /^xs\d$/.test(h.dataset.h) && sel && xbox) { begin(); var ci = +h.dataset.h[2], cx0 = ci === 0 || ci === 3 ? xbox.x2 : xbox.x1, cy0 = ci < 2 ? xbox.y2 : xbox.y1; drag = { type: "xs", orig: clone(selList()), ax: cx0, ay: cy0, cx: ci === 0 || ci === 3 ? xbox.x1 : xbox.x2, cy: ci < 2 ? xbox.y1 : xbox.y2 }; return; }
     if (h && h.dataset.h === "xrot" && sel && xbox) { begin(); var rcx = (xbox.x1 + xbox.x2) / 2, rcy = (xbox.y1 + xbox.y2) / 2; drag = { type: "xrot", orig: clone(selList()), cx: rcx, cy: rcy, a0: Math.atan2(p.y - rcy, p.x - rcx) }; return; }
     if (h && h.dataset.h === "glk" && sel && !doc().lockDraw) { var lkl = selList(), lkOn = !lkl.some(function (x) { return x.lock; }); begin(); lkl.forEach(function (x) { x.lock = lkOn; }); commit(); renderProps(); status(lkOn ? "Locked. Click the padlock, or right-click it, to unlock." : "Unlocked."); return; }
@@ -2532,6 +2537,7 @@
         pend = { pts: [[d.start.x, d.start.y]], cur: d.start }; renderLive(); return;
       case "hatchR": renderLive(); var w = Math.abs(d.temp.pts[2][0] - d.temp.pts[0][0]), h = Math.abs(d.temp.pts[2][1] - d.temp.pts[0][1]); if (w > 4 && h > 4) selectAfterCreate(addItem(d.temp)); return;
       case "leader": renderLive(); selectAfterCreate(addItem(d.temp)); focusText(); return;
+      case "legw": commit(); renderUI(); return;
       default:
         if (d.type === "move" && d.orig && d.orig.type === "clab") { var cl = byId(d.orig.id), cf2 = cl && nearContour({ x: cl.x, y: cl.y }, 4); if (cf2) { cl.x = r1(cf2.x); cl.y = r1(cf2.y); cl.ang = r1(cf2.ang); renderContent(); } } /* a moved contour label settles back onto the nearest contour, turned to follow it */
         commit(); renderProps();
