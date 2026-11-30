@@ -698,17 +698,27 @@
       figPrev[v[0]] = '<svg viewBox="' + r1(bb.x + bb.width / 2 - w2 / 2) + " " + r1(bb.y + bb.height / 2 - h2 / 2) + " " + r1(w2) + " " + r1(h2) + '" width="40" height="40" aria-hidden="true" vector-effect="non-scaling-stroke">' + g + "</svg>"; });
     tmp.remove(); return figPrev;
   }
-  function figPicker(selEl) {
+  /* Hatch patterns: the same kind of list, with a swatch of each pattern */
+  var hatPrev = null;
+  function hatPreviews() {
+    if (hatPrev) return hatPrev; hatPrev = {};
+    PATS.forEach(function (v) { var d = patDef0(v[0], "#15233a").replace(/id="hp-/, 'id="hpv-'), id = (d.match(/id="([^"]+)"/) || [])[1];
+      hatPrev[v[0]] = '<svg class="sk-hatsw" viewBox="0 0 60 40" width="40" height="40" aria-hidden="true"><defs>' + d + '</defs><rect x="0.5" y="0.5" width="59" height="39" fill="url(#' + id + ')" stroke="#15233a" stroke-width="1"/></svg>'; });
+    return hatPrev;
+  }
+  function hatPicker(selEl) { figPicker(selEl, { items: PATS, prev: hatPreviews, name: "Hatch pattern", cls: "sk-hatlist" }); }
+  function figPicker(selEl, cfg) {
     if (!selEl || selEl.dataset.fp) return; selEl.dataset.fp = "1"; selEl.classList.add("sk-vegsel");
-    var P = figPreviews(), btn = document.createElement("button"); btn.type = "button"; btn.className = "sk-figdd"; btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-label", "Figure");
-    var nm = function (k) { var f = FIG.filter(function (x) { return x[0] === k; })[0] || FIG[0]; return f[1]; };
+    var LST = cfg ? cfg.items : FIG, LNM = cfg ? cfg.name : "People and vehicles";
+    var P = cfg ? cfg.prev() : figPreviews(), btn = document.createElement("button"); btn.type = "button"; btn.className = "sk-figdd" + (cfg ? " " + cfg.cls : ""); btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-label", cfg ? cfg.name : "Figure");
+    var nm = function (k) { var f = LST.filter(function (x) { return x[0] === k; })[0] || LST[0]; return f[1]; };
     var paint = function () { btn.innerHTML = (P[selEl.value] || "") + "<span>" + nm(selEl.value) + '</span><i aria-hidden="true">▾</i>'; };
-    paint(); selEl.after(btn);
+    paint(); selEl.after(btn); selEl._fpPaint = paint; /* when code sets the value, it repaints the button */
     var list = null, close = function () { if (list) { list.remove(); list = null; btn.setAttribute("aria-expanded", "false"); } };
     btn.addEventListener("click", function () {
       if (list) return close();
-      list = document.createElement("div"); list.className = "sk-figlist"; list.setAttribute("role", "listbox"); list.setAttribute("aria-label", "People and vehicles");
-      list.innerHTML = FIG.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + P[v[0]] + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
+      list = document.createElement("div"); list.className = "sk-figlist" + (cfg ? " " + cfg.cls : ""); list.setAttribute("role", "listbox"); list.setAttribute("aria-label", LNM);
+      list.innerHTML = LST.map(function (v) { var m2 = v[1].match(/^(.*?)(?: \((plan|profile[^)]*)\))?$/); return '<button type="button" role="option" data-fv="' + v[0] + '" aria-selected="' + (selEl.value === v[0]) + '">' + P[v[0]] + "<span>" + m2[1] + "<small>" + (m2[2] ? m2[2].replace(", for sections", "") : "") + "</small></span></button>"; }).join("");
       popHost().appendChild(list); btn.setAttribute("aria-expanded", "true");
       var r = btn.getBoundingClientRect(), lh = list.offsetHeight, lw = list.offsetWidth, top = r.bottom + 4; if (top + lh > innerHeight - 8) top = Math.max(8, r.top - lh - 4);
       list.style.left = Math.max(8, Math.min(r.left, innerWidth - lw - 8)) + "px"; list.style.top = top + "px";
@@ -826,7 +836,7 @@
     var n = d.items.filter(function (x) { return x.type === "inset"; }).length + 1;
     var it = addItem(base("inset", { x: r1(best[0]), y: r1(best[1]), w: w, h: h, sx: scx, sy: scy, k: k2, label: String(n), c: "#15233a" }));
     selectAfterCreate(it);
-    status("Detail " + n + " added at " + insetScale(it) + (f < 1 ? ", trimmed to fit the sheet" : "") + ". Move it with Select; right-click it to change its scale or hide items in it.");
+    status("Detail " + n + " added at " + insetScale(it) + (f < 1 ? ", trimmed to fit the sheet" : "") + ". Move it with Select; right-click it to change its scale or freeze items in it.");
   }
   function makeWindow(a, b) {
     var d = doc(), x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
@@ -1332,7 +1342,7 @@
       if (e.target.matches("[data-flab]")) { style.flab = e.target.checked; var figs = doc().items.filter(function (x) { return x.type === "fig" && !locked(x); }); if (figs.length) { begin(); figs.forEach(function (x) { if (style.flab) delete x.lab; else x.lab = false; }); commit(); renderProps(); } status((style.flab ? "Name labels on" : "Name labels off") + (figs.length ? " for the " + figs.length + " figure" + (figs.length > 1 ? "s" : "") + " on this sheet and new ones." : " for new figures.")); }
       if (e.target.matches("[data-vcan], [data-vtr]")) { var vv = parseFloat(e.target.value), vkey = e.target.matches("[data-vcan]") ? "vcan" : "vtr"; if (vv > 0) style[vkey] = vv; else { delete style[vkey]; e.target.value = ""; } }
       if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-tborder]")) { style.tborder = e.target.checked; var ti = sel && byId(sel.id); if (ti && ti.type === "text" && !locked(ti)) { begin(); if (style.tborder) ti.border = true; else delete ti.border; commit(); renderProps(); } } if (e.target.matches("[data-clev]") && e.target.value !== "") style.clev = +e.target.value; if (e.target.matches("[data-cstep]")) style.cstep = +e.target.value; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
-    document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target))) close(); }, true);
+    document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target)) && !(e.target.closest && e.target.closest(".sk-figlist"))) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
   })();
@@ -1783,7 +1793,7 @@
     Array.prototype.forEach.call(app.querySelectorAll("[data-color]"), function (b) { b.setAttribute("aria-pressed", b.dataset.color === style.c); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-w]"), function (b) { b.setAttribute("aria-pressed", +b.dataset.w === style.w); });
     Array.prototype.forEach.call(app.querySelectorAll("[data-orient]"), function (b) { b.setAttribute("aria-pressed", b.dataset.orient === d.orient); });
-    $("sk-color").value = style.c; if (document.activeElement !== $("sk-hex")) $("sk-hex").value = style.c; $("sk-ls").value = style.ls; $("sk-op").value = String(style.op || 1); $("sk-pat").value = style.pat;
+    $("sk-color").value = style.c; if (document.activeElement !== $("sk-hex")) $("sk-hex").value = style.c; $("sk-ls").value = style.ls; $("sk-op").value = String(style.op || 1); $("sk-pat").value = style.pat; if ($("sk-pat")._fpPaint) $("sk-pat")._fpPaint();
     $("sk-grid").checked = d.grid; $("sk-chkw").checked = S.chkw !== false; $("sk-spell").checked = S.spell !== false; $("sk-snap").checked = d.snap; $("sk-scale").value = d.scale; $("sk-dscale").value = d.dscale || 0; $("sk-sbar-l").hidden = !d.dscale; $("sk-sbar").checked = d.sbar !== false;
     $("sk-gsq").hidden = !!d.dscale || !kitOn(); $("sk-mapshow-l").hidden = !d.map; if (d.map) { $("sk-mapshow").checked = d.map.show !== false; $("sk-mapleg").checked = !!d.map.leg; $("sk-mapbase").value = d.map.base || "osm"; $("sk-mapflow").checked = !!d.map.fl && d.map.flow !== false; $("sk-mapflow").disabled = !d.map.fl; $("sk-maplegpos").value = d.map.legpos || "br"; $("sk-maposm").checked = d.map.osm !== false; $("sk-mapcont").checked = d.map.cont !== false; $("sk-mapgrey").checked = d.map.grey !== false; if (document.activeElement !== $("sk-maprot")) $("sk-maprot").value = d.map.rot || 0; $("sk-maprot-r").value = d.map.rot || 0; $("sk-mapop").value = d.map.op || 0.55; $("sk-mapcop").value = d.map.cop || 1; $("sk-mapclab").checked = d.map.clab !== false; if (!(terrain && terrain.sheet === d)) $("sk-ivprev").hidden = true; $("sk-maphs").checked = !!d.map.hsOn; $("sk-maphsu").checked = !!d.map.hsUnder; $("sk-maphop").value = d.map.hop || 0.5; }
     renderMapExtra();
@@ -1858,6 +1868,7 @@
   $("sk-ls").addEventListener("change", function () { style.ls = this.value; restyle(function (it) { if (/^(stroke|line|member|hatch|arrow|rect|circle|poly)$/.test(it.type)) it.ls = style.ls; }); });
   vegPicker($("sk-veg"));
   $("sk-veg").addEventListener("change", function () { style.veg = this.value; vegPicker(this); if (tool[mode] === "veg") return; /* while placing, it just sets the next stamp */ if (!(sel && byId(sel.id) && byId(sel.id).type === "veg")) { setTool("veg"); return; } restyle(function (it) { if (it.type === "veg") it.kind = style.veg; }); renderProps(); });
+  hatPicker($("sk-pat")); /* the hatch list shows a swatch of each pattern */
   $("sk-pat").addEventListener("change", function () { style.pat = this.value; if (tool[mode] !== "hatch" && !(sel && byId(sel.id) && byId(sel.id).type === "hatch")) setTool("hatch"); restyle(function (it) { if (it.type === "hatch") it.pat = style.pat; }); renderProps(); });
   function opt(id, key, after) { $(id).addEventListener("change", function () { doc()[key] = this.type === "checkbox" ? this.checked : +this.value || doc()[key]; persist(); if (after) after(); renderAll(); }); }
   opt("sk-showframe", "frame"); 
@@ -2017,9 +2028,9 @@
       h += '<label class="sk-check">Detail <input type="text" id="skp-ilabel" spellcheck="true" lang="en-GB" size="4" value="' + esc(it.label || "") + '"></label><label class="sk-check">Scale <select id="skp-ik">' + ks.map(function (q) { return '<option value="' + q[0] + '"' + (Math.abs(q[0] - it.k) < 1e-6 ? " selected" : "") + ">" + q[1] + "</option>"; }).join("") + "</select></label>" +
         '<label class="sk-check"><input type="checkbox" id="skp-isrc"' + (it.nosrc ? "" : " checked") + '> Mark the area on the drawing</label><label class="sk-check"><input type="checkbox" id="skp-imap"' + (it.map === false ? "" : " checked") + "> Show map</label>" + (N0 ? '<label class="sk-check"><input type="checkbox" id="skp-isbar"' + (it.sbar === false ? "" : " checked") + "> Scale bar</label>" : "");
       var nh = (it.hid || []).filter(byId).length, hk = it.hk || {};
-      h += '<span class="sk-lab">Hide in this detail</span>' + [["text", "Text and notes"], ["dims", "Dimensions"], ["hatch", "Hatches"]].map(function (q) { return '<label class="sk-check"><input type="checkbox" data-dhk="' + q[0] + '"' + (hk[q[0]] ? " checked" : "") + "> " + q[1] + "</label>"; }).join("") +
-        '<button type="button" class="sk-btn" data-dhide="pick" aria-pressed="' + (dPick && dPick.id === it.id) + '" title="Then click items on the drawing to hide or show them in this detail only">' + (dPick && dPick.id === it.id ? "Done picking" : "Pick items to hide") + "</button>" +
-        (nh ? '<span class="small">' + nh + " item" + (nh > 1 ? "s" : "") + ' hidden</span><button type="button" class="sk-btn" data-dhide="clear">Show all</button>' : "");
+      h += '<span class="sk-lab">Freeze in this detail</span>' + [["text", "Text and notes"], ["dims", "Dimensions"], ["hatch", "Hatches"]].map(function (q) { return '<label class="sk-check"><input type="checkbox" data-dhk="' + q[0] + '"' + (hk[q[0]] ? " checked" : "") + "> " + q[1] + "</label>"; }).join("") +
+        '<button type="button" class="sk-btn sk-icbtn" data-dhide="pick" aria-pressed="' + (dPick && dPick.id === it.id) + '" title="Freeze: then click items on the drawing to hide them in this detail only. Click a frozen item again to thaw it">' + SNOW + "<span>" + (dPick && dPick.id === it.id ? "Done freezing" : "Freeze") + "</span></button>" +
+        (nh ? '<span class="small">' + nh + " item" + (nh > 1 ? "s" : "") + ' frozen</span><button type="button" class="sk-btn" data-dhide="clear" title="Show every frozen item in this detail again">Thaw all</button>' : "");
     }
     if (it.type === "image") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (measured() && /^(rect|circle|poly|cloud|hatch)$/.test(it.type) && !it.open) { var A0 = areaOf(it), cA = centroidOf(it), NA = scaleAt(cA.x, cA.y); h += '<span class="small sk-area">Area ' + fmtArea(A0, NA) + ", perimeter " + fmtM(toM(perimOf(it), NA)) + '</span><button type="button" class="sk-btn" data-act="mklabel">Label area</button>'; }
@@ -2103,23 +2114,23 @@
     if (op) { op.addEventListener("pointerdown", begin); op.addEventListener("focus", begin); op.addEventListener("input", function () { var im = imgById(sel.id); im.op = +op.value; updImg(im); }); op.addEventListener("change", commit); }
   }).observe(propsEl, { childList: true });
   propsEl.addEventListener("change", function (e) { var t0 = e.target; if (!t0.dataset || !t0.dataset.dhk || !sel) return; var di = byId(sel.id); if (!di || di.type !== "inset") return; begin(); di.hk = di.hk || {}; if (t0.checked) di.hk[t0.dataset.dhk] = 1; else delete di.hk[t0.dataset.dhk]; commit(); renderAll(); });
-  /* Picking items to hide in a detail: each click on the drawing toggles one item in or out of the detail. */
-  var dPick = null;
-  function startDPick(di) { dPick = { id: di.id }; renderProps(); renderUI(); status("Click items on the drawing to hide them in detail " + (di.label || "") + ". Click one again to show it. Esc or Done picking to finish."); }
-  function endDPick() { if (!dPick) return; var di = byId(dPick.id); dPick = null; renderUI(); renderProps(); if (di) status((di.hid || []).length ? (di.hid.length + " item" + (di.hid.length > 1 ? "s" : "") + " hidden in detail " + (di.label || "") + ".") : ""); }
+  /* Freezing items in a detail (as in CAD viewports): each click on the drawing toggles one item in or out of the detail. */
+  var dPick = null, SNOW = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.4l3.4-1-1-3.4M20.4 13.6l-3.4 1 1 3.4M3.6 13.6l3.4 1-1 3.4M20.4 10.4l-3.4-1 1-3.4"/></svg>';
+  function startDPick(di) { dPick = { id: di.id }; renderProps(); renderUI(); status("Freeze: click items on the drawing to hide them in detail " + (di.label || "") + ". Click a frozen one again to thaw it. Esc or Done freezing to finish."); }
+  function endDPick() { if (!dPick) return; var di = byId(dPick.id); dPick = null; renderUI(); renderProps(); if (di) status((di.hid || []).length ? (di.hid.length + " item" + (di.hid.length > 1 ? "s" : "") + " frozen in detail " + (di.label || "") + ".") : ""); }
   svg.addEventListener("pointerdown", function (e) {
     if (!dPick || e.button !== 0) return; var di = byId(dPick.id); if (!di) { dPick = null; return; }
     if (e.target.closest && e.target.closest("[data-h]")) return;
     e.stopImmediatePropagation(); e.preventDefault();
     var o = itemAt(e, di.id); if (!o || o.type === "inset") { endDPick(); return; }
     begin(); var L0 = (di.hid || []).filter(byId), i0 = L0.indexOf(o.id); if (i0 >= 0) L0.splice(i0, 1); else L0.push(o.id); if (L0.length) di.hid = L0; else delete di.hid; commit();
-    sel = { k: "item", id: di.id }; renderAll(); renderProps(); status(itemName(o) + (i0 >= 0 ? " shows" : " is hidden") + " in detail " + (di.label || "") + ". " + (L0.length ? L0.length + " hidden. " : "") + "Click more, or Esc to finish.");
+    sel = { k: "item", id: di.id }; renderAll(); renderProps(); status(itemName(o) + (i0 >= 0 ? " thawed" : " frozen") + " in detail " + (di.label || "") + ". " + (L0.length ? L0.length + " frozen. " : "") + "Click more, or Esc to finish.");
   }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && dPick) endDPick(); if (e.key === "Escape" && legSel) { legSel = false; renderUI(); } });
   propsEl.addEventListener("click", function (e) {
     if (e.target.closest("[data-twauto]") && sel && sel.k === "item") { var ti0 = byId(sel.id); if (ti0 && ti0.tw) { begin(); delete ti0.tw; commit(); renderAll(); renderProps(); } return; }
     var dh = e.target.closest("[data-dhide]"); if (dh && sel && sel.k === "item") { var di = byId(sel.id); if (!di || di.type !== "inset") return;
-      if (dh.dataset.dhide === "clear") { begin(); delete di.hid; commit(); endDPick(); renderAll(); renderProps(); status("Everything shows in detail " + (di.label || "") + " again."); }
+      if (dh.dataset.dhide === "clear") { begin(); delete di.hid; commit(); endDPick(); renderAll(); renderProps(); status("Everything is thawed in detail " + (di.label || "") + "."); }
       else if (dPick && dPick.id === di.id) endDPick(); else startDPick(di); return; }
     var xk = e.target.closest("[data-xk]"); if (xk && sel && sel.k === "item") { var xi = byId(sel.id); if (xi && xi.type === "xhair") { begin(); xi.kind = xk.dataset.xk; style.xk = xi.kind; commit(); renderAll(); renderProps(); } return; }
     var b = e.target.closest("[data-act]"); if (!b || !sel) return; var a = b.dataset.act;
@@ -2786,6 +2797,8 @@
       miss.map(function (F) { return '<div class="sk-lg-row">' + legSvg(F.L) + '<span class="sk-lg-t">' + esc(legDefault(F.L)) + " <i>(" + esc(Object.keys(F.types).join(", ")) + ")</i></span></div>"; }).join("") +
       '</div><div class="sk-lg-foot" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn" data-lw="add">Add them and export</button><button type="button" class="sk-btn" data-lw="edit">Open the legend editor</button><button type="button" class="sk-btn" data-lw="go">Export as it is</button><label class="sk-check"><input type="checkbox" data-lw="off"> Don\'t check again</label></div>';
     app.appendChild(dl);
+    var lwAway = function (e) { if (!dl.isConnected) { document.removeEventListener("pointerdown", lwAway, true); return; } if (!dl.contains(e.target)) { dl.remove(); document.removeEventListener("pointerdown", lwAway, true); } }; /* clicking away cancels, as the × does */
+    setTimeout(function () { document.addEventListener("pointerdown", lwAway, true); }, 0);
     dl.addEventListener("click", function (e) {
       var b = e.target.closest("[data-lw]"); if (!b || b.tagName === "INPUT") return;
       if (dl.querySelector('input[data-lw="off"]').checked) try { localStorage.setItem("cp-sketch-legwarn", "off"); } catch (er) {}
@@ -2859,6 +2872,8 @@
         dl.remove(); if (w === "rep") done(false); else if (w === "add") done(true);
       });
       dl.addEventListener("keydown", function (e) { if (e.key === "Escape") dl.remove(); });
+      var skfAway = function (e) { if (!dl.isConnected) { document.removeEventListener("pointerdown", skfAway, true); return; } if (!dl.contains(e.target)) { dl.remove(); document.removeEventListener("pointerdown", skfAway, true); } }; /* clicking away cancels, and changes nothing */
+      setTimeout(function () { document.addEventListener("pointerdown", skfAway, true); }, 0);
     };
     rd.readAsText(f);
   });
@@ -3456,7 +3471,7 @@
   var mapMode = null, mapPanning = false;
   function closeFly() { Array.prototype.forEach.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { if (!winState(d.dataset.sec).pin) closeWin(d); }); }
   /* a click anywhere outside an unpinned window closes it (its own toggle buttons, menus and dialogs excepted) */
-  document.addEventListener("pointerdown", function (e) { if (isMob() || !document.querySelector(".sk-sec.sk-fly[open]")) return; var t = e.target; if (t && t.closest && t.closest(".sk-sec.sk-fly, #sk-tball, .sk-ctx, .sk-dlg")) return; closeFly(); }, true);
+  document.addEventListener("pointerdown", function (e) { if (isMob() || !document.querySelector(".sk-sec.sk-fly[open]")) return; var t = e.target; if (t && t.closest && t.closest(".sk-sec.sk-fly, #sk-tball, .sk-ctx, .sk-dlg, .sk-figlist")) return; closeFly(); }, true);
   function setMapMode(mm) { mapMode = mapMode === mm ? null : mm; if (mapMode) closeFly(); $("sk-mappan").setAttribute("aria-pressed", mapMode === "pan"); $("sk-mapbox").setAttribute("aria-pressed", mapMode === "box"); $("sk-mapsect").setAttribute("aria-pressed", mapMode === "sect"); $("sk-mapcatch").setAttribute("aria-pressed", mapMode === "catch"); $("sk-mapfall").setAttribute("aria-pressed", mapMode === "fall"); stage.dataset.map = mapMode || ""; if (mapMode === "sect" || mapMode === "catch" || mapMode === "fall") mapStatus(mapMode === "sect" ? "Drag a line across the map where you want the ground section." : mapMode === "fall" ? "Click on the map to add a fall arrow there." : "Finding the flow lines. Then click on one where you want the outlet."); else if (mapMode) mapStatus(mapMode === "pan" ? "Drag on the sheet to move the map. Your drawing stays where it is. Click Move map again to finish." : "Drag a box on the sheet for the map area."); }
   $("sk-mappan").addEventListener("click", function () { if (!doc().map) { mapStatus("Place the map first."); return; } setMapMode("pan"); });
   $("sk-mapbox").addEventListener("click", function () { if (!doc().map) { mapStatus("Place the map first."); return; } setMapMode("box"); });
@@ -4150,7 +4165,7 @@
       if (acts.length) o += '<div class="sk-ctx-acts">' + acts.join("") + "</div>"; }
     ctxEl = document.createElement("div"); ctxEl.className = "sk-ctx"; ctxEl.setAttribute("role", "menu"); ctxEl.innerHTML = o;
     if (inWin) { if (!propsHome) propsHome = propsEl.parentNode; var ib = document.createElement("div"); ib.className = "sk-ctx-item"; ib.appendChild(propsEl); propsEl.classList.add("sk-props-in"); ctxEl.appendChild(ib); }
-    app.appendChild(ctxEl);
+    app.appendChild(ctxEl); Array.prototype.forEach.call(ctxEl.querySelectorAll('select[data-cs="sk-pat"], #skp-pat'), hatPicker);
     var r = ctxEl.getBoundingClientRect(), x = Math.min(e.clientX, window.innerWidth - r.width - 8), y = Math.min(e.clientY, window.innerHeight - r.height - 8);
     ctxEl.style.left = Math.max(4, x) + "px"; ctxEl.style.top = Math.max(4, y) + "px";
     ctxEl.addEventListener("click", function (ev) {
@@ -4236,9 +4251,9 @@
   document.addEventListener("pointerdown", function (e) { if (legDlg && !legDlg.contains(e.target) && !(e.target.closest && e.target.closest('#sk-tbar .sk-tool[data-tool="legend"], #sk-legedit, .sk-legwarn'))) closeLeg(); }, true); /* like the other pop-outs, clicking away closes it */
   var NAMES_ALL = { line: "Line", member: "Member", stroke: "Pen stroke", text: "Text", dim: "Dimension", leader: "Leader", hatch: "Hatch", udl: "UDL", pload: "Point load", moment: "Moment", support: "Support", inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", xhair: "Crosshair", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level" };
   svg.addEventListener("contextmenu", function (e) { if (fmtSrc) { e.preventDefault(); endFmt(); return; } ctxMenu(e); });
-  document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
+  document.addEventListener("pointerdown", function (e) { if (ctxEl && !ctxEl.contains(e.target) && !(e.target.closest && e.target.closest(".sk-figlist"))) closeCtx(); }, true); /* a pattern or figure list opened from it counts as inside */
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ctxEl) closeCtx(); }, true);
-  window.addEventListener("wheel", function (e) { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, { passive: true });
+  window.addEventListener("wheel", function (e) { if (ctxEl && !ctxEl.contains(e.target) && !(e.target.closest && e.target.closest(".sk-figlist"))) closeCtx(); }, { passive: true });
   /* Phones and tablets: the side bar is a strip of pinned tools under the sheet; More opens the rest as a drawer. */
   function setDrawer(on) { var sd = side0(); sd.classList.toggle("sk-drawer", on); var mb = $("sk-more"); if (mb) { mb.setAttribute("aria-expanded", on); mb.textContent = on ? "Close" : "More"; } }
   $("sk-more").addEventListener("click", function () { setDrawer(!side0().classList.contains("sk-drawer")); });
@@ -4326,7 +4341,8 @@
       tourEl.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); tourEnd(); } else if (e.key === "ArrowRight" && tourI < TOUR.length - 1) { tourI++; tourShow(); } else if (e.key === "ArrowLeft" && tourI) { tourI--; tourShow(); } }); }
     closeFly(); closeCtx(); tourI = 0; tourOne = false; tourEl.hidden = false; window.addEventListener("resize", tourShow); if (topics) tourTopics(); else tourShow();
   }
-  $("sk-help").addEventListener("click", function () { tourStart(true); });
+  $("sk-help").addEventListener("click", function () { if (tourEl && !tourEl.hidden) tourEnd(); else tourStart(true); }); /* the button opens and closes it */
+  document.addEventListener("pointerdown", function (e) { if (!tourEl || tourEl.hidden) return; var t = e.target; if (tourEl.contains(t) || (t.closest && t.closest("#sk-help, .sk-toolpop.sk-tour-demo"))) return; tourEnd(); }, true); /* clicking away closes Help and the tour, like the other pop-outs */
   (function () { var seen = null; try { seen = localStorage.getItem("cp-sketch-tour"); } catch (e) {} if (!seen) setTimeout(function () { if (app.offsetParent || document.fullscreenElement === app) tourStart(); }, 900); })();
   /* ---------- Colour check: can the drawing be read with colour blindness? ----------
      Every colour on the sheet is run through simulations of the three kinds of colour blindness (Machado,

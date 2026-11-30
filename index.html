@@ -1757,6 +1757,46 @@ html[data-theme="dark"] .sk-vegb svg { color: #7bc67e; }
 .sk-figlist button small { display: block; color: var(--muted); font-size: 0.68rem; font-weight: 400; }
 .sk-figlist button:hover, .sk-figlist button:focus-visible { background: var(--line); outline: none; }
 .sk-figlist button[aria-selected="true"] { box-shadow: 0 0 0 1px var(--accent) inset; }
+.sk-hatlist { width: 230px; } /* hatch patterns: a swatch of each beside its name */
+.sk-figlist button svg.sk-hatsw { width: 48px; height: 32px; padding: 0; border: 0; border-radius: 3px; }
+.sk-figlist .sk-hatsw *, .sk-figdd .sk-hatsw * { stroke-width: revert-layer; }
+.sk-figdd.sk-hatlist { min-width: 11em; max-width: 15em; width: auto; }
+.sk-figdd .sk-hatsw { width: 30px; height: 20px; }
+/* Tool popups (right-click a tool): 11 px text, a label column on the left with the controls lined up beside it */
+/* shared: smaller text and controls, even padding */
+html:not(.sk-mob) #sk-toolpop { font-size: 11px; width: max-content; max-width: min(400px, calc(100vw - 16px)); padding: 0; }
+html:not(.sk-mob) .sk-app #sk-toolpop :is(label, .sk-check, select, input, button, .sk-btn, span:not(.sr-only), p, div) { font-size: 11px !important; line-height: 1.3; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-toolpop-h { padding: 4px 4px 4px 10px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-toolpop-h span, html:not(.sk-mob) .sk-app #sk-toolpop .sk-lab { font-size: 9.5px !important; letter-spacing: 0.05em; }
+html:not(.sk-mob) .sk-app #sk-toolpop :is(select, input[type="text"], input[type="number"]) { height: 22px; padding: 0 4px !important; border-radius: 4px; }
+html:not(.sk-mob) .sk-app #sk-toolpop select { padding-right: 18px !important; background-position: right 4px center; background-size: 9px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-hex { width: 66px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-sw { width: 16px; height: 16px; min-width: 0; padding: 0; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-swatches { gap: 4px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-pick input[type="color"], html:not(.sk-mob) .sk-app #sk-toolpop .sk-pick { width: 22px; height: 18px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-chip { width: 26px; height: 22px; min-width: 0; padding: 0; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-chips { gap: 3px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-seg button { padding: 2px 9px !important; min-height: 22px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-check { gap: 5px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-tpmode { padding: 8px 10px; gap: 6px 14px; border-bottom: 1px solid var(--line); }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-tpmode .sk-check { min-height: 22px; padding: 1px 9px !important; }
+html:not(.sk-mob) .sk-app #sk-toolpop select { line-height: 20px !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+html:not(.sk-mob) .sk-app #sk-toolpop #sk-ctxhint { display: none !important; }
+html:not(.sk-mob) .sk-app #sk-toolpop select { padding-block: 0 !important; line-height: normal !important; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-figdd { height: 26px; min-width: 13em; padding: 1px 6px 1px 3px; border-radius: 4px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-figdd svg { width: 20px; height: 20px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-tpmode .sk-check:not(:has(input[type="checkbox"])) { padding: 0 !important; background: none; border: 0; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-tpmode input[type="number"] { width: 5em !important; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-vegpick { grid-template-columns: repeat(4, 64px); min-width: 0; width: auto; gap: 3px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-vegpick button { padding: 3px 2px !important; min-height: 0; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-vegpick :is(b, small, span, i) { font-size: 9.5px !important; line-height: 1.15; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-vegpick svg { width: 26px; height: 26px; }
+/* A: a label column on the left, controls lined up on the right */
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-style { display: flex; flex-direction: column; align-items: stretch; gap: 7px; padding: 9px 10px 10px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-group { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-left: 92px; min-height: 22px; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-group[hidden] { display: none; }
+html:not(.sk-mob) .sk-app #sk-toolpop .sk-group > .sk-lab { position: absolute; left: 0; top: 5px; margin: 0; }
+
 /* help topics list */
 .sk-tour-list { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 10px; max-height: 50vh; overflow: auto; }
 .sk-tour-t { text-align: left; border: 0; background: none; color: var(--accent); font: 600 0.85rem var(--font-body); padding: 5px 6px; border-radius: 4px; cursor: pointer; }
@@ -3474,9 +3514,9 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-feed.js?v=20261122b"></script>
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261205l"></script>
-<script src="js/tools/sketch.js?v=20261205l"></script>
-<script src="js/tools/drawing-check.js?v=20261205l"></script>
+<script src="js/tools/sketch-templates.js?v=20261205o"></script>
+<script src="js/tools/sketch.js?v=20261205o"></script>
+<script src="js/tools/drawing-check.js?v=20261205o"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
 <script src="js/tools/catchment.js?v=20261127a"></script>
@@ -3488,7 +3528,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
 <script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261205l"></script>
+<script src="js/site.js?v=20261205o"></script>
 <script src="js/art.js?v=20261127m"></script>
 </body>
 </html>
