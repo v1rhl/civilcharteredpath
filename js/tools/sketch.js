@@ -1727,7 +1727,7 @@
   function updateCtx() {
     var t = tool[mode], l = sel && sel.k !== "img" ? selList() : [], any = false;
     Array.prototype.forEach.call(app.querySelectorAll("[data-ctx]"), function (el) {
-      var c = el.dataset.ctx, on = CTX_TOOL[c].test(t) || l.some(function (it) { return CTX_TYPE[c].test(it.type); }); el.hidden = !on; if (on) any = true;
+      var c = el.dataset.ctx, on = (CTX_TOOL[c].test(t) && !(c === "line" && t === "hatch" && hatchBy !== "shape")) || l.some(function (it) { return CTX_TYPE[c].test(it.type) && !(c === "line" && it.type === "hatch" && !it.outline); }); el.hidden = !on; if (on) any = true; /* a hatch's weight and line type only draw its outline, so they show only when it has one */
     });
     var hint = $("sk-ctxhint"); if (hint) hint.hidden = any;
   }
@@ -2140,7 +2140,7 @@
     liveEdit("skp-kind", function (it, el) { it.kind = el.value; });
     hatPicker($("skp-pat")); fillPicker($("skp-hbg"));
     liveEdit("skp-pat", function (it, el) { it.pat = el.value; });
-    liveEdit("skp-outline", function (it, el) { it.outline = el.checked; });
+    liveEdit("skp-outline", function (it, el) { it.outline = el.checked; setTimeout(updateCtx, 0); });
     liveEdit("skp-box", function (it, el) { it.nobox = !el.checked; });
     var op = $("skp-op");
     if (op) { op.addEventListener("pointerdown", begin); op.addEventListener("focus", begin); op.addEventListener("input", function () { var im = imgById(sel.id); im.op = +op.value; updImg(im); }); op.addEventListener("change", commit); }
@@ -4003,7 +4003,7 @@
      (islands) become holes. The hatch remembers the point and the items that bound it, and is traced again
      whenever one of those items changes. */
   var hatchBy = "pick", GAP = 4; /* 4 units = 1 mm on the printed sheet */
-  $("sk-hby").addEventListener("change", function () { hatchBy = this.value; pend = null; renderLive(); setTool("hatch"); if (hatchBy === "outline") status("Click a rectangle, circle, polygon, cloud or closed pen stroke, on its line or inside it, to hatch it."); });
+  $("sk-hby").addEventListener("change", function () { hatchBy = this.value; setTimeout(updateCtx, 0); pend = null; renderLive(); setTool("hatch"); if (hatchBy === "outline") status("Click a rectangle, circle, polygon, cloud or closed pen stroke, on its line or inside it, to hatch it."); });
   /* Each item's outline as polylines, for working out which items bound a hatch. */
   function outlineOf(it) {
     if (it.type === "rect") { var a = Math.min(it.x1, it.x2), b = Math.min(it.y1, it.y2), c = Math.max(it.x1, it.x2), d = Math.max(it.y1, it.y2); return [[a, b], [c, b], [c, d], [a, d], [a, b]]; }
@@ -4232,8 +4232,8 @@
     var has = function (re) { return l.some(function (x) { return re.test(x.type); }); };
     var o = '<div class="sk-ctx-h">' + esc(l.length === 1 ? itemName(l[0]) : l.length + " items") + "</div>";
     o += '<div class="sk-ctx-row"><span>Colour</span>' + COLORS.map(function (c) { return '<button type="button" class="sk-sw" data-cc="' + c[0] + '" style="background:' + c[0] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>'; }).join("") + '<input type="color" data-cin value="' + (l[0].c || style.c) + '" aria-label="Any colour"><input type="text" class="sk-hex" data-chex maxlength="7" spellcheck="false" autocomplete="off" value="' + (l[0].c || style.c) + '" aria-label="Colour as hex" title="Type any colour as a hex code"></div>';
-    if (l.some(function (x) { return "w" in x; })) o += '<div class="sk-ctx-row"><span>Weight</span>' + WIDTHS.map(function (w) { return '<button type="button" class="sk-chip' + (l[0].w === w[0] ? " on" : "") + '" data-cw="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("") + "</div>";
-    if (has(/^(stroke|line|member|hatch|arrow|rect|circle|poly)$/)) o += '<div class="sk-ctx-row"><span>Line</span><select data-cs="sk-ls">' + LINES.map(function (x) { return '<option value="' + x[0] + '"' + ((l[0].ls || "solid") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></div>";
+    if (l.some(function (x) { return "w" in x && !(x.type === "hatch" && !x.outline); })) o += '<div class="sk-ctx-row"><span>Weight</span>' + WIDTHS.map(function (w) { return '<button type="button" class="sk-chip' + (l[0].w === w[0] ? " on" : "") + '" data-cw="' + w[0] + '" title="' + w[1] + '" aria-label="' + w[1] + '"><i style="height:' + Math.min(w[0], 10) + 'px"></i></button>'; }).join("") + "</div>";
+    if (has(/^(stroke|line|member|arrow|rect|circle|poly)$/) || l.some(function (x) { return x.type === "hatch" && x.outline; })) o += '<div class="sk-ctx-row"><span>Line</span><select data-cs="sk-ls">' + LINES.map(function (x) { return '<option value="' + x[0] + '"' + ((l[0].ls || "solid") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></div>";
     if (l.some(function (x) { return x.type === "text" || x.type === "leader" || x.type === "dim" || x.label != null; })) o += '<div class="sk-ctx-row"><span>Text size</span><select data-cs="sk-fs">' + [8, 10, 12, 14, 16, 18, 24, 32].map(function (v) { var cur = l[0].size || l[0].fs || style.fs; return '<option value="' + v + '"' + (cur === v ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></div>";
     if (has(/^hatch$/) && (isMob() || l.length > 1)) { var h0 = l.filter(function (x) { return x.type === "hatch"; })[0]; o += '<div class="sk-ctx-row"><span>Hatch</span><select data-cs="sk-pat">' + PATS.map(function (x) { return '<option value="' + x[0] + '"' + (h0.pat === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + '</select><select data-cs="sk-hsc" aria-label="Hatch scale">' + [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4].map(function (v) { return '<option value="' + v + '"' + ((h0.ps || 1) === v ? " selected" : "") + ">×" + v + "</option>"; }).join("") + '</select><select data-cs="sk-hang" aria-label="Hatch angle">' + [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map(function (v) { return '<option value="' + v + '"' + ((h0.ha || 0) === v ? " selected" : "") + ">" + v + "°</option>"; }).join("") + "</select></div>" +
       '<div class="sk-ctx-row"><span>Fill</span><select data-cs="sk-hbg">' + hfillOpts(h0.bg) + '</select><select data-cs="sk-hbo" aria-label="Fill strength">' + hopOpts(h0.bo) + "</select></div>"; }
