@@ -465,8 +465,8 @@
   }); }
   /* The item drawn at a sheet point (not the one given), for anchoring an arrow end to it. */
   function itemAtPt(p, skip) {
-    var m = svg.getScreenCTM(); if (!m) return null;
-    return itemAt({ clientX: m.a * p.x + m.c * p.y + m.e, clientY: m.b * p.x + m.d * p.y + m.f }, skip);
+    var q = scr(); if (!q) return null;
+    return itemAt({ clientX: q.x + p.x * q.s, clientY: q.y + p.y * q.s }, skip);
   }
   function leaderBox(it) {
     var lines = String(it.text || "").split("\n"), sz = it.fs || 14, w = 0;
@@ -2254,7 +2254,15 @@
   tbEdit.addEventListener("blur", function () { closeTB(true); });
 
   /* ---------- Pointer handling ---------- */
-  function world(e) { var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; var m = svg.getScreenCTM(); if (!m) return { x: 0, y: 0 }; var q = pt.matrixTransform(m.inverse()); return { x: q.x, y: q.y }; }
+  /* Where the sheet sits on screen, worked out from the drawing's box and its viewBox rather than getScreenCTM:
+     Safari on iPad and iPhone leaves the zoom (a CSS transform on the drawing) and page scroll or pinch out of
+     getScreenCTM, which put points far from the finger. The box always matches the pointer's clientX/Y. */
+  function scr() {
+    var r = svg.getBoundingClientRect(), vb = svg.viewBox && svg.viewBox.baseVal; if (!vb || !vb.width || !vb.height || !r.width || !r.height) return null;
+    var s = Math.min(r.width / vb.width, r.height / vb.height); /* the sheet is fitted, centred, inside the box */
+    return { s: s, x: r.left + (r.width - vb.width * s) / 2 - vb.x * s, y: r.top + (r.height - vb.height * s) / 2 - vb.y * s };
+  }
+  function world(e) { var q = scr(); if (!q) return { x: 0, y: 0 }; return { x: (e.clientX - q.x) / q.s, y: (e.clientY - q.y) / q.s }; }
   function itemAt(e, skip) {
     var els = document.elementsFromPoint(e.clientX, e.clientY);
     for (var i = 0; i < els.length; i++) { var g = els[i].closest && els[i].closest("[data-id]"); if (g && svg.contains(g) && g.dataset.id !== skip) return byId(g.dataset.id); }
@@ -2356,7 +2364,7 @@
     if (open("sk-toolpop") || open("sk-lockpop") || open("sk-expmenu") || ctxEl || (sm && sm.open) || flyOpen || (legDlg && legAt)) swallowDown = true;
   }, true);
   svg.addEventListener("pointerdown", function (e) { if (swallowDown && e.button === 0) { swallowDown = false; closeFly(); closeCtx(); return; } /* clicking away only closes the pop-up: the tool stays on */ closeFly(); closeCtx(); if (e.button === 2) return;
-    if (drag && drag.click && drag.type === "seg" && e.button === 0) return; /* the second click of a click-click line: it finishes when the button comes up */
+    if (drag && drag.click && drag.type === "seg" && e.button === 0) { segEnd(e); return; } /* the second click of a click-click line ends it here (a finger has no hover to bring the end along first); it finishes when the button comes up */
     /* double-click with Select on an item: text opens for editing, anything else opens its formatting window
        where you clicked. Detected here because the item is redrawn after the first click, so the browser's
        own dblclick event doesn't reach it. */
@@ -2530,6 +2538,12 @@
     if (changed) { doc().items = out; syncLeaders(); renderContent(); }
   }
 
+  /* The far end of a line, rectangle, dimension and the like follows the pointer. */
+  function segEnd(e) {
+    var b = snapPt(world(e)); if (drag.temp.type === "rect" && (style.rmode === "sq") !== !!e.shiftKey) { var sdx = b.x - drag.a.x, sdy = b.y - drag.a.y, sz = Math.max(Math.abs(sdx), Math.abs(sdy)); b = { x: r1(drag.a.x + (sdx < 0 ? -sz : sz)), y: r1(drag.a.y + (sdy < 0 ? -sz : sz)) }; } /* Square: equal sides (Shift swaps) */
+    else if (drag.temp.type !== "rect") b = orthoPt(drag.a, b, e);
+    drag.temp.x2 = b.x; drag.temp.y2 = b.y; renderLive(); lenStatus(drag.a, b, drag.temp.type);
+  }
   window.addEventListener("pointermove", function (e) {
     if (pend && !drag) { var sp = snapPt(world(e)); if (pend.pts && pend.pts.length && !pend.adim && !pend.arc) sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
     if (!drag) { if (e.target.closest && e.target.closest("#sk-svg") && SNAP_TOOLS[tool[mode]]) snapPt(world(e)); else if (snapHit) { snapHit = null; showSnap(); } return; }
@@ -2540,10 +2554,7 @@
         evs.forEach(function (ev) { var q = world(ev), l = drag.item.pts[drag.item.pts.length - 1]; if (Math.hypot(q.x - l[0], q.y - l[1]) > 1.5 * Math.max(k, 0.5)) drag.item.pts.push([r1(q.x), r1(q.y)]); });
         drag.el.innerHTML = draw(drag.item); return;
       case "erase": eraseAt(e); return;
-      case "seg":
-        var b = snapPt(p); if (drag.temp.type === "rect" && (style.rmode === "sq") !== !!e.shiftKey) { var sdx = b.x - drag.a.x, sdy = b.y - drag.a.y, sz = Math.max(Math.abs(sdx), Math.abs(sdy)); b = { x: r1(drag.a.x + (sdx < 0 ? -sz : sz)), y: r1(drag.a.y + (sdy < 0 ? -sz : sz)) }; } /* Square: equal sides (Shift swaps) */
-        else if (drag.temp.type !== "rect") b = orthoPt(drag.a, b, e);
-        drag.temp.x2 = b.x; drag.temp.y2 = b.y; renderLive(); lenStatus(drag.a, b, drag.temp.type); return;
+      case "seg": segEnd(e); return;
       case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * Math.max(k, 1) && !drag.fixed) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
       case "hatch0": if (dist(p, drag.start) > 8 * Math.max(k, 1)) drag.type = "hatchR";
       /* falls through */
