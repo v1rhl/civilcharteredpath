@@ -79,16 +79,17 @@
     cloud: '<path d="M6 8a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 0 4a2 2 0 0 1 0 4a2 2 0 0 1-4 0a2 2 0 0 1-4 0a2 2 0 0 1-4 0a2 2 0 0 1 0-4a2 2 0 0 1 0-4z"/>',
     slope: '<path d="M3 6h18"/><path d="M4 6v12M8 6v5M12 6v12M16 6v5M20 6v12"/>',
     wl: '<path d="M7 5h10l-5 7z"/><path d="M5 15h14M8 18h8M10.5 21h3"/>',
-    xhair: '<path d="M12 3v7M12 14v7M3 12h7M14 12h7"/><circle cx="12" cy="12" r="1"/>'
+    xhair: '<path d="M12 3v7M12 14v7M3 12h7M14 12h7"/><circle cx="12" cy="12" r="1"/>',
+    offset: '<path d="M3 13L13 3"/><path d="M11 21L21 11" stroke-dasharray="3 2"/><path d="M8.5 8.5l6 6M14.5 14.5v-3.5M14.5 14.5H11"/>'
   };
   var TOOLS = {
     free: [["select", "Select"], ["pen", "Pen"], ["eraser", "Eraser"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["dim", "Dimension"]],
     struct: [["select", "Select"], ["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"], ["dim", "Dimension"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["eraser", "Eraser"]],
     kit: [["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"]], /* beam and frame diagram kit, a group in All tools */
-    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["xhair", "Crosshair"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
+    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["xhair", "Crosshair"], ["offset", "Offset"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
-  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
+  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["modify", "Modify", ["offset"], "Modify"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
     ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "xhair", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
@@ -127,7 +128,8 @@
     legend: "Open the legend editor: the line types and hatches on the drawing, to put in the legend with your own words.",
     image: "Add a picture or screenshot to the drawing. You can also paste a screenshot straight in with Ctrl+V.",
     wl: "Click on the water line to place a water level marker, then type the level below.",
-    xhair: "Click to place a crosshair: a + or an × to mark a point. Choose which in its options."
+    xhair: "Click to place a crosshair: a + or an × to mark a point. Choose which in its options.",
+    offset: "Offset, as in CAD: type a distance (or leave it blank to go through a point), click a line, polyline, polygon, curve, arc, rectangle or circle, then click the side for the copy. Or press on it and drag out to the side. Closed shapes go in or out; corners are mitred. The copy keeps the original's formatting."
   };
 
   function $(id) { return document.getElementById(id); }
@@ -942,6 +944,149 @@
   }
   function replaceItem(n) { var a = doc().items; for (var i = 0; i < a.length; i++) if (a[i].id === n.id) { a[i] = n; return; } }
   function removeItem(id) { syncLeaders(); doc().items = doc().items.filter(function (it) { return it.id !== id; }); }
+  /* ---------- Offset (as the CAD command): pick a line or shape, then the side; a parallel copy is made at the
+     typed distance, or through the point clicked when no distance is set. Polyline and polygon corners are
+     mitred; closed shapes go in or out depending on which side of the outline you click. ---------- */
+  var ofs = null; /* { id, cur: last pointer position, down: pressed on the item and not yet let go, start } */
+  var OFS_LIM = 10; /* a mitre longer than this many offset distances (corners sharper than about 11°) is bevelled instead */
+  function ofsKind(it) {
+    if (!it) return "";
+    if (it.type === "rect" || it.type === "cloud") return "rect";
+    if (it.type === "circle") return "circle";
+    if (/^(line|arrow|member)$/.test(it.type)) return "line";
+    if (it.type === "poly" && it.pts && it.pts.length >= 2) return it.arc && arcOf(it) ? "arc" : it.curve ? "smooth" : "poly";
+    if (it.type === "stroke" && it.pts && it.pts.length >= 2) return "smooth";
+    return "";
+  }
+  function ofsClosed(it) { return it.type === "poly" && !it.open && !it.arc; }
+  /* sheet units to and from the distance as typed: metres at the drawing (or viewport) scale, or millimetres on paper on an unscaled sketch */
+  function ofsC(it) { var b = ofsBox(it); return { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }; }
+  function ofsBox(it) { var P = it.pts || [[it.x1, it.y1], [it.x2, it.y2]], b = [Infinity, Infinity, -Infinity, -Infinity]; P.forEach(function (q) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }); return b; }
+  function ofsN(c) { return c ? scaleAt(c.x, c.y) || 0 : doc().dscale || 0; }
+  function ofsUnit(c) { return ofsN(c) || measured() ? "m" : "mm"; }
+  function ofsToD(u, c) { var N = ofsN(c); return N ? u / 4 * N / 1000 : measured() ? toM(u) : u / 4; }
+  function ofsFromD(v, c) { var N = ofsN(c); return N ? v * 4000 / N : measured() ? fromM(v) : v * 4; }
+  function ofsFmt(u, c) { var v = ofsToD(u, c); return ofsUnit(c) === "m" ? fmtM(Math.round(v * 1000) / 1000) : (Math.round(v * 10) / 10) + " mm on paper"; }
+  function sArea(P) { var a = 0; for (var i = 0; i < P.length; i++) { var p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; }
+  function inPoly(P, x, y) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { var a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  function dedupe(P, closed) { var Q = []; P.forEach(function (p) { var l = Q[Q.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 1e-6) Q.push([p[0], p[1]]); }); if (closed && Q.length > 2 && Math.hypot(Q[0][0] - Q[Q.length - 1][0], Q[0][1] - Q[Q.length - 1][1]) < 1e-6) Q.pop(); return Q; }
+  /* nearest point of a polyline to q: its distance, and +1 or -1 for the side (left of the direction of travel is +1) */
+  function nearPl(P, closed, q) {
+    var best = { d: Infinity, s: 1 }, m = closed ? P.length : P.length - 1;
+    for (var i = 0; i < m; i++) {
+      var a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue;
+      var t = Math.max(0, Math.min(1, ((q.x - a[0]) * dx + (q.y - a[1]) * dy) / L2)), fx = a[0] + dx * t, fy = a[1] + dy * t, d = Math.hypot(q.x - fx, q.y - fy);
+      if (d < best.d - 1e-9) best = { d: d, s: (q.x - a[0]) * -dy + (q.y - a[1]) * dx >= 0 ? 1 : -1 };
+    }
+    return best;
+  }
+  /* a polyline or polygon moved d to its left (negative: right), each corner mitred where the two offset sides meet */
+  function mitreOffset(P0, closed, d) {
+    var P = dedupe(P0, closed), n = P.length, L = [], i; if (n < 2 || (closed && n < 3)) return null;
+    for (i = 0; i < (closed ? n : n - 1); i++) { var a = P[i], b = P[(i + 1) % n], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len, nx = -uy, ny = ux;
+      L.push({ sx: a[0] + nx * d, sy: a[1] + ny * d, ex: b[0] + nx * d, ey: b[1] + ny * d, ux: ux, uy: uy }); }
+    var meet = function (A, B) { /* where offset side A runs into offset side B; null when they're parallel */
+      var cr = A.ux * B.uy - A.uy * B.ux; if (Math.abs(cr) < 1e-9) return null;
+      var t = ((B.sx - A.sx) * B.uy - (B.sy - A.sy) * B.ux) / cr; return [A.sx + A.ux * t, A.sy + A.uy * t];
+    };
+    /* sides squeezed out by the offset (they'd run backwards between their corners) are dropped, one at a time */
+    for (var guard = 0; guard < n; guard++) {
+      var m = L.length, worst = -1, wv = -1e-6;
+      if (m < (closed ? 3 : 2)) return null;
+      for (i = 0; i < m; i++) {
+        if (!closed && (i === 0 || i === m - 1)) continue;
+        var A = L[i], pv = L[(i - 1 + m) % m], nx2 = L[(i + 1) % m], s0 = meet(pv, A) || [A.sx, A.sy], e0 = meet(A, nx2) || [A.ex, A.ey], along = (e0[0] - s0[0]) * A.ux + (e0[1] - s0[1]) * A.uy;
+        if (along < wv) { wv = along; worst = i; }
+      }
+      if (worst < 0) break; L.splice(worst, 1);
+    }
+    var out = [], m2 = L.length, lim = Math.abs(d) * OFS_LIM;
+    var corner = function (A, B) {
+      var v = meet(A, B);
+      if (!v) { if (A.ux * B.ux + A.uy * B.uy > 0) out.push([B.sx, B.sy]); else out.push([A.ex, A.ey], [B.sx, B.sy]); return; } /* straight on, or doubling back */
+      var mx = (A.ex + B.sx) / 2, my = (A.ey + B.sy) / 2; if (Math.hypot(v[0] - mx, v[1] - my) > lim) { out.push([A.ex, A.ey], [B.sx, B.sy]); return; } /* a needle-sharp corner: bevel it */
+      out.push(v);
+    };
+    if (closed) { for (i = 0; i < m2; i++) corner(L[(i - 1 + m2) % m2], L[i]); }
+    else { out.push([L[0].sx, L[0].sy]); for (i = 1; i < m2; i++) corner(L[i - 1], L[i]); out.push([L[m2 - 1].ex, L[m2 - 1].ey]); }
+    return out.map(function (q) { return [r1(q[0]), r1(q[1])]; });
+  }
+  /* curves and pen strokes: each point moves square to the curve's direction there, so the copy stays a smooth curve through its points */
+  function smoothOffset(P0, closed, d) {
+    var P = dedupe(P0, closed), n = P.length; if (n < 2) return null;
+    return P.map(function (p, i) {
+      var a = closed ? P[(i - 1 + n) % n] : P[Math.max(0, i - 1)], b = closed ? P[(i + 1) % n] : P[Math.min(n - 1, i + 1)], tx = b[0] - a[0], ty = b[1] - a[1], L = Math.hypot(tx, ty) || 1;
+      return [r1(p[0] - ty / L * d), r1(p[1] + tx / L * d)];
+    });
+  }
+  /* The copy of it offset towards q: by dist sheet units, or through q when dist is 0. Returns { it } or { err }. */
+  function offsetOf(it, q, dist) {
+    var kind = ofsKind(it), n = clone(it), d, s, P, Q, c, r, f;
+    if (!kind) return { err: "Offset works on lines, polylines, polygons, curves, arcs, rectangles, circles and pen strokes." };
+    ["id", "g", "lock", "a1", "a2", "lev", "bids", "seed"].forEach(function (k0) { delete n[k0]; }); /* a fresh item: not in the original's group, not anchored, not a contour at the same level */
+    if (kind === "line") {
+      var dx = it.x2 - it.x1, dy = it.y2 - it.y1, L = Math.hypot(dx, dy); if (!L) return { err: "That line has no length." };
+      var cr = ((q.x - it.x1) * -dy + (q.y - it.y1) * dx) / L; s = cr >= 0 ? 1 : -1; d = dist || Math.abs(cr);
+      var ox = -dy / L * d * s, oy = dx / L * d * s; n.x1 = r1(it.x1 + ox); n.y1 = r1(it.y1 + oy); n.x2 = r1(it.x2 + ox); n.y2 = r1(it.y2 + oy);
+      return { it: n, d: d };
+    }
+    if (kind === "circle" || kind === "arc") {
+      if (kind === "circle") { c = { x: it.x1, y: it.y1 }; r = Math.hypot(it.x2 - it.x1, it.y2 - it.y1); } else { var F = arcOf(it); c = { x: F.cx, y: F.cy }; r = F.r; }
+      var dq = Math.hypot(q.x - c.x, q.y - c.y); s = dq >= r ? 1 : -1; d = dist || Math.abs(dq - r); var r2 = r + s * d;
+      if (r2 < 0.5) return { err: "That's further in than its radius of " + ofsFmt(r, c) + "." };
+      f = r2 / r;
+      if (kind === "circle") { n.x2 = r1(c.x + (it.x2 - c.x) * f); n.y2 = r1(c.y + (it.y2 - c.y) * f); }
+      else n.pts = it.pts.map(function (p) { return [r1(c.x + (p[0] - c.x) * f), r1(c.y + (p[1] - c.y) * f)]; });
+      return { it: n, d: d };
+    }
+    if (kind === "rect") { /* the cursor is taken into the rectangle's own (unturned) frame; the copy keeps its turn */
+      var x0 = Math.min(it.x1, it.x2), x1 = Math.max(it.x1, it.x2), y0 = Math.min(it.y1, it.y2), y1 = Math.max(it.y1, it.y2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ra = -(it.xr || 0) * Math.PI / 180;
+      var lx = cx + (q.x - cx) * Math.cos(ra) - (q.y - cy) * Math.sin(ra), ly = cy + (q.x - cx) * Math.sin(ra) + (q.y - cy) * Math.cos(ra);
+      var inside = lx > x0 && lx < x1 && ly > y0 && ly < y1;
+      s = inside ? -1 : 1; d = dist || (inside ? Math.min(lx - x0, x1 - lx, ly - y0, y1 - ly) : Math.max(x0 - lx, lx - x1, y0 - ly, ly - y1));
+      if (s < 0 && (2 * d >= x1 - x0 - 0.5 || 2 * d >= y1 - y0 - 0.5)) return { err: "That's further in than half its " + (x1 - x0 < y1 - y0 ? "width" : "height") + " (" + ofsFmt(Math.min(x1 - x0, y1 - y0) / 2, { x: cx, y: cy }) + ")." };
+      n.x1 = r1(x0 - s * d); n.y1 = r1(y0 - s * d); n.x2 = r1(x1 + s * d); n.y2 = r1(y1 + s * d);
+      return { it: n, d: d };
+    }
+    var closed = it.type === "poly" && !it.open;
+    P = it.pts; var path = kind === "smooth" ? alignPts(it) || P : closed ? P : P, near = nearPl(path, closed && path === P, q);
+    if (closed) { var A0 = sArea(path), ins = inPoly(path, q.x, q.y); s = ins === A0 > 0 ? 1 : -1; } else s = near.s;
+    d = dist || near.d; if (!(d > 0)) return { err: "Move off the line to pick the side." };
+    Q = kind === "smooth" ? smoothOffset(P, closed, s * d) : mitreOffset(P, closed, s * d);
+    if (!Q || Q.length < 2) return { err: "That's too far: nothing is left at that distance." };
+    if (closed) { var A1 = sArea(Q), A2 = sArea(P); if (A1 * A2 <= 0 || (s * A2 > 0 && Math.abs(A1) >= Math.abs(A2))) return { err: "That's too far in for this shape: nothing is left at that distance." }; }
+    n.pts = Q;
+    return { it: n, d: d };
+  }
+  /* the item under the pointer that can be offset (a hatch or text on top doesn't get in the way) */
+  function ofsPick(e) {
+    var els = document.elementsFromPoint(e.clientX, e.clientY);
+    for (var i = 0; i < els.length; i++) { var g = els[i].closest && els[i].closest("[data-id]"); if (g && gContent.contains(g)) { var it = byId(g.dataset.id); if (ofsKind(it)) return it; } }
+    return null;
+  }
+  function ofsDist(it) { var v = parseFloat(style.odist); return v > 0 ? ofsFromD(v, it ? ofsC(it) : null) : 0; }
+  function ofsHint() { var v = parseFloat(style.odist); return v > 0 ? "Offset " + v + " " + ofsUnit() + (ofsUnit() === "mm" ? " on paper" : "") + ": pick a line or shape to copy." : "Offset through a point: pick a line or shape to copy, then click where the copy should pass. Or type a distance first."; }
+  function ofsLive() {
+    var it = ofs && byId(ofs.id); if (!it) { ofs = null; return ""; }
+    var rt = rotT(it), halo = hit(it).replace(/stroke="transparent"/, 'stroke="#01BAEF" stroke-opacity="0.35"').replace(/fill="transparent"/, 'fill="none"');
+    var o = '<g pointer-events="none">' + (rt ? "<g" + rt + ">" + halo + "</g>" : halo);
+    if (ofs.cur) { var res = offsetOf(it, ofs.cur, ofsDist(it)); if (res.it) { var r2 = rotT(res.it); o += '<g opacity="0.6">' + (r2 ? "<g" + r2 + ">" + draw(res.it) + "</g>" : draw(res.it)) + "</g>"; } }
+    return o + "</g>";
+  }
+  function ofsStatus() {
+    var it = ofs && byId(ofs.id); if (!it) { status(ofsHint()); return; }
+    if (!ofs.cur) { status(itemName(it) + " picked. Now click the side for the copy" + (ofsDist(it) ? "." : ", where it should pass.") + " Esc to pick another."); return; }
+    var res = offsetOf(it, ofs.cur, ofsDist(it));
+    status(res.err || "Offset " + ofsFmt(res.d, ofsC(it)) + (ofsDist(it) ? "" : " (through the pointer)") + ". Click to place it.");
+  }
+  function ofsPlace(p) {
+    var it = ofs && byId(ofs.id); if (!it) return;
+    var res = offsetOf(it, p, ofsDist(it)); if (res.err) { status(res.err); return; }
+    res.it.id = newId(); ofs = null; addItem(res.it); renderAll(); renderLive();
+    status("Offset " + ofsFmt(res.d, ofsC(it)) + ". Pick another line or shape, or right-click to finish.");
+  }
+  function ofsDistHtml(id) { var c = ofs && byId(ofs.id) ? ofsC(byId(ofs.id)) : null; return '<label class="sk-check" title="Type a distance, or leave it blank to offset through the point you click. On the drawing you can also just start typing the number.">Distance <input type="text" ' + id + ' style="width:6em" value="' + esc(style.odist || "") + '" placeholder="through" inputmode="decimal"> ' + ofsUnit(c) + "</label>"; }
+  function ofsSetDist(v) { v = parseFloat(v); if (v > 0) style.odist = v; else delete style.odist; Array.prototype.forEach.call(app.querySelectorAll("#skp-odist, [data-odist]"), function (el) { if (document.activeElement !== el) el.value = style.odist || ""; }); renderLive(); ofsStatus(); }
   /* The contour nearest a point, from hand-drawn contours and the map's LiDAR contours: where on it, its direction and level. */
   function nearContour(p, far) {
     var best = null, tol = Math.max(8, 12 * k) * (far || 1);
@@ -1359,7 +1504,7 @@
     var open = function (btn) {
       var t = btn.dataset.tool, box = btn.closest("#sk-tools2") || $("sk-tbar"); if (t !== tool[mode]) { setTool(t); btn = box.querySelector('.sk-tool[data-tool="' + t + '"]') || $("sk-tools").querySelector('.sk-tool[data-tool="' + t + '"]') || btn; } updateCtx(); /* the toolbar redraws when the tool changes */
       if (stEl.parentNode !== pop) { home = stEl.parentNode; pop.appendChild(stEl); }
-      stEl.classList.toggle("sk-nostyle", /^(eraser|window)$/.test(t)); /* nothing to colour or weigh: only the tool's own options show */
+      stEl.classList.toggle("sk-nostyle", /^(eraser|window|offset)$/.test(t)); /* nothing to colour or weigh: only the tool's own options show */
       $("sk-toolpop-t").textContent = (btn.textContent || "").trim() + (t === "select" || t === "xform" ? ": selected items" : ""); pop.hidden = false; at = btn;
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
@@ -1370,6 +1515,7 @@
         : t === "fig" ? '<label class="sk-check">Figure <select data-fk>' + FIG.map(function (x) { return '<option value="' + x[0] + '"' + ((style.fig || "personel") === x[0] ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label>" + '<label class="sk-check" title="The name under each figure or vehicle. Changing this sets it for new ones and for all already on this sheet."><input type="checkbox" data-flab' + (style.flab === false ? "" : " checked") + '> Name labels</label>'
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
         : t === "rect" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Shape"><button type="button" data-rm="rect" aria-pressed="' + (style.rmode !== "sq") + '">Rectangle</button><button type="button" data-rm="sq" aria-pressed="' + (style.rmode === "sq") + '">Square</button></div>'
+        : t === "offset" ? ofsDistHtml("data-odist")
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
       md.hidden = !md.innerHTML; figPicker(md.querySelector("[data-fk]"));
       var r = btn.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, VW = window.innerWidth, VH = window.innerHeight, x, y;
@@ -1394,7 +1540,7 @@
     pop.addEventListener("change", function (e) { if (false) { begin(); if (e.target.checked) doc().caps = true; else delete doc().caps; commit(); renderAll(); renderProps(); status(e.target.checked ? "All text on this sheet is shown in capitals." : "Text is shown as typed."); }
       if (e.target.matches("[data-flab]")) { style.flab = e.target.checked; var figs = doc().items.filter(function (x) { return x.type === "fig" && !locked(x); }); if (figs.length) { begin(); figs.forEach(function (x) { if (style.flab) delete x.lab; else x.lab = false; }); commit(); renderProps(); } status((style.flab ? "Name labels on" : "Name labels off") + (figs.length ? " for the " + figs.length + " figure" + (figs.length > 1 ? "s" : "") + " on this sheet and new ones." : " for new figures.")); }
       if (e.target.matches("[data-vcan], [data-vtr]")) { var vv = parseFloat(e.target.value), vkey = e.target.matches("[data-vcan]") ? "vcan" : "vtr"; if (vv > 0) style[vkey] = vv; else { delete style[vkey]; e.target.value = ""; } }
-      if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-tborder]")) { style.tborder = e.target.checked; var ti = sel && byId(sel.id); if (ti && ti.type === "text" && !locked(ti)) { begin(); if (style.tborder) ti.border = true; else delete ti.border; commit(); renderProps(); } } if (e.target.matches("[data-clev]") && e.target.value !== "") style.clev = +e.target.value; if (e.target.matches("[data-cstep]")) style.cstep = +e.target.value; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
+      if (e.target.matches("[data-odist]")) ofsSetDist(e.target.value); if (e.target.matches("[data-ml]")) style.ml = e.target.checked; if (e.target.matches("[data-tborder]")) { style.tborder = e.target.checked; var ti = sel && byId(sel.id); if (ti && ti.type === "text" && !locked(ti)) { begin(); if (style.tborder) ti.border = true; else delete ti.border; commit(); renderProps(); } } if (e.target.matches("[data-clev]") && e.target.value !== "") style.clev = +e.target.value; if (e.target.matches("[data-cstep]")) style.cstep = +e.target.value; if (e.target.matches("[data-fk]")) { style.fig = e.target.value; status("Next figure: " + e.target.options[e.target.selectedIndex].text + ". Click to place it."); } });
     document.addEventListener("pointerdown", function (e) { if (!pop.hidden && !pop.contains(e.target) && !(at && at.contains(e.target)) && !(e.target.closest && e.target.closest(".sk-figlist"))) close(); }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
     window.addEventListener("resize", close);
@@ -1744,6 +1890,7 @@
       o += hnd("first", pend.pts[0][0], pend.pts[0][1]);
     }
     if (drag && drag.temp) o += draw(drag.temp);
+    if (ofs) o += ofsLive();
     gLive.innerHTML = o;
   }
 
@@ -1760,8 +1907,8 @@
   }
   /* Pinned tools sit at the top of the side bar; every tool is under "All tools", where the pin on each
      one adds it to or removes it from the pinned set. The set is remembered per mode. */
-  var PIN_DEF = { free: ["select", "pen", "line", "rect", "text", "dim", "leader", "hatch", "eraser", "legend"], struct: ["select", "member", "pin", "roller", "pload", "udl", "dim", "text", "eraser"] };
-  function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
+  var PIN_DEF = { free: ["select", "offset", "pen", "line", "rect", "text", "dim", "leader", "hatch", "eraser", "legend"], struct: ["select", "member", "pin", "roller", "pload", "udl", "dim", "text", "eraser"] };
+  function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } if (!S.pinOfs) { S.pinOfs = 1; for (var k2 in S.pins) if (S.pins[k2] && k2 === "free" && S.pins[k2].indexOf("offset") < 0) S.pins[k2].push("offset"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
   function togglePin(id) { var p = pinsFor(mode), i = p.indexOf(id); if (i > -1) { if (p.length > 1) p.splice(i, 1); } else p.push(id); S.pins[mode] = p; persist(); renderTools(); }
   function renderTools() {
     if (typeof PH !== "undefined" && PH) setTimeout(PH.sync, 0);
@@ -1869,8 +2016,8 @@
     }).join("") + '<button type="button" class="sk-tabadd" id="sk-new" title="New sheet">+ New sheet</button>';
     $("sk-undo").disabled = !H().u.length; $("sk-redo").disabled = !H().r.length;
   }
-  function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
-  function setTool(t) { if (drag && drag.click) { drag = null; gLive.innerHTML = ""; } if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
+  function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; ofs = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
+  function setTool(t) { if (drag && drag.click) { drag = null; gLive.innerHTML = ""; } if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); if (ofs) { ofs = null; renderLive(); } tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
 
   /* Turning the sheet keeps everything on it, shifted so it stays centred on the new sheet. */
   function setOrient(o, paper) {
@@ -2032,6 +2179,7 @@
           ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="glock">Lock</button><button type="button" class="sk-btn danger" data-act="gdel">Delete</button>');
       return;
     }
+    if (!it && !isSet() && tool[mode] === "offset") { p.innerHTML = '<span class="sk-ofsbar"><span class="sk-lab">Offset</span>' + ofsDistHtml('id="skp-odist"') + '<span class="small">Blank: through the point you click. Then click a line or shape, and the side.</span></span>'; return; }
     if (!it) { p.innerHTML = ""; return; }
     updateCtx();
     var NAMES = { inset: "Detail or viewport", image: "Image", arrow: "Arrow", rect: "Rectangle", circle: "Circle", poly: "Polygon", curve: "Curve", fig: "Scale figure", adim: "Angle dimension", cloud: "Revision cloud", brk: "Break line", slope: "Slope marker", xhair: "Crosshair", section: "Section marker", clab: "Contour label", veg: "Vegetation", north: "North arrow", wl: "Water level", stroke: "Pen stroke", line: "Line", member: "Member", support: "Support", pload: "Point load", udl: "Distributed load", moment: "Moment", dim: "Dimension", text: "Text", leader: "Leader note", hatch: "Hatched area" };
@@ -2119,6 +2267,8 @@
     el.addEventListener("blur", function () { if (before !== null) commit(); });
   }
   var propsEl = $("sk-props");
+  propsEl.addEventListener("change", function (e) { if (e.target.id === "skp-odist") ofsSetDist(e.target.value); });
+  propsEl.addEventListener("keydown", function (e) { if (e.target.id === "skp-odist" && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); if (e.key === "Escape") e.target.value = style.odist || ""; e.target.blur(); ofsSetDist(e.target.value); } });
   new MutationObserver(function () {
     liveEdit("skp-text", function (it, el) { it.text = el.value; });
     liveEdit("skp-label", function (it, el) { it.label = el.value; });
@@ -2431,6 +2581,11 @@
     }
     if (!d.showDraw) { status("The drawing layer is hidden. Turn on Drawing (the eye in the toolbar) to draw."); return; }
     status("");
+    if (t === "offset") { /* first the item, then the side: a second click, or press on the item and drag out */
+      if (ofs && byId(ofs.id)) { ofsPlace(p); return; }
+      var oi = ofsPick(e); if (!oi) { ofs = null; renderLive(); status("Click a line, polyline, polygon, curve, arc, rectangle or circle to offset it."); return; }
+      ofs = { id: oi.id, down: true, start: p }; renderLive(); ofsStatus(); return;
+    }
     if (t === "pen") { drag = { type: "pen", item: base("stroke", { pts: [[r1(p.x), r1(p.y)]], w: style.w, ls: style.ls }) }; drag.el = document.createElementNS(NS, "g"); gLive.appendChild(drag.el); drag.el.innerHTML = draw(drag.item); return; }
     if (t === "eraser") { begin(); drag = { type: "erase" }; eraseAt(e); return; }
     if (t === "inset" || t === "window") { drag = { type: "inset0", start: p, blank: t === "window" }; return; }
@@ -2546,6 +2701,7 @@
   }
   window.addEventListener("pointermove", function (e) {
     if (pend && !drag) { var sp = snapPt(world(e)); if (pend.pts && pend.pts.length && !pend.adim && !pend.arc) sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
+    if (ofs && !drag) { var op = world(e); if (ofs.down && dist(op, ofs.start) > 6 * Math.max(k, 1)) ofs.dragged = true; if (!ofs.down || ofs.dragged) { ofs.cur = op; renderLive(); ofsStatus(); } return; }
     if (!drag) { if (e.target.closest && e.target.closest("#sk-svg") && SNAP_TOOLS[tool[mode]]) snapPt(world(e)); else if (snapHit) { snapHit = null; showSnap(); } return; }
     var p = world(e), it;
     switch (drag.type) {
@@ -2617,6 +2773,7 @@
   });
   window.addEventListener("pointerup", function () {
     if (snapHit) { snapHit = null; showSnap(); }
+    if (ofs && ofs.down && !drag) { ofs.down = false; if (ofs.dragged && ofs.cur) ofsPlace(ofs.cur); else ofsStatus(); return; } /* dragged out from the item: placed where it was let go; a plain click waits for the side */
     if (!drag) { if (!spaceDown) stage.classList.remove("sk-panning"); return; }
     if (drag.type === "seg" && !drag.click && !drag.align && Math.hypot(drag.temp.x2 - drag.temp.x1, drag.temp.y2 - drag.temp.y1) < 6) { drag.click = true; status("Now click where it ends. Esc cancels."); return; } /* click, move, click: the same as dragging it out */
     var d = drag; drag = null; if (d.click) status("");
@@ -2666,12 +2823,14 @@
     if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
     if (e.key === " " && !mod) { if (!spaceDown) { spaceDown = true; stage.classList.add("sk-panning"); } e.preventDefault(); return; }
+    if (tool[mode] === "offset" && !mod && !e.altKey && /^[0-9.]$/.test(e.key)) { var odi = $("skp-odist"); if (odi) { e.preventDefault(); odi.focus(); odi.value = e.key === "." ? "0." : e.key; status("Offset distance: type it and press Enter."); return; } } /* as in CAD: just type the distance */
     if (!mod && (e.key === "0" || e.key === "Home")) { e.preventDefault(); fitView(); return; }
     if (!mod && (e.key === "+" || e.key === "=" || e.key === "-")) { var sr0 = stage.getBoundingClientRect(); e.preventDefault(); zoomAt({ x: sr0.left + sr0.width / 2, y: sr0.top + sr0.height / 2 }, e.key === "-" ? 1.25 : 0.8); return; }
     if (e.key === "Enter" && pend) { e.preventDefault(); if (pend.poly) finishPoly(); else finishHatch(); return; }
     if ((e.key === "f" || e.key === "F") && !mod && !e.altKey) { e.preventDefault(); setFull(!isFull()); return; }
     if (e.key === "Escape" && app.classList.contains("sk-full") && !pend && !sel) { setFull(false); return; }
     if (e.key === "Escape" && drag && drag.click) { drag = null; gLive.innerHTML = ""; status("Cancelled."); return; }
+    if (e.key === "Escape" && ofs) { ofs = null; renderLive(); status(ofsHint()); return; }
     if (e.key === "Escape" && mapMode) { setMapMode(mapMode); mapStatus(""); return; }
     if (e.key === "Escape" && fmtSrc) { endFmt(); return; }
     if (e.key === "Escape") { if (pend) { pend = null; renderLive(); } else selectItem(null); return; }

@@ -1123,6 +1123,8 @@ html:not(.sk-mob) .sk-side [data-sec="view"] { display: none; }
 /* in the bar under the drawing, a selection just shows its name: its options are on right-click */
 html:not(.sk-mob) .sk-bar2 > #sk-props:not(:has(.sk-props-none)) > :not(:first-child) { display: none !important; }
 html:not(.sk-mob) .sk-bar2 > #sk-props:not(:has(.sk-props-none))::after { content: "Right-click it for its options"; color: var(--muted); font-size: var(--sk-ts, 0.72rem); white-space: nowrap; }
+#sk-props .sk-ofsbar { display: flex; align-items: center; gap: 4px 10px; } /* the Offset tool's distance: shown in the bar itself, as nothing is selected */
+html:not(.sk-mob) .sk-bar2 > #sk-props:has(.sk-ofsbar)::after { content: none; }
 .sk-dlg { position: fixed; z-index: 70; right: 24px; top: 90px; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 120px); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 36px rgba(0,0,0,.25); padding: 12px 14px; font-size: 0.86rem; }
 .sk-dlg-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .sk-dlg h4 { margin: 10px 0 4px; font: 600 0.72rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
@@ -3529,7 +3531,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
 <script src="js/tools/sketch-templates.js?v=20261206d"></script>
-<script src="js/tools/sketch.js?v=20261207b"></script>
+<script src="js/tools/sketch.js?v=20261207ofs"></script>
 <script src="js/tools/drawing-check.js?v=20261206d"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
