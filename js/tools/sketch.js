@@ -479,10 +479,12 @@
     var q = scr(); if (!q) return null;
     return itemAt({ clientX: q.x + p.x * q.s, clientY: q.y + p.y * q.s }, skip);
   }
+  /* The note box fits its longest line, or a width set by dragging its grip (it.tw), with the words wrapped to it. */
   function leaderBox(it) {
-    var lines = String(it.text || "").split("\n"), sz = it.fs || 14, w = 0;
+    var raw = String(it.text || "").split("\n"), sz = it.fs || 14, w = 0, lines = raw;
+    if (it.tw) { lines = []; raw.forEach(function (l) { lines = lines.concat(wrapWords(l, it.tw, sz)); }); }
     lines.forEach(function (l) { w = Math.max(w, tw(l, sz)); });
-    var W = Math.max(w, 20) + 18, Hh = lines.length * sz * 1.3 + 12;
+    var W = (it.tw || Math.max(w, 20)) + 18, Hh = lines.length * sz * 1.3 + 12;
     return { x: it.bx - W / 2, y: it.by - Hh / 2, w: W, h: Hh, lines: lines, sz: sz };
   }
 
@@ -2045,6 +2047,7 @@
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
           if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="1"/>' + hnd("nrot", hx, hy); }
           if (it.type === "image" || it.type === "inset") o += hnd("isz", it.x + it.w, it.y + it.h, "sq");
+          if (it.type === "leader") { var lbx = leaderBox(it); o += hnd("tw", lbx.x + lbx.w, lbx.y + lbx.h / 2, "sq"); } /* drag to set the note box width: the words wrap to it, the box keeps its top-left corner */
           if (it.type === "text") { var tbx = textBox(it); o += hnd("tw", tbx.x + tbx.w + (it.border ? 6 : 4), tbx.y + tbx.h / 2, "sq"); } /* drag to set the box width: the words wrap to it */
           if (it.type === "brk") { var zn = norm(it), zs = it.s || 1; o += hnd("zsz", (it.x1 + it.x2) / 2 - zn.dx * 4 * zs + zn.nx * 16 * zs, (it.y1 + it.y2) / 2 - zn.dy * 4 * zs + zn.ny * 16 * zs, "sq"); } /* drag the zigzag's peak to make it bigger or smaller */
           if (it.type === "section") { var sn3 = norm(it), sd3 = it.side === -1 ? -1 : 1, sa3 = 28 * (it.s || 1); o += hnd("zsz", it.x2 + sn3.nx * sd3 * sa3, it.y2 + sn3.ny * sd3 * sa3, "sq"); } /* drag the arrow tip to size the marker */
@@ -2418,7 +2421,7 @@
       '<label class="sk-check">Angle <select id="skp-ha">' + [0, 15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165].map(function (v) { return '<option value="' + v + '"' + ((it.ha || 0) === v ? " selected" : "") + ">" + v + "°</option>"; }).join("") + "</select></label>";
     if (it.type === "leader") h += '<label class="sk-check"><input type="checkbox" id="skp-box"' + (it.nobox ? "" : " checked") + "> Box</label>";
     if (it.type === "leader" && it.att) h += '<button type="button" class="sk-btn" data-act="detach">Detach arrow</button>';
-    if (it.type === "text" && it.tw) h += '<button type="button" class="sk-btn" data-twauto title="Let the box fit the longest line again">Auto width</button>';
+    if ((it.type === "text" || it.type === "leader") && it.tw) h += '<button type="button" class="sk-btn" data-twauto title="Let the box fit the longest line again">Auto width</button>';
     if (it.type === "text") h += '<label class="sk-check"><input type="checkbox" id="skp-border"' + (it.border ? " checked" : "") + "> Border</label>";
     if (it.type === "text" || it.type === "dim" || (it.type === "leader" && it.nobox)) h += '<label class="sk-check"><input type="checkbox" id="skp-mask"' + (it.mask !== false ? " checked" : "") + "> Mask behind</label>";
     if (it.type === "dim") h += '<label class="sk-check">Units <select id="skp-unit"><option value="">Auto</option><option value="m"' + (it.unit === "m" ? " selected" : "") + '>m</option><option value="mm"' + (it.unit === "mm" ? " selected" : "") + ">mm</option></select></label>";
@@ -2539,7 +2542,7 @@
   }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && dPick) endDPick(); if (e.key === "Escape" && legSel) { legSel = false; renderUI(); } });
   propsEl.addEventListener("click", function (e) {
-    if (e.target.closest("[data-twauto]") && sel && sel.k === "item") { var ti0 = byId(sel.id); if (ti0 && ti0.tw) { begin(); delete ti0.tw; commit(); renderAll(); renderProps(); } return; }
+    if (e.target.closest("[data-twauto]") && sel && sel.k === "item") { var ti0 = byId(sel.id); if (ti0 && ti0.tw) { begin(); keepTL(ti0, function (x) { delete x.tw; }); if (ti0.ba && byId(ti0.ba.id)) ti0.ba = makeAttach(byId(ti0.ba.id), { x: ti0.bx, y: ti0.by }, true); commit(); renderAll(); renderProps(); } return; }
     var dh = e.target.closest("[data-dhide]"); if (dh && sel && sel.k === "item") { var di = byId(sel.id); if (!di || di.type !== "inset") return;
       if (dh.dataset.dhide === "clear") { begin(); delete di.hid; commit(); endDPick(); renderAll(); renderProps(); status("Everything is thawed in detail " + (di.label || "") + "."); }
       else if (dPick && dPick.id === di.id) endDPick(); else startDPick(di); return; }
@@ -2935,6 +2938,7 @@
         if (hh === "p1" || hh === "p2") { var q = snapPt(p, { skip: it.id }); var other = hh === "p1" ? { x: it.x2, y: it.y2 } : { x: it.x1, y: it.y1 }; if (e.shiftKey) q = constrain(other, q); it[hh === "p1" ? "x1" : "x2"] = q.x; it[hh === "p1" ? "y1" : "y2"] = q.y; }
         else if (hh === "off") { var nn = norm(it); it.o = r1((p.x - it.x1) * nn.nx + (p.y - it.y1) * nn.ny); }
         else if (hh === "anc") { var tg = itemAt(e, it.id); it.att = makeAttach(tg, p); var ap = tg ? p : snapPt(p); it.ax = r1(ap.x); it.ay = r1(ap.y); if (!tg) it.att = null; }
+        else if (hh === "tw" && it.type === "leader") { var lb0 = leaderBox(drag.orig); it.tw = r1(Math.max((it.fs || 14) * 2, p.x - lb0.x - 18)); var lb1 = leaderBox(it); it.bx = r1(lb0.x + lb1.w / 2); it.by = r1(lb0.y + lb1.h / 2); if (it.ba && byId(it.ba.id)) it.ba = makeAttach(byId(it.ba.id), { x: it.bx, y: it.by }, true); }
         else if (hh === "tw" && it.type === "text") { it.tw = r1(Math.max((it.size || 18) * 2, p.x - it.x - (it.border ? 6 : 4))); }
         else if (hh === "isz" && it.type === "inset") { it.w = r1(Math.max(40, p.x - it.x)); it.h = r1(Math.max(40, p.y - it.y)); }
         else if (hh === "vr") { var vk = it.kind || "tree"; it.r = r1(Math.max(6, /^(treel|shrubl|grassl)$/.test(vk) ? Math.abs(p.x - it.x) : Math.hypot(p.x - it.x, p.y - it.y))); vegStatus(it); }
