@@ -2,6 +2,43 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<meta name="site-version" content="bb4104f6ef">
+<meta http-equiv="Cache-Control" content="no-cache">
+<script>
+/* Stale-page check. GitHub Pages lets browsers keep index.html for up to 10 minutes, and an iPad tab
+   that comes back from the background shows whatever it had. version.json is fetched past the cache;
+   if it names a newer site version than this page's <meta name="site-version">, reload on first load,
+   or offer a refresh when a tab comes back. tools/stamp_versions.py writes both. */
+(function () {
+  var meta = document.querySelector('meta[name="site-version"]'), mine = meta && meta.content;
+  if (!mine || !window.fetch || location.protocol === "file:") return;
+  function latest() {
+    return fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { return j && j.version && j.version !== mine ? j.version : null; })
+      .catch(function () { return null; });
+  }
+  function tried(v) { try { if (sessionStorage.getItem("cp-reloaded-for") === v) return true; sessionStorage.setItem("cp-reloaded-for", v); } catch (e) {} return false; }
+  function offer() {
+    if (document.getElementById("cp-update")) return;
+    var b = document.createElement("button");
+    b.id = "cp-update"; b.type = "button";
+    b.textContent = "A newer version of the site is ready. Tap to refresh.";
+    b.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;max-width:calc(100% - 32px);padding:10px 16px;border:0;border-radius:8px;background:#0B4F6C;color:#FBFBFF;font:inherit;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer";
+    b.onclick = function () { location.reload(); };
+    document.body.appendChild(b);
+  }
+  latest().then(function (v) { if (v && !tried(v)) location.reload(); });
+  var last = Date.now();
+  function resumed() {
+    if (document.visibilityState !== "visible" || Date.now() - last < 30000) return;
+    last = Date.now();
+    latest().then(function (v) { if (v) offer(); });
+  }
+  document.addEventListener("visibilitychange", resumed);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) { last = 0; resumed(); } });
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Civil Chartered Path</title>
 <script>try { var t = localStorage.getItem("cp-theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}</script>
@@ -3524,27 +3561,27 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
   </div>
 </footer>
 
-<script src="js/content.js?v=20261122b"></script>
-<script src="js/role.js?v=20261122b"></script>
-<script src="js/careers.js?v=20261122b"></script>
-<script src="js/news-feed.js?v=20261122b"></script>
-<script src="js/news-archive.js?v=20261122b"></script>
-<script src="js/pages.js?v=20261122b"></script>
-<script src="js/tools/sketch-templates.js?v=20261206d"></script>
-<script src="js/tools/sketch.js?v=20261208b"></script>
-<script src="js/tools/drawing-check.js?v=20261206d"></script>
-<script src="js/tools/hydraulics.js?v=20261127a"></script>
-<script src="js/tools/pipeflow.js?v=20261127a"></script>
-<script src="js/tools/catchment.js?v=20261127a"></script>
-<script src="js/tools/manhole.js?v=20261127a"></script>
-<script src="js/tools/export.js?v=20261127a"></script>
-<script src="js/tools/retaining-wall-calc.js?v=20261127a"></script>
-<script src="js/tools/retaining-wall.js?v=20261127a"></script>
-<script src="js/tools/culvert-calc.js?v=20261127a"></script>
-<script src="js/tools/culvert.js?v=20261127a"></script>
-<script src="js/tools/site-diary.js?v=20261127a"></script>
-<script src="js/learn.js?v=20261127m"></script>
-<script src="js/site.js?v=20261206d"></script>
-<script src="js/art.js?v=20261127m"></script>
+<script src="js/content.js?v=5c1051e66c"></script>
+<script src="js/role.js?v=2c2ce19316"></script>
+<script src="js/careers.js?v=a3714adca4"></script>
+<script src="js/news-feed.js?v=8517e05a72"></script>
+<script src="js/news-archive.js?v=e776ab7ad5"></script>
+<script src="js/pages.js?v=7ff548f7b9"></script>
+<script src="js/tools/sketch-templates.js?v=3ca9edeb79"></script>
+<script src="js/tools/sketch.js?v=129debd6dc"></script>
+<script src="js/tools/drawing-check.js?v=6d69b1a37c"></script>
+<script src="js/tools/hydraulics.js?v=dce73f5bed"></script>
+<script src="js/tools/pipeflow.js?v=f34931e725"></script>
+<script src="js/tools/catchment.js?v=6634e109d6"></script>
+<script src="js/tools/manhole.js?v=46854102da"></script>
+<script src="js/tools/export.js?v=7595f004ff"></script>
+<script src="js/tools/retaining-wall-calc.js?v=23fb673be4"></script>
+<script src="js/tools/retaining-wall.js?v=08aebbfa34"></script>
+<script src="js/tools/culvert-calc.js?v=6d0c95d0c1"></script>
+<script src="js/tools/culvert.js?v=2be6675758"></script>
+<script src="js/tools/site-diary.js?v=9d8c1c8677"></script>
+<script src="js/learn.js?v=7ebfba6159"></script>
+<script src="js/site.js?v=30cf9492cc"></script>
+<script src="js/art.js?v=2ad9793d63"></script>
 </body>
 </html>
