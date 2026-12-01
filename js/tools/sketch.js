@@ -80,16 +80,17 @@
     slope: '<path d="M3 6h18"/><path d="M4 6v12M8 6v5M12 6v12M16 6v5M20 6v12"/>',
     wl: '<path d="M7 5h10l-5 7z"/><path d="M5 15h14M8 18h8M10.5 21h3"/>',
     xhair: '<path d="M12 3v7M12 14v7M3 12h7M14 12h7"/><circle cx="12" cy="12" r="1"/>',
+    trim: '<path d="M14 3v18M3 12h11"/><path d="M16.5 9.5l4 5M20.5 9.5l-4 5"/>',
     offset: '<path d="M3 13L13 3"/><path d="M11 21L21 11" stroke-dasharray="3 2"/><path d="M8.5 8.5l6 6M14.5 14.5v-3.5M14.5 14.5H11"/>'
   };
   var TOOLS = {
     free: [["select", "Select"], ["pen", "Pen"], ["eraser", "Eraser"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["dim", "Dimension"]],
     struct: [["select", "Select"], ["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"], ["dim", "Dimension"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["eraser", "Eraser"]],
     kit: [["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"]], /* beam and frame diagram kit, a group in All tools */
-    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["xhair", "Crosshair"], ["offset", "Offset"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
+    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["xhair", "Crosshair"], ["offset", "Offset"], ["trim", "Trim"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
-  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["modify", "Modify", ["offset"], "Modify"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
+  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["modify", "Modify", ["offset", "trim"], "Modify"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
     ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "xhair", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
@@ -129,6 +130,7 @@
     image: "Add a picture or screenshot to the drawing. You can also paste a screenshot straight in with Ctrl+V.",
     wl: "Click on the water line to place a water level marker, then type the level below.",
     xhair: "Click to place a crosshair: a + or an × to mark a point. Choose which in its options.",
+    trim: "Trim, as in CAD: click the part of a line, polyline, polygon, curve, arc, rectangle or circle to cut it back to where other lines cross it, or drag across several parts. Shift-click (or switch to Extend) to carry a line's end on to the next line it meets. Every line is a cutting edge unless you pick the edges first.",
     offset: "Offset, as in CAD: type a distance (or leave it blank to go through a point), click a line, polyline, polygon, curve, arc, rectangle or circle, then click the side for the copy. Or press on it and drag out to the side. Closed shapes go in or out; corners are mitred. The copy keeps the original's formatting."
   };
 
@@ -1094,6 +1096,186 @@
   }
   function ofsDistHtml(id) { var c = ofs && byId(ofs.id) ? ofsC(byId(ofs.id)) : null; return '<label class="sk-check" title="Type a distance, or leave it blank to offset through the point you click. On the drawing you can also just start typing the number.">Distance <input type="text" ' + id + ' style="width:6em" value="' + esc(style.odist || "") + '" placeholder="through" inputmode="decimal"> ' + ofsUnit(c) + "</label>"; }
   function ofsSetDist(v) { v = parseFloat(v); if (v > 0) style.odist = v; else delete style.odist; Array.prototype.forEach.call(app.querySelectorAll("#skp-odist, [data-odist]"), function (el) { if (document.activeElement !== el) el.value = style.odist || ""; }); renderLive(); ofsStatus(); }
+  /* ---------- Trim and extend (as the CAD commands): click the part of a line or shape to cut away, back to where
+     other lines cross it; or extend a line's end out to the next line it meets. Every line and shape on the sheet
+     is a cutting edge, unless you pick the edges first. Press and drag across several parts to trim them all. ---------- */
+  var trm = null; /* { start, cur, down, shift, fence } while the pointer is pressed with Trim on */
+  var trmHov = null; /* { id, p, shift } the part under the pointer, for the preview */
+  var trmPick = false, trmEdges = []; /* picking cutting edges, and the ones picked */
+  /* an item as one polyline in sheet units: its points, whether it closes, and what it is */
+  function trimPath(it) {
+    if (!it) return null;
+    if (/^(line|member|arrow)$/.test(it.type)) return { P: [[it.x1, it.y1], [it.x2, it.y2]], closed: false, kind: "line" };
+    if (it.type === "rect" || it.type === "cloud") {
+      var x0 = Math.min(it.x1, it.x2), x1 = Math.max(it.x1, it.x2), y0 = Math.min(it.y1, it.y2), y1 = Math.max(it.y1, it.y2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, a = (it.xr || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      var R = function (x, y) { var dx = x - cx, dy = y - cy; return [cx + dx * ca - dy * sa, cy + dx * sa + dy * ca]; };
+      return { P: [R(x0, y0), R(x1, y0), R(x1, y1), R(x0, y1)], closed: true, kind: it.type === "cloud" ? "cloud" : "rect" };
+    }
+    if (it.type === "circle") { var r = Math.hypot(it.x2 - it.x1, it.y2 - it.y1), C = []; if (!r) return null; for (var i = 0; i < 180; i++) C.push([it.x1 + r * Math.cos(i * Math.PI / 90), it.y1 + r * Math.sin(i * Math.PI / 90)]); return { P: C, closed: true, kind: "circle" }; }
+    if (it.type === "poly" && it.pts && it.pts.length >= 2) {
+      if (it.arc) return { P: it.pts, closed: false, kind: "arc" };
+      if (it.curve) { var S0 = alignPts(it); return S0 ? { P: dedupe(S0, !it.open), closed: !it.open, kind: "curve" } : null; }
+      return { P: dedupe(it.pts, !it.open), closed: !it.open, kind: "poly" };
+    }
+    if (it.type === "stroke" && it.pts && it.pts.length >= 2) { var S1 = alignPts(it); return S1 ? { P: S1, closed: false, kind: "stroke" } : null; }
+    return null;
+  }
+  function trimmable(it) { var T = trimPath(it); return T && T.kind !== "cloud" ? T : null; }
+  /* the cutting edges: segments of every other line and shape (or just the picked ones), and hatch outlines */
+  var trmCache = null;
+  function trimEdgeSegs(skipId) {
+    var key = [S.cur, H().u.length, H().r.length, skipId, trmEdges.join()].join("|"); if (trmCache && trmCache.key === key) return trmCache.out; /* worked out again only when the drawing changes */
+    var out = []; trmCache = { key: key, out: out };
+    doc().items.forEach(function (o) {
+      if (o.id === skipId || (trmEdges.length && trmEdges.indexOf(o.id) < 0)) return;
+      var loops = [];
+      if (o.type === "hatch" && o.outline && o.pts) { loops.push([o.pts, true]); (o.holes || []).forEach(function (h) { loops.push([h, true]); }); }
+      else if (o.type === "slope" && o.pts) loops.push([o.pts, false]);
+      else { var T = trimPath(o); if (T) loops.push([T.P, T.closed]); }
+      loops.forEach(function (L) {
+        var P = L[0], m = L[1] ? P.length : P.length - 1, b = [Infinity, Infinity, -Infinity, -Infinity], sg = [];
+        for (var i = 0; i < m; i++) { var a = P[i], c = P[(i + 1) % P.length]; sg.push([a, c]); b[0] = Math.min(b[0], a[0], c[0]); b[1] = Math.min(b[1], a[1], c[1]); b[2] = Math.max(b[2], a[0], c[0]); b[3] = Math.max(b[3], a[1], c[1]); }
+        out.push({ id: o.id, box: b, segs: sg });
+      });
+    });
+    return out;
+  }
+  /* where segment ab crosses segment cd: t along ab (0 to 1), or null */
+  function segHit(a, b, c, d) {
+    var rx = b[0] - a[0], ry = b[1] - a[1], sx = d[0] - c[0], sy = d[1] - c[1], den = rx * sy - ry * sx; if (Math.abs(den) < 1e-12) return null;
+    var qx = c[0] - a[0], qy = c[1] - a[1], t = (qx * sy - qy * sx) / den, u = (qx * ry - qy * rx) / den;
+    return t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 ? t : null;
+  }
+  /* a polyline measured along its length: Pc (closed ones repeat their first point), cumulative lengths, total */
+  function measure(T) { var Pc = T.closed ? T.P.concat([T.P[0]]) : T.P, cum = [0]; for (var i = 1; i < Pc.length; i++) cum.push(cum[i - 1] + Math.hypot(Pc[i][0] - Pc[i - 1][0], Pc[i][1] - Pc[i - 1][1])); return { Pc: Pc, cum: cum, tot: cum[cum.length - 1] }; }
+  function posAt(M, s) { var Pc = M.Pc, cum = M.cum; for (var i = 1; i < Pc.length; i++) if (s <= cum[i] || i === Pc.length - 1) { var L = cum[i] - cum[i - 1] || 1, t = Math.max(0, Math.min(1, (s - cum[i - 1]) / L)); return [Pc[i - 1][0] + (Pc[i][0] - Pc[i - 1][0]) * t, Pc[i - 1][1] + (Pc[i][1] - Pc[i - 1][1]) * t]; } return Pc[0]; }
+  /* the part of the polyline from length a to length b (b < a on a closed one runs on past the start) */
+  function subPath(M, a, b) {
+    if (b < a) { var s1 = subPath(M, a, M.tot), s2 = subPath(M, 0, b); return s1.concat(s2.slice(1)); }
+    var o = [posAt(M, a)]; for (var i = 0; i < M.Pc.length; i++) if (M.cum[i] > a + 1e-6 && M.cum[i] < b - 1e-6) o.push(M.Pc[i]); o.push(posAt(M, b)); return o;
+  }
+  function nearLen(M, q) { var best = Infinity, s = 0; for (var i = 1; i < M.Pc.length; i++) { var a = M.Pc[i - 1], b = M.Pc[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; if (!L2) continue; var t = Math.max(0, Math.min(1, ((q.x - a[0]) * dx + (q.y - a[1]) * dy) / L2)), d = Math.hypot(q.x - a[0] - dx * t, q.y - a[1] - dy * t); if (d < best) { best = d; s = M.cum[i - 1] + t * Math.sqrt(L2); } } return s; }
+  /* the lengths along T where cutting edges cross it */
+  function crossings(T, M, skipId) {
+    var E = trimEdgeSegs(skipId), xs = [], b = [Infinity, Infinity, -Infinity, -Infinity];
+    M.Pc.forEach(function (q) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); });
+    E.forEach(function (e) {
+      if (e.box[0] > b[2] + 1 || e.box[2] < b[0] - 1 || e.box[1] > b[3] + 1 || e.box[3] < b[1] - 1) return;
+      for (var i = 1; i < M.Pc.length; i++) { var a = M.Pc[i - 1], c = M.Pc[i], L = M.cum[i] - M.cum[i - 1]; if (!L) continue;
+        e.segs.forEach(function (s) { var t = segHit(a, c, s[0], s[1]); if (t != null) xs.push(M.cum[i - 1] + t * L); }); }
+    });
+    xs.sort(function (p, q) { return p - q; });
+    var o = []; xs.forEach(function (x) { if (!T.closed && (x < 0.5 || x > M.tot - 0.5)) return; if (!o.length || x - o[o.length - 1] > 0.5) o.push(x); }); /* a line that only touches an edge at its own end isn't cut there */
+    if (T.closed && o.length > 1 && o[0] + M.tot - o[o.length - 1] < 0.5) o.pop();
+    return o;
+  }
+  /* What trimming it at q would do: { cut: the part removed, keep: the parts left } or { err } */
+  function trimPlan(it, q) {
+    var T = trimmable(it); if (!T) return { err: "Trim works on lines, polylines, polygons, curves, arcs, rectangles, circles and pen strokes." };
+    var M = measure(T); if (M.tot < 1) return { err: "That's too short to trim." };
+    var xs = crossings(T, M, it.id), c = nearLen(M, q), lo = null, hi = null, i;
+    if (!xs.length) return { err: "Nothing crosses the " + itemName(it).toLowerCase() + (trmEdges.length ? " among the picked edges" : "") + ", so it's left as it is." };
+    for (i = 0; i < xs.length; i++) { if (xs[i] < c) lo = xs[i]; else if (hi == null) hi = xs[i]; }
+    if (T.closed) {
+      if (xs.length < 2) return { err: "A closed shape needs crossing at two points to trim a part of it out. Only one line crosses it." };
+      if (lo == null) lo = xs[xs.length - 1]; if (hi == null) hi = xs[0];
+      return { T: T, M: M, cut: subPath(M, lo, hi), keep: [subPath(M, hi, lo)] };
+    }
+    var keep = []; if (lo != null) keep.push(subPath(M, 0, lo)); if (hi != null) keep.push(subPath(M, hi, M.tot));
+    return { T: T, M: M, cut: subPath(M, lo == null ? 0 : lo, hi == null ? M.tot : hi), keep: keep };
+  }
+  function thin(P, gap) { var o = [P[0]]; for (var i = 1; i < P.length - 1; i++) { var l = o[o.length - 1]; if (Math.hypot(P[i][0] - l[0], P[i][1] - l[1]) >= gap) o.push(P[i]); } o.push(P[P.length - 1]); return o; }
+  /* the pieces left after a trim, as items carrying the original's formatting */
+  function trimPieces(it, plan) {
+    var kind = plan.T.kind, out = [];
+    plan.keep.forEach(function (P0) {
+      var len = 0; for (var j = 1; j < P0.length; j++) len += Math.hypot(P0[j][0] - P0[j - 1][0], P0[j][1] - P0[j - 1][1]); if (len < 1) return;
+      var n = clone(it), P = P0.map(function (q) { return [r1(q[0]), r1(q[1])]; }); delete n.bids; delete n.seed;
+      if (out.length) n.id = newId();
+      if (kind === "line") {
+        n.x1 = P[0][0]; n.y1 = P[0][1]; n.x2 = P[P.length - 1][0]; n.y2 = P[P.length - 1][1];
+        if (it.type === "arrow" && Math.hypot(n.x2 - it.x2, n.y2 - it.y2) > 1) { n.type = "line"; delete n.ah; delete n.a2; } /* the head stays only on the piece that still reaches the tip */
+        if (it.type === "arrow" && Math.hypot(n.x1 - it.x1, n.y1 - it.y1) > 1) delete n.a1;
+      } else {
+        if (kind === "rect" || kind === "circle") { n.type = "poly"; ["x1", "y1", "x2", "y2", "xr", "fill"].forEach(function (k0) { delete n[k0]; }); }
+        n.open = true;
+        if (kind === "circle" || kind === "arc") { n.arc = true; P = (P.length >= 3 && arcThrough(P[0], P[(P.length - 1) / 2 | 0], P[P.length - 1])) || P; }
+        else if (kind === "curve") P = thin(P, 12);
+        else if (kind === "stroke") P = thin(P, 3);
+        n.pts = P;
+      }
+      out.push(n);
+    });
+    return out;
+  }
+  /* Extend: the end of a line or polyline nearer q, carried on to the first cutting edge it meets */
+  function extendPlan(it, q) {
+    var T = trimmable(it); if (!T || !(T.kind === "line" || (T.kind === "poly" && !T.closed))) return { err: "Extend works on lines, arrows and straight polylines." };
+    var M = measure(T), P = T.P, atStart = nearLen(M, q) < M.tot / 2, E0 = atStart ? P[0] : P[P.length - 1], F = atStart ? P[1] : P[P.length - 2];
+    var L = Math.hypot(E0[0] - F[0], E0[1] - F[1]); if (!L) return { err: "That end has no direction to extend in." };
+    var ux = (E0[0] - F[0]) / L, uy = (E0[1] - F[1]) / L, far = 1e5, B = [E0[0] + ux * far, E0[1] + uy * far], best = null;
+    trimEdgeSegs(it.id).forEach(function (e) { e.segs.forEach(function (s) { var t = segHit(E0, B, s[0], s[1]); if (t != null && t * far > 0.5 && (best == null || t < best)) best = t; }); });
+    if (best == null) return { err: "Nothing lies ahead of that end to extend it to." };
+    var to = [r1(E0[0] + ux * far * best), r1(E0[1] + uy * far * best)];
+    return { from: E0, to: to, atStart: atStart, kind: T.kind };
+  }
+  function extendApply(it, X) {
+    if (X.kind === "line") { if (X.atStart) { it.x1 = X.to[0]; it.y1 = X.to[1]; } else { it.x2 = X.to[0]; it.y2 = X.to[1]; } }
+    else { it.pts = it.pts.slice(); if (X.atStart) it.pts[0] = X.to; else it.pts[it.pts.length - 1] = X.to; }
+  }
+  function trmExt(shift) { return (style.tmode === "ext") !== !!shift; } /* Shift swaps trim and extend, as in CAD */
+  function trmPickAt(e) {
+    var els = document.elementsFromPoint(e.clientX, e.clientY);
+    for (var i = 0; i < els.length; i++) { var g = els[i].closest && els[i].closest("[data-id]"); if (g && gContent.contains(g)) { var it = byId(g.dataset.id); if (it && trimmable(it)) return it; } }
+    return null;
+  }
+  /* trim or extend the item at q; true if anything changed. quiet: part of a fence, so no message for misses */
+  function trimAt(it, q, ext, quiet) {
+    trmCache = null;
+    if (!it) return false; if (locked(it)) { if (!quiet) status("That " + itemName(it).toLowerCase() + " is locked."); return false; }
+    if (ext) { var X = extendPlan(it, q); if (X.err) { if (!quiet) status(X.err); return false; } begin(); extendApply(it, X); syncLeaders(); if (!quiet) commit(); trmCache = null; return true; }
+    var pl = trimPlan(it, q); if (pl.err) { if (!quiet) status(pl.err); return false; }
+    var pcs = trimPieces(it, pl); begin(); syncLeaders(); var a = doc().items, ix = a.indexOf(it); a.splice.apply(a, [ix, 1].concat(pcs)); if (sel && sel.k === "item" && sel.id === it.id && !pcs.length) sel = null; if (!quiet) commit(); trmCache = null; return true;
+  }
+  /* a fence: every trimmable item it crosses is trimmed (or extended) where it crosses */
+  function trimFence(a, b, ext) {
+    var A = [a.x, a.y], B = [b.x, b.y], hits = [], n = 0; begin(); /* the whole fence is one undo step */
+    doc().items.forEach(function (it) { var T = trimmable(it); if (!T || locked(it)) return; var M = measure(T);
+      for (var i = 1; i < M.Pc.length; i++) { var t = segHit(M.Pc[i - 1], M.Pc[i], A, B); if (t != null) hits.push({ id: it.id, q: { x: M.Pc[i - 1][0] + (M.Pc[i][0] - M.Pc[i - 1][0]) * t, y: M.Pc[i - 1][1] + (M.Pc[i][1] - M.Pc[i - 1][1]) * t } }); } });
+    hits.forEach(function (h) { /* an earlier cut may have split the item: find the piece still under this crossing */
+      var it = byId(h.id); if (!it || nearLen0(it, h.q) > 1) it = doc().items.filter(function (o) { return trimmable(o) && !locked(o) && nearLen0(o, h.q) < 1; })[0];
+      if (it && trimAt(it, h.q, ext, true)) n++; });
+    commit(); renderAll(); status(n ? (ext ? "Extended " : "Trimmed ") + n + " part" + (n > 1 ? "s" : "") + ". Ctrl+Z undoes it." : "The fence crossed nothing that could be " + (ext ? "extended." : "trimmed."));
+  }
+  function nearLen0(o, q) { var M = measure(trimPath(o)), best = Infinity; for (var i = 1; i < M.Pc.length; i++) { var a = M.Pc[i - 1], b = M.Pc[i], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((q.x - a[0]) * dx + (q.y - a[1]) * dy) / L2)); best = Math.min(best, Math.hypot(q.x - a[0] - dx * t, q.y - a[1] - dy * t)); } return best; }
+  function trmHint() {
+    if (trmPick) return "Pick the cutting edges: click each line or shape to cut against, then press Enter or Done.";
+    var ext = style.tmode === "ext";
+    return (ext ? "Extend: click near the end of a line or polyline to carry it on to the next line it meets." : "Trim: click the part of a line or shape to cut away, back to where other lines cross it.") + " Drag across several to do them all. Shift-click to " + (ext ? "trim" : "extend") + " instead.";
+  }
+  function trmLive() {
+    var o = "", pl = function (P, extra) { return '<path d="M' + P.map(function (q) { return r1(q[0]) + " " + r1(q[1]); }).join("L") + '" fill="none" ' + extra + "/>"; };
+    trmEdges.forEach(function (id) { var e = byId(id); if (!e) return; var rt = rotT(e), h = hit(e).replace(/stroke="transparent"/, 'stroke="#01BAEF" stroke-opacity="0.35"').replace(/fill="transparent"/, 'fill="none"'); o += rt ? "<g" + rt + ">" + h + "</g>" : h; });
+    if (trm && trm.fence) o += pl([[trm.start.x, trm.start.y], [trm.cur.x, trm.cur.y]], 'stroke="#b84a32" stroke-width="' + r1(1.5 * Math.max(k, 1)) + '" stroke-dasharray="6 4"');
+    else if (trmHov && !trmPick) { var it = byId(trmHov.id);
+      if (it) { if (trmExt(trmHov.shift)) { var X = extendPlan(it, trmHov.p); if (!X.err) o += pl([X.from, X.to], 'stroke="#2e7d32" stroke-opacity="0.8" stroke-width="' + r1(Math.max(it.w || 2, 2)) + '" stroke-dasharray="6 4"'); }
+        else { var P = trimPlan(it, trmHov.p); if (!P.err) o += pl(P.cut, 'stroke="#e53935" stroke-opacity="0.75" stroke-linecap="round" stroke-width="' + r1(Math.max((it.w || 2) + 4, 6 * Math.max(k, 1))) + '"'); } } }
+    return o ? '<g pointer-events="none">' + o + "</g>" : "";
+  }
+  function trmBarHtml(attr) {
+    var ext = style.tmode === "ext", pk = !!(trmPick || trmEdges.length);
+    return '<div class="sk-seg sk-seg-sm" role="group" aria-label="Trim or extend"><button type="button" ' + attr + '="trim" aria-pressed="' + !ext + '">Trim</button><button type="button" ' + attr + '="ext" aria-pressed="' + ext + '">Extend</button></div>' +
+      '<div class="sk-seg sk-seg-sm" role="group" aria-label="Cutting edges" title="What it cuts or extends to"><button type="button" ' + attr + '="all" aria-pressed="' + !pk + '">To everything</button><button type="button" ' + attr + '="pick" aria-pressed="' + pk + '">To picked edges</button></div>' +
+      (trmPick ? '<button type="button" class="sk-btn" ' + attr + '="done">Done picking' + (trmEdges.length ? " (" + trmEdges.length + ")" : "") + "</button>" : trmEdges.length ? '<button type="button" class="sk-btn" ' + attr + '="pick">Pick again</button>' : "");
+  }
+  function trmSync() { var tp = $("sk-tpmode"); if (tp && !tp.closest("[hidden]") && tool[mode] === "trim") tp.innerHTML = trmBarHtml("data-trm"); if (tool[mode] === "trim" && !sel) renderProps(); renderLive(); status(trmHint()); }
+  function trmCmd(v) {
+    if (v === "trim" || v === "ext") { style.tmode = v === "ext" ? "ext" : ""; }
+    else if (v === "all") { trmPick = false; trmEdges = []; }
+    else if (v === "pick") { trmPick = true; trmEdges = []; }
+    else if (v === "done") { trmPick = false; if (!trmEdges.length) status("No edges picked, so it cuts to everything."); }
+    trmSync();
+  }
   /* The contour nearest a point, from hand-drawn contours and the map's LiDAR contours: where on it, its direction and level. */
   function nearContour(p, far) {
     var best = null, tol = Math.max(8, 12 * k) * (far || 1);
@@ -1516,7 +1698,7 @@
     var open = function (btn) {
       var t = btn.dataset.tool, box = btn.closest("#sk-tools2") || $("sk-tbar"); if (t !== tool[mode]) { setTool(t); btn = box.querySelector('.sk-tool[data-tool="' + t + '"]') || $("sk-tools").querySelector('.sk-tool[data-tool="' + t + '"]') || btn; } updateCtx(); /* the toolbar redraws when the tool changes */
       if (stEl.parentNode !== pop) { home = stEl.parentNode; pop.appendChild(stEl); }
-      stEl.classList.toggle("sk-nostyle", /^(eraser|window|offset)$/.test(t)); /* nothing to colour or weigh: only the tool's own options show */
+      stEl.classList.toggle("sk-nostyle", /^(eraser|window|offset|trim)$/.test(t)); /* nothing to colour or weigh: only the tool's own options show */
       $("sk-toolpop-t").textContent = (btn.textContent || "").trim() + (t === "select" || t === "xform" ? ": selected items" : ""); pop.hidden = false; at = btn;
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
@@ -1528,6 +1710,7 @@
         : t === "eraser" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Erase"><button type="button" data-em="whole" aria-pressed="' + ($("sk-erm").value !== "part") + '">Whole item</button><button type="button" data-em="part" aria-pressed="' + ($("sk-erm").value === "part") + '">Part of a line</button></div>'
         : t === "rect" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Shape"><button type="button" data-rm="rect" aria-pressed="' + (style.rmode !== "sq") + '">Rectangle</button><button type="button" data-rm="sq" aria-pressed="' + (style.rmode === "sq") + '">Square</button></div>'
         : t === "offset" ? ofsDistHtml("data-odist")
+        : t === "trim" ? trmBarHtml("data-trm")
         : t === "dim" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Dimension type"><button type="button" data-dm="len" aria-pressed="' + (style.dmode !== "ang") + '">Length</button><button type="button" data-dm="ang" aria-pressed="' + (style.dmode === "ang") + '">Angle</button></div>' : "";
       md.hidden = !md.innerHTML; figPicker(md.querySelector("[data-fk]"));
       var r = btn.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, VW = window.innerWidth, VH = window.innerHeight, x, y;
@@ -1903,6 +2086,7 @@
     }
     if (drag && drag.temp) o += draw(drag.temp);
     if (ofs) o += ofsLive();
+    if (tool[mode] === "trim") o += trmLive();
     gLive.innerHTML = o;
   }
 
@@ -1919,8 +2103,8 @@
   }
   /* Pinned tools sit at the top of the side bar; every tool is under "All tools", where the pin on each
      one adds it to or removes it from the pinned set. The set is remembered per mode. */
-  var PIN_DEF = { free: ["select", "offset", "pen", "line", "rect", "text", "dim", "leader", "hatch", "eraser", "legend"], struct: ["select", "member", "pin", "roller", "pload", "udl", "dim", "text", "eraser"] };
-  function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } if (!S.pinOfs) { S.pinOfs = 1; for (var k2 in S.pins) if (S.pins[k2] && k2 === "free" && S.pins[k2].indexOf("offset") < 0) S.pins[k2].push("offset"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
+  var PIN_DEF = { free: ["select", "offset", "trim", "pen", "line", "rect", "text", "dim", "leader", "hatch", "eraser", "legend"], struct: ["select", "member", "pin", "roller", "pload", "udl", "dim", "text", "eraser"] };
+  function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } if (!S.pinOfs) { S.pinOfs = 1; for (var k2 in S.pins) if (S.pins[k2] && k2 === "free" && S.pins[k2].indexOf("offset") < 0) S.pins[k2].push("offset"); } if (!S.pinTrim) { S.pinTrim = 1; if (S.pins.free && S.pins.free.indexOf("trim") < 0) S.pins.free.push("trim"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
   function togglePin(id) { var p = pinsFor(mode), i = p.indexOf(id); if (i > -1) { if (p.length > 1) p.splice(i, 1); } else p.push(id); S.pins[mode] = p; persist(); renderTools(); }
   function renderTools() {
     if (typeof PH !== "undefined" && PH) setTimeout(PH.sync, 0);
@@ -2029,7 +2213,7 @@
     $("sk-undo").disabled = !H().u.length; $("sk-redo").disabled = !H().r.length;
   }
   function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; ofs = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
-  function setTool(t) { if (drag && drag.click) { drag = null; gLive.innerHTML = ""; } if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); if (ofs) { ofs = null; renderLive(); } tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
+  function setTool(t) { if (drag && drag.click) { drag = null; gLive.innerHTML = ""; } if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); if (ofs) { ofs = null; renderLive(); } if (t !== tool[mode]) { trm = trmHov = null; trmPick = false; trmEdges = []; } tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
 
   /* Turning the sheet keeps everything on it, shifted so it stays centred on the new sheet. */
   function setOrient(o, paper) {
@@ -2191,6 +2375,7 @@
           ORDER_BTNS + '<button type="button" class="sk-btn" data-act="dup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="sk-btn" data-act="glock">Lock</button><button type="button" class="sk-btn danger" data-act="gdel">Delete</button>');
       return;
     }
+    if (!it && !isSet() && tool[mode] === "trim") { p.innerHTML = '<span class="sk-ofsbar"><span class="sk-lab">Trim</span>' + trmBarHtml("data-trm") + "</span>"; return; }
     if (!it && !isSet() && tool[mode] === "offset") { p.innerHTML = '<span class="sk-ofsbar"><span class="sk-lab">Offset</span>' + ofsDistHtml('id="skp-odist"') + '<span class="small">Blank: through the point you click. Then click a line or shape, and the side.</span></span>'; return; }
     if (!it) { p.innerHTML = ""; return; }
     updateCtx();
@@ -2279,6 +2464,7 @@
     el.addEventListener("blur", function () { if (before !== null) commit(); });
   }
   var propsEl = $("sk-props");
+  app.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-trm]"); if (b) trmCmd(b.dataset.trm); }); /* Trim's options, in the bar or the tool's pop-out */
   propsEl.addEventListener("change", function (e) { if (e.target.id === "skp-odist") ofsSetDist(e.target.value); });
   propsEl.addEventListener("keydown", function (e) { if (e.target.id === "skp-odist" && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); if (e.key === "Escape") e.target.value = style.odist || ""; e.target.blur(); ofsSetDist(e.target.value); } });
   new MutationObserver(function () {
@@ -2593,6 +2779,10 @@
     }
     if (!d.showDraw) { status("The drawing layer is hidden. Turn on Drawing (the eye in the toolbar) to draw."); return; }
     status("");
+    if (t === "trim") { /* a click trims (or extends) what it lands on; a drag is a fence across several */
+      if (trmPick) { var te = itemAt(e); if (te && te.type !== "text") { var tix = trmEdges.indexOf(te.id); if (tix > -1) trmEdges.splice(tix, 1); else trmEdges.push(te.id); trmCache = null; trmSync(); status(trmEdges.length + " cutting edge" + (trmEdges.length === 1 ? "" : "s") + " picked. Click more, or press Enter or Done to start trimming."); } return; }
+      trm = { start: p, cur: p, down: true, shift: e.shiftKey, it: trmPickAt(e) }; trmHov = null; renderLive(); return;
+    }
     if (t === "offset") { /* first the item, then the side: a second click, or press on the item and drag out */
       if (ofs && byId(ofs.id)) { ofsPlace(p); return; }
       var oi = ofsPick(e); if (!oi) { ofs = null; renderLive(); status("Click a line, polyline, polygon, curve, arc, rectangle or circle to offset it."); return; }
@@ -2713,6 +2903,8 @@
   }
   window.addEventListener("pointermove", function (e) {
     if (pend && !drag) { var sp = snapPt(world(e)); if (pend.pts && pend.pts.length && !pend.adim && !pend.arc) sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
+    if (trm && trm.down && !drag) { trm.cur = world(e); if (dist(trm.cur, trm.start) > 8 * Math.max(k, 1)) trm.fence = true; if (trm.fence) { renderLive(); status((trmExt(trm.shift) ? "Extend" : "Trim") + " everything this line crosses: let go to do it."); } return; }
+    if (tool[mode] === "trim" && !drag && !pend && e.target.closest && e.target.closest("#sk-svg")) { var th = trmPickAt(e), thp = world(e); trmHov = th ? { id: th.id, p: thp, shift: e.shiftKey } : null; renderLive(); if (th && !trmPick) { var tpl = trmExt(e.shiftKey) ? extendPlan(th, thp) : trimPlan(th, thp); status(tpl.err || (trmExt(e.shiftKey) ? "Click to extend this end to the line it meets." : "Click to cut away the part shown in red.")); } return; }
     if (ofs && !drag) { var op = world(e); if (ofs.down && dist(op, ofs.start) > 6 * Math.max(k, 1)) ofs.dragged = true; if (!ofs.down || ofs.dragged) { ofs.cur = op; renderLive(); ofsStatus(); } return; }
     if (!drag) { if (e.target.closest && e.target.closest("#sk-svg") && SNAP_TOOLS[tool[mode]]) snapPt(world(e)); else if (snapHit) { snapHit = null; showSnap(); } return; }
     var p = world(e), it;
@@ -2785,6 +2977,7 @@
   });
   window.addEventListener("pointerup", function () {
     if (snapHit) { snapHit = null; showSnap(); }
+    if (trm && trm.down && !drag) { var tr0 = trm; trm = null; if (tr0.fence) trimFence(tr0.start, tr0.cur, trmExt(tr0.shift)); else if (!tr0.it) status("Click right on a line or shape to " + (trmExt(tr0.shift) ? "extend" : "trim") + " it, or drag across several."); else if (trimAt(tr0.it, tr0.start, trmExt(tr0.shift))) { renderAll(); status((trmExt(tr0.shift) ? "Extended" : "Trimmed") + ". Ctrl+Z undoes it."); } trmHov = null; renderLive(); return; }
     if (ofs && ofs.down && !drag) { ofs.down = false; if (ofs.dragged && ofs.cur) ofsPlace(ofs.cur); else ofsStatus(); return; } /* dragged out from the item: placed where it was let go; a plain click waits for the side */
     if (!drag) { if (!spaceDown) stage.classList.remove("sk-panning"); return; }
     if (drag.type === "seg" && !drag.click && !drag.align && Math.hypot(drag.temp.x2 - drag.temp.x1, drag.temp.y2 - drag.temp.y1) < 6) { drag.click = true; status("Now click where it ends. Esc cancels."); return; } /* click, move, click: the same as dragging it out */
@@ -2842,6 +3035,7 @@
     if ((e.key === "f" || e.key === "F") && !mod && !e.altKey) { e.preventDefault(); setFull(!isFull()); return; }
     if (e.key === "Escape" && app.classList.contains("sk-full") && !pend && !sel) { setFull(false); return; }
     if (e.key === "Escape" && drag && drag.click) { drag = null; gLive.innerHTML = ""; status("Cancelled."); return; }
+    if (tool[mode] === "trim" && (trmPick || trmEdges.length) && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); trmCmd(e.key === "Enter" && trmPick ? "done" : "all"); return; }
     if (e.key === "Escape" && ofs) { ofs = null; renderLive(); status(ofsHint()); return; }
     if (e.key === "Escape" && mapMode) { setMapMode(mapMode); mapStatus(""); return; }
     if (e.key === "Escape" && fmtSrc) { endFmt(); return; }
