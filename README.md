@@ -41,6 +41,19 @@ and `js/site.js` adds it to the routes, the Tools menu, the subnav and the hub. 
 Other tools can send a drawing to the sketch pad with `window.CPSketch.importDetail({ svg, title, scale, source })`
 (an SVG whose viewBox is in paper millimetres); it lands on the sheet's xref layer.
 
+## Cache busting (why a change shows up straight away)
+Each `<script src>` in `index.html` ends in `?v=<hash>`, the first 10 characters of that file's SHA-256, so its URL
+changes exactly when the file does and browsers can't keep serving an old copy. Nobody bumps these by hand:
+`.github/workflows/stamp-versions.yml` runs `python3 tools/stamp_versions.py` on every pull request (committing the new
+stamps to the PR branch) and on every push to `main`, and the news refresh runs it too. To do it locally, run
+`python3 tools/stamp_versions.py`; `--check` only reports whether anything is out of date. A new script or stylesheet
+tag needs nothing special: the next run stamps it.
+
+GitHub Pages tells browsers they may keep `index.html` itself for 10 minutes, and can't be told otherwise. So the
+script also writes a site version into `<meta name="site-version">` and `version.json`. A small script at the top of
+`index.html` fetches `version.json` past the cache; if it's newer than the page, the page reloads once on opening, or
+shows a "tap to refresh" button when a tab comes back from the background. There is no service worker.
+
 ## Things that need a decision or a service before going public
 1. **Name.** The site is called "Civil Chartered Path". To rename it, change `SITE.name` in `js/content.js` and the title in `index.html`.
 2. **Forum.** Pick a service (GitHub Discussions via Giscus, or Discourse) and replace the example threads.

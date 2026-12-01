@@ -15,9 +15,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 tools/refresh_news.py
+      - run: python3 tools/stamp_versions.py
       - run: |
           git config user.name "news-bot"
           git config user.email "news-bot@users.noreply.github.com"
-          git add js/news-feed.js
+          git add js/news-feed.js index.html version.json
           git diff --cached --quiet || git commit -m "Refresh news headlines"
           git push
