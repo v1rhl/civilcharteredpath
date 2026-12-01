@@ -1325,6 +1325,10 @@ html:not(.sk-mob) .sk-side > details.sk-sec[data-sec="style"] { display: none; }
 /* dark mode: a dark desk round the sheet, so only the paper is white */
 :root[data-theme="dark"] .sk-app { --sk-desk: #0b1a24; --sk-tabink: var(--ink); --sk-tabsub: var(--muted); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sk-app { --sk-desk: #0b1a24; --sk-tabink: var(--ink); --sk-tabsub: var(--muted); } }
+/* Press and hold is the right-click on touch screens: keep the browser's own text selection and the iPad/iPhone callout out of the way (text boxes keep theirs) */
+#sk-app { -webkit-touch-callout: none; }
+#sk-app :is(button, label, summary, .sk-tool, .sk-toolpop, .sk-ctx) { -webkit-user-select: none; user-select: none; }
+#sk-app :is(input, textarea, [contenteditable="true"]) { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
 #sk-svg { display: block; width: 100%; margin: 0 auto; height: auto; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.18); touch-action: none; user-select: none; -webkit-user-select: none; }
 /* cursors: Select shows a pointer over things it can pick; drawing tools show a crosshair everywhere on
    the sheet (even over existing items) with their own icon beside it; the pen shows a pen, the eraser an eraser */
@@ -3525,7 +3529,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
 <script src="js/tools/sketch-templates.js?v=20261206d"></script>
-<script src="js/tools/sketch.js?v=20261206d"></script>
+<script src="js/tools/sketch.js?v=20261207a"></script>
 <script src="js/tools/drawing-check.js?v=20261206d"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
