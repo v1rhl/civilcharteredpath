@@ -234,14 +234,19 @@
   var SNAPS = [["grid", "Grid"], ["end", "Endpoint"], ["mid", "Midpoint"], ["cen", "Centre"], ["int", "Intersection"], ["perp", "Perpendicular"], ["tan", "Tangent"], ["par", "Parallel"], ["near", "On a line (coincident)"], ["hv", "Horizontal / vertical"]];
   if (!S.snaps) { S.snaps = {}; SNAPS.forEach(function (x) { S.snaps[x[0]] = x[0] !== "near"; }); }
   if (S.snaps.hv === undefined) S.snaps.hv = true; /* added later: on by default */
-  var noSnap = false, snapHit = null;
+  var noSnap = false, snapHit = null, snapRaw = null;
+  /* Grid snap follows the zoom: the 20-unit grid square halves (10, 5, 2.5…) while each step is still at least
+     SNAP_PX on screen, so zoomed in, points land near the finger instead of jumping to a grid corner far away.
+     The finer lines show on the sheet while zoomed (never in exports). */
+  var SNAP_PX = 10;
+  function gStep() { var g = GRID, px = GRID / (k || 1); while (g > 1.3 && px / 2 >= SNAP_PX) { g /= 2; px /= 2; } return g; }
   /* Horizontal and vertical: a segment within 6° of level or plumb locks to it (Snaps: Horizontal / vertical).
      Holding Shift always locks it, to the nearest 45°. A dashed guide shows while it's locked. */
   function orthoPt(a, q, e) {
-    if (!a) return q; var A = Array.isArray(a) ? { x: a[0], y: a[1] } : a, dx = q.x - A.x, dy = q.y - A.y, L = Math.hypot(dx, dy); if (L < 1) return q;
+    if (!a) return q; var A = Array.isArray(a) ? { x: a[0], y: a[1] } : a, R = snapRaw || q, dx = R.x - A.x, dy = R.y - A.y, L = Math.hypot(dx, dy); if (L < 1) return q; /* level or plumb is judged from where the pointer really is, not the grid point it snapped to: a grid point a square off the start's level made a short line look 20° off, so it never locked */
     var out = null, kind = "";
     if (e && e.shiftKey) { out = constrain(A, q); kind = Math.abs(out.y - A.y) < 0.5 ? "h" : Math.abs(out.x - A.x) < 0.5 ? "v" : "d"; }
-    else if (doc().snap && S.snaps.hv && !noSnap && !snapHit) { var ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI), tol = 6; if (ang < tol || ang > 180 - tol) { out = { x: q.x, y: A.y }; kind = "h"; } else if (Math.abs(ang - 90) < tol) { out = { x: A.x, y: q.y }; kind = "v"; } }
+    else if (doc().snap && S.snaps.hv && !noSnap && !snapHit) { var ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI), tol = e && (e.pointerType === "touch" || e.pointerType === "pen") ? 8 : 6; /* a finger is less exact than a mouse */ if (ang < tol || ang > 180 - tol) { out = { x: q.x, y: A.y }; kind = "h"; } else if (Math.abs(ang - 90) < tol) { out = { x: A.x, y: q.y }; kind = "v"; } }
     if (!out) return q;
     var g = $("sk-snapg"); if (g) { var ext = 4000; g.innerHTML = kind === "d" ? "" : '<path d="' + (kind === "h" ? "M" + r1(A.x - ext) + " " + r1(A.y) + "H" + r1(A.x + ext) : "M" + r1(A.x) + " " + r1(A.y - ext) + "V" + r1(A.y + ext)) + '" fill="none" stroke="#d9480f" stroke-width="0.8" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>'; }
     return { x: r1(out.x), y: r1(out.y), hv: kind };
@@ -277,10 +282,12 @@
     var a = (c1.r * c1.r - c2.r * c2.r + d * d) / (2 * d), h = Math.sqrt(Math.max(0, c1.r * c1.r - a * a)), mx = c1.c.x + dx * a / d, my = c1.c.y + dy * a / d;
     return [{ x: mx + h * dy / d, y: my - h * dx / d }, { x: mx - h * dy / d, y: my + h * dx / d }];
   }
+  /* Object snaps catch within 12 px on screen at any zoom (it was 12 sheet units at least, which zoomed in
+     reached 50 px or more and pulled points well away from the finger). */
   function snapPt(p, opts) {
-    var d = doc(), on = S.snaps; opts = opts || {}; snapHit = null;
+    var d = doc(), on = S.snaps; opts = opts || {}; snapHit = null; snapRaw = { x: p.x, y: p.y };
     if (!d.snap || opts.free || noSnap) { showSnap(); return { x: r1(p.x), y: r1(p.y) }; }
-    var tol = 12 * Math.max(k, 1), G = snapGeom(opts.skip), from = opts.from || (drag && drag.a) || (pend && pend.pts.length ? { x: pend.pts[pend.pts.length - 1][0], y: pend.pts[pend.pts.length - 1][1] } : null);
+    var tol = 12 * k, G = snapGeom(opts.skip), from = opts.from || (drag && drag.a) || (pend && pend.pts.length ? { x: pend.pts[pend.pts.length - 1][0], y: pend.pts[pend.pts.length - 1][1] } : null);
     var best = null, bd = tol;
     function cand(q, kind, ref, pri) { var dd = dist(p, q) - (pri || 0); if (dd < bd) { bd = dd; best = { x: q.x, y: q.y, k: kind, ref: ref }; } }
     var nearS = G.segs.filter(function (sg) { return dist(p, footOn(sg, p, true)) < tol * 1.5; }), nearC = G.circs.filter(function (c) { return Math.abs(dist(p, c.c) - c.r) < tol * 1.5 || dist(p, c.c) < tol; });
@@ -302,7 +309,7 @@
       G.segs.forEach(function (sg) { var a2 = Math.atan2(sg.b.y - sg.a.y, sg.b.x - sg.a.x), df = Math.abs(((ang - a2) % Math.PI + 1.5 * Math.PI) % Math.PI - Math.PI / 2); if (df < pd && (a2 * 180 / Math.PI) % 90) { pd = df; pb = sg; } });
       if (pb) { var u = { x: pb.b.x - pb.a.x, y: pb.b.y - pb.a.y }, uL = Math.hypot(u.x, u.y), dot = ((p.x - from.x) * u.x + (p.y - from.y) * u.y) / uL; best = { x: from.x + u.x / uL * dot, y: from.y + u.y / uL * dot, k: "par", ref: pb }; }
     }
-    if (!best && on.grid) best = { x: Math.round(p.x / GRID) * GRID, y: Math.round(p.y / GRID) * GRID, k: "grid" };
+    if (!best && on.grid) { var gs = gStep(); best = { x: Math.round(p.x / gs) * gs, y: Math.round(p.y / gs) * gs, k: "grid" }; }
     if (!best) { showSnap(); return { x: r1(p.x), y: r1(p.y) }; }
     snapHit = best.k === "grid" ? null : best; showSnap();
     return { x: r1(best.x), y: r1(best.y) };
@@ -325,7 +332,7 @@
     o += gl[h.k] + '<text x="' + r1(x + r * 1.4) + '" y="' + r1(y - r * 1.2) + '" font-family="' + FONT + '" font-size="' + r1(10 * Math.max(k, 1)) + '" fill="#d9480f">' + names[h.k] + "</text>";
     g.innerHTML = o;
   }
-  function snapDelta(v) { return doc().snap && S.snaps.grid && !noSnap ? Math.round(v / GRID) * GRID : r1(v); }
+  function snapDelta(v) { var gs = gStep(); return doc().snap && S.snaps.grid && !noSnap ? Math.round(v / gs) * gs : r1(v); }
   window.addEventListener("pointermove", function (e) { noSnap = e.altKey; }, true);
   window.addEventListener("pointerdown", function (e) { noSnap = e.altKey; }, true);
 
@@ -1526,6 +1533,11 @@
     return '<pattern id="sk-g1" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#e1e8e7" stroke-width="0.8"/></pattern>' +
       '<pattern id="sk-g5" width="100" height="100" patternUnits="userSpaceOnUse"><rect width="100" height="100" fill="url(#sk-g1)"/><path d="M100 0H0V100" fill="none" stroke="#c9d4d3" stroke-width="1"/></pattern>';
   }
+  function fineGrid() { /* the finer snap steps while zoomed in, drawn faintly under the grid on screen only */
+    var gs = gStep(), d = doc(); if (!d.grid || gs >= GRID) return "";
+    var g = geo().inner, n = r1(gs); return '<pattern id="sk-gf" width="' + n + '" height="' + n + '" patternUnits="userSpaceOnUse"><path d="M' + n + " 0H0V" + n + '" fill="none" stroke="#eef2f1" stroke-width="0.6" vector-effect="non-scaling-stroke"/></pattern><rect x="' + g.x + '" y="' + g.y + '" width="' + g.w + '" height="' + g.h + '" fill="url(#sk-gf)" pointer-events="none"/>';
+  }
+  var fineAt = null; function syncFine() { var gs = doc().grid ? gStep() : GRID; if (gs === fineAt) return; fineAt = gs; gGrid.innerHTML = doc().grid ? fineGrid() + gridStr() : ""; }
   function gridStr() { var g = geo().inner; return '<rect x="' + g.x + '" y="' + g.y + '" width="' + g.w + '" height="' + g.h + '" fill="url(#sk-g5)"/>'; }
   function tbGet(key) { var d = doc(), m = /^r\.(\d+)\.(\w+)$/.exec(key); if (m) return ((d.revs || [])[+m[1]] || {})[m[2]] || ""; if (key === "note") return d.tb.note == null ? (d.dscale ? NOTE_SC : NOTE) : d.tb.note; if (key === "scale") return d.tb.scale == null ? (d.dscale ? nS(d.dscale) + " at " + (d.paper || "A4") : "NTS") : d.tb.scale; return d.tb[key] || ""; }
   function tbSet(key, v) { var d = doc(), m = /^r\.(\d+)\.(\w+)$/.exec(key); if (m) { d.revs = d.revs || []; while (d.revs.length <= +m[1]) d.revs.push({ rev: "", date: "", desc: "", by: "" }); d.revs[+m[1]][m[2]] = v; } else d.tb[key] = v; }
@@ -1851,7 +1863,7 @@
       var z = o.querySelector(".sk-sec-body").style.zIndex; o.classList.add("sk-fly"); placeWin(o); if (z) o.querySelector(".sk-sec-body").style.zIndex = z;
     });
   }
-  function measureK() { var w = svg.getBoundingClientRect().width; k = w ? geo().W / w : 1; }
+  function measureK() { var w = svg.getBoundingClientRect().width; k = w ? geo().W / w : 1; syncFine(); }
   /* Zoom and pan move the sheet itself about the grey desk, like sliding a sheet of paper: the wheel (or a
      trackpad pinch) zooms about the pointer; drag with the middle button, or hold Space and drag, to slide it;
      press 0 or use Fit sheet to put it back. zv is {s, tx, ty}: a scale and a shift in screen pixels. */
@@ -1887,7 +1899,7 @@
     if (uk !== underKey) { gUnder.innerHTML = d.showUnder ? underStr() : ""; underKey = uk; } else d.under.forEach(updImg);
     gUnder.style.pointerEvents = d.lockUnder ? "none" : "";
     var mk = mapKey(); if (mk !== mapKeyV) { legBox.map = null; $("sk-mapg").innerHTML = mapStr(false); mapKeyV = mk; if (d.map && legWant(d.map) && !mapPanning) updateBgsLegend(); }
-    gGrid.innerHTML = d.grid ? gridStr() : "";
+    fineAt = d.grid ? gStep() : GRID; gGrid.innerHTML = d.grid ? fineGrid() + gridStr() : "";
     renderContent();
     gFrame.innerHTML = frameStr(false);
     renderWarn();
