@@ -1357,7 +1357,7 @@
     app.appendChild(pop); var stEl = app.querySelector(".sk-style:not(.sk-sheetopts)"), home = null, at = null;
     var close = function () { if (pop.hidden) return; pop.hidden = true; stEl.classList.remove("sk-nostyle"); if (home && stEl.parentNode === pop) home.appendChild(stEl); at = null; };
     var open = function (btn) {
-      var t = btn.dataset.tool; if (t !== tool[mode]) { setTool(t); btn = $("sk-tbar").querySelector('.sk-tool[data-tool="' + t + '"]') || btn; } updateCtx(); /* the toolbar redraws when the tool changes */
+      var t = btn.dataset.tool, box = btn.closest("#sk-tools2") || $("sk-tbar"); if (t !== tool[mode]) { setTool(t); btn = box.querySelector('.sk-tool[data-tool="' + t + '"]') || $("sk-tools").querySelector('.sk-tool[data-tool="' + t + '"]') || btn; } updateCtx(); /* the toolbar redraws when the tool changes */
       if (stEl.parentNode !== pop) { home = stEl.parentNode; pop.appendChild(stEl); }
       stEl.classList.toggle("sk-nostyle", /^(eraser|window)$/.test(t)); /* nothing to colour or weigh: only the tool's own options show */
       $("sk-toolpop-t").textContent = (btn.textContent || "").trim() + (t === "select" || t === "xform" ? ": selected items" : ""); pop.hidden = false; at = btn;
@@ -1375,10 +1375,13 @@
       var r = btn.getBoundingClientRect(), bar = $("sk-tbar"), pw = pop.offsetWidth, ph = pop.offsetHeight, VW = window.innerWidth, VH = window.innerHeight, x, y;
       if (bar.classList.contains("sk-tbar-left") || bar.classList.contains("sk-tbar-vert")) { x = r.right + 6; y = r.top; }
       else if (bar.classList.contains("sk-tbar-bottom")) { x = r.left; y = r.top - ph - 6; }
-      else { x = r.left; y = r.bottom + 6; }
+      else { x = r.left; y = r.bottom + 6; if (y + ph > VH - 8 && r.top - ph - 6 >= 8) y = r.top - ph - 6; } /* no room below (the strip under the sheet): open above */
       pop.style.left = Math.max(8, Math.min(x, VW - pw - 8)) + "px"; pop.style.top = Math.max(8, Math.min(y, VH - ph - 8)) + "px";
     };
-    $("sk-tbar").addEventListener("contextmenu", function (e) { var b = e.target.closest(".sk-tool[data-tool]"); if (!b || isMob()) return; if (b.dataset.tool === "legend") { e.preventDefault(); openLeg(true); return; } if (/^(image|select|window)$/.test(b.dataset.tool)) { e.preventDefault(); return; } /* nothing to format */ e.preventDefault(); open(b); });
+    /* the toolbar, the strip of tools under the sheet on narrow screens and tablets in portrait, and All tools:
+       right-click, or press and hold on a touch screen, opens the same options (the only place for polyline, arc,
+       square and so on) */
+    app.addEventListener("contextmenu", function (e) { var b = e.target.closest && e.target.closest(".sk-tool[data-tool]"); if (!b || !b.closest("#sk-tbar, #sk-tools, #sk-tools2")) return; if (b.dataset.tool === "legend") { e.preventDefault(); openLeg(true); return; } if (/^(image|select|window)$/.test(b.dataset.tool)) { e.preventDefault(); return; } /* nothing to format */ e.preventDefault(); open(b); });
     pop.addEventListener("click", function (e) {
       if (e.target.closest('[data-tp="x"]')) return close();
       var lm = e.target.closest("[data-lm]"), dm = e.target.closest("[data-dm]");
@@ -2346,6 +2349,7 @@
      tool stays on. Checked before the pop-ups' own click-away handlers close them. */
   var swallowDown = false;
   window.addEventListener("pointerdown", function (e) {
+    if (lpReplay) return; /* a touch press handed on after the hold check: it was weighed when the finger went down */
     swallowDown = false; if (e.button !== 0 || !e.target || !e.target.closest || !e.target.closest("#sk-svg")) return;
     var open = function (id) { var el = $(id); return el && !el.hidden; }, sm = app.querySelector(".sk-snapmenu");
     var flyOpen = Array.prototype.some.call(document.querySelectorAll(".sk-sec.sk-fly[open]"), function (d) { return !winState(d.dataset.sec).pin && d.dataset.sec !== "alltools"; }); /* a tool picked from All tools is meant to be used straight away */
@@ -4371,7 +4375,7 @@
   var touches = {}, pinch = null;
   function tN() { return Object.keys(touches).length; }
   svg.addEventListener("pointerdown", function (e) {
-    if (e.pointerType !== "touch") return;
+    if (e.pointerType !== "touch" || lpReplay) return; /* a held-back press handed on later was counted when the finger went down */
     touches[e.pointerId] = { x: e.clientX, y: e.clientY };
     if (tN() === 2 && !pinch) {
       if (drag) { drag = null; gLive.innerHTML = ""; if (before !== null) { restore(before); before = null; } renderAll(); renderProps(); }
@@ -4392,11 +4396,57 @@
   }, true);
   function tUp(e) { if (e.pointerType !== "touch") return; delete touches[e.pointerId]; if (pinch) { e.stopImmediatePropagation(); if (!tN()) { pinch = null; status(zv ? "Zoom " + Math.round(zv.s * 100) + "%. Pinch or drag with two fingers; press Fit sheet to see it all." : ""); } } }
   window.addEventListener("pointerup", tUp, true); window.addEventListener("pointercancel", tUp, true);
+  /* Touch and pen: press and hold does what a right-click does. Tablets and phones have no right button, so a
+     hold of LP_MS without moving sends the same contextmenu event the mouse would, to whatever is under the
+     finger: item options, a corner grip, a tool's formatting, the layer locks, the snap list, and back to
+     Select with a tool on. On the drawing the press is held back until it moves, lifts or is held, so a hold
+     never leaves a point, a shape or a move behind; a press that moves or lifts first is passed on as it was.
+     The browser's own long-press (text selection, the iPad callout, Android's context menu) is kept off. */
+  var LP_MS = 500, LP_TOL = 10, hold = null, lpReplay = false, lpEat = 0;
+  function lpIgnore(t) { return !t || !t.closest || !app.contains(t) || !!t.closest('input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea, select, [contenteditable=""], [contenteditable="true"]'); }
+  function lpClear() { if (hold) { clearTimeout(hold.timer); hold = null; } }
+  function lpPass() { /* it moved or lifted before the hold: hand the held-back press to the drawing as it was */
+    var l = hold; hold = null; clearTimeout(l.timer); if (!l.held) return;
+    var e = l.down, tg = e.target && e.target.isConnected ? e.target : document.elementFromPoint(e.clientX, e.clientY); if (!tg) return;
+    var o = { bubbles: true, cancelable: true, composed: true, view: window, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: true, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, button: 0, buttons: 1, pressure: e.pressure || 0.5, width: e.width, height: e.height, tiltX: e.tiltX, tiltY: e.tiltY, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey };
+    lpReplay = true; try { tg.dispatchEvent(new PointerEvent("pointerdown", o)); } finally { lpReplay = false; }
+  }
+  function lpFire() {
+    var l = hold; if (!l) return; l.fired = true; clearTimeout(l.timer);
+    var x = l.down.clientX, y = l.down.clientY, at = document.elementFromPoint(x, y);
+    if (!at || !app.contains(at)) at = l.down.target && l.down.target.isConnected ? l.down.target : null;
+    if (!at) return;
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {}
+    at.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, view: window, button: 2, buttons: 0, clientX: x, clientY: y, screenX: l.down.screenX, screenY: l.down.screenY }));
+  }
+  window.addEventListener("pointerdown", function (e) {
+    if (lpReplay) return; lpEat = 0;
+    if (e.pointerType !== "touch" && e.pointerType !== "pen") return;
+    if (hold) { lpClear(); return; } /* a second finger: the pinch takes over and the first press is dropped */
+    if (!e.isPrimary || e.button !== 0 || pinch || view.hidden || lpIgnore(e.target)) return;
+    hold = { id: e.pointerId, down: e, fired: false, held: svg.contains(e.target), timer: setTimeout(lpFire, LP_MS) };
+  }, true);
+  /* On the drawing the press is held back here: after the click-away checks and the pinch counter above have seen
+     it, before any tool does. */
+  svg.addEventListener("pointerdown", function (e) { if (!lpReplay && hold && hold.held && hold.down === e) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  window.addEventListener("pointermove", function (e) {
+    if (!hold || e.pointerId !== hold.id || lpReplay) return;
+    if (hold.fired) { e.stopImmediatePropagation(); return; } /* after a hold, sliding the finger does nothing until it lifts */
+    if (Math.hypot(e.clientX - hold.down.clientX, e.clientY - hold.down.clientY) > LP_TOL) lpPass(); /* a drag: start it where the finger went down */
+  }, true);
+  window.addEventListener("pointerup", function (e) {
+    if (!hold || e.pointerId !== hold.id) return;
+    if (hold.fired) { hold = null; lpEat = Date.now(); e.stopImmediatePropagation(); e.preventDefault(); return; } /* the hold has done its job: no tap, no point */
+    lpPass(); /* a tap: the press goes down and comes straight back up */
+  }, true);
+  window.addEventListener("pointercancel", function (e) { if (hold && e.pointerId === hold.id) { if (hold.fired) lpEat = Date.now(); lpClear(); } }, true);
+  window.addEventListener("click", function (e) { if (lpEat && Date.now() - lpEat < 700) { lpEat = 0; e.stopImmediatePropagation(); e.preventDefault(); } }, true); /* nor the click the browser adds after it */
+  window.addEventListener("contextmenu", function (e) { if (e.isTrusted && (hold || Date.now() - lpEat < 700) && !lpIgnore(e.target)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); /* Android and Windows send their own on a hold: ours is the one that counts */
   /* A short tour for first-time visitors: a small card that points at each part in turn. Shown once; Tour reopens it. */
   var TOUR = [
     [null, "Welcome to the sketch pad", "A quick look round in a few steps. Skip it any time, and reopen it from the ? button in the toolbar."],
     ["#sk-tools", "Draw with the tools", "Pick a tool from the toolbar. Point at an icon to see its name. Tools are grouped: lines, shapes and fills, text and dimensions, objects and symbols."],
-    ["#sk-tools", "Right-click a tool for formatting", "Here is the Line tool's formatting window, opened with a right-click. Right-click any tool on the toolbar to open its formatting: colour, weight, line type, text size and transparency, and its mode, such as polyline, angle dimension or erasing part of a line. Right-click the sheet to go back to Select. Double-click anything you've drawn to change it.", "fmt"],
+    ["#sk-tools", "Right-click a tool for formatting", "Here is the Line tool's formatting window, opened with a right-click. On a tablet or phone, press and hold instead of right-clicking, here and everywhere else in the sketch pad. Right-click any tool on the toolbar to open its formatting: colour, weight, line type, text size and transparency, and its mode, such as polyline, angle dimension or erasing part of a line. Right-click the sheet to go back to Select. Double-click anything you've drawn to change it.", "fmt"],
     ["#sk-tools", "Tools stay on", "A tool stays on after each thing you place, so you can place several in a row. Right-click on the drawing, away from any window, to go back to Select."],
     ["#sk-tpl", "Typical details", "Drop in a starting sketch of a common detail, then edit it to suit."],
     ['.sk-side > details.sk-sec[data-sec="layers"] > summary', "Layers and map", "Place a map under the drawing, with LiDAR contours, hillshade, geology, flood and designation layers. The map's location is sent to the services listed there."],
