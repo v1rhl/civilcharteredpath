@@ -2209,7 +2209,7 @@
       var on = i === S.cur;
       return '<span class="sk-tab' + (on ? " on" : "") + '" draggable="true" data-si="' + i + '"><button type="button" role="tab" data-sheet="' + i + '" aria-selected="' + on + '" title="' + esc(s.tb.title || "") + '">' + esc(s.tb.ref || "Sheet " + (i + 1)) + (s.tb.title ? '<small>' + esc(s.tb.title.length > 22 ? s.tb.title.slice(0, 21) + "…" : s.tb.title) + "</small>" : "") + "</button>" +
         (on && S.sheets.length > 1 ? '<button type="button" class="sk-tabx" id="sk-del" aria-label="Delete this sheet" title="Delete this sheet">×</button>' : "") + "</span>";
-    }).join("") + '<button type="button" class="sk-tabadd" id="sk-new" title="New sheet">+ New sheet</button>';
+    }).join("") + '<button type="button" class="sk-tabadd" id="sk-new" title="New sheet">+ New sheet</button><button type="button" class="sk-tabadd" id="sk-dup" title="Copy this sheet, with everything drawn on it, its map, layers and page settings, as a new sheet next to it">Duplicate sheet</button>';
     $("sk-undo").disabled = !H().u.length; $("sk-redo").disabled = !H().r.length;
   }
   function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; ofs = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
@@ -2308,6 +2308,19 @@
   $("sk-clear").addEventListener("click", function () { if (!doc().items.length) return; begin(); doc().items = doc().items.filter(function (it) { return it.lock; }); sel = null; commit(); renderProps(); status("Cleared the drawing (locked items kept). Undo brings it back."); });
 
   /* ---------- Sheets ---------- */
+  /* Duplicate: a full copy of the current sheet (drawing, traced images, map, layers, title block, page settings)
+     goes in right after it and becomes the current sheet. It takes the next free SK- number; a reference that
+     isn't SK-nn gets " copy" added. Undo histories follow their sheets; the copy starts with none. */
+  function dupSheet() {
+    var src = doc(), n = clone(src), refs = {}; S.sheets.forEach(function (s) { refs[(s.tb && s.tb.ref) || ""] = 1; });
+    var ref = (src.tb && src.tb.ref) || "", m = /^(.*?)(\d+)$/.exec(ref), nr;
+    if (m) { var k2 = S.sheets.length + 1; do { nr = "SK-" + pad(k2++); } while (refs[nr]); if (!/^SK-$/i.test(m[1])) { k2 = +m[2] + 1; do { nr = m[1] + ("000000" + k2++).slice(-m[2].length); } while (refs[nr]); } }
+    else { nr = (ref || "Sheet " + (S.cur + 1)) + " copy"; var c = 2; while (refs[nr]) nr = (ref || "Sheet " + (S.cur + 1)) + " copy " + c++; }
+    n.tb = n.tb || {}; n.tb.ref = nr;
+    var at = S.cur + 1, up = function (o) { var o2 = {}; Object.keys(o).forEach(function (k0) { o2[+k0 >= at ? +k0 + 1 : k0] = o[k0]; }); return o2; }; hist = up(hist); lastS = up(lastS);
+    S.sheets.splice(at, 0, n); S.cur = at; sel = null; pend = null; underKey = ""; persist(); renderAll(); renderProps();
+    status("Sheet " + (ref || "") + " duplicated as " + nr + ". Change its number or title in the title block.");
+  }
   var dragSheet = null;
   $("sk-tabs").addEventListener("dragstart", function (e) { var t = e.target.closest("[data-si]"); if (!t) return; dragSheet = +t.dataset.si; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", "sheet"); } catch (er) {} t.classList.add("dragging"); });
   $("sk-tabs").addEventListener("dragover", function (e) { if (dragSheet === null) return; var t = e.target.closest("[data-si]"); if (!t) return; e.preventDefault(); Array.prototype.forEach.call($("sk-tabs").querySelectorAll(".dropl,.dropr"), function (x) { x.classList.remove("dropl", "dropr"); }); var r = t.getBoundingClientRect(); t.classList.add(e.clientX < r.left + r.width / 2 ? "dropl" : "dropr"); });
@@ -2323,6 +2336,7 @@
     if (tbKey) closeTB(true);
     if (b.dataset.sheet) { S.cur = +b.dataset.sheet; sel = null; pend = null; underKey = ""; persist(); renderAll(); renderProps(); return; }
     if (b.id === "sk-new") { var n = blankSheet(S.sheets.length + 1, doc()); n.paper = doc().paper; n.frame = doc().frame; n.tbs = doc().tbs; S.sheets.push(n); S.cur = S.sheets.length - 1; sel = null; underKey = ""; persist(); renderAll(); renderProps(); status("New sheet " + doc().tb.ref + " added."); return; }
+    if (b.id === "sk-dup") { dupSheet(); return; }
     if (b.id === "sk-del") {
       if (S.sheets.length < 2) return;
       if (!window.confirm("Delete sheet " + (doc().tb.ref || "") + "? This can't be undone.")) return;
@@ -5017,7 +5031,7 @@
     function openMenu() {
       var mi = function (attr, label, sub) { return '<button type="button" class="sk-ph-mi" ' + attr + ">" + label + (sub ? "<small>" + sub + "</small>" : "") + "</button>"; };
       menu.innerHTML = '<div class="sk-ph-mh"><b>Sketch pad</b><button type="button" class="sk-ph-ib" data-phm="x" aria-label="Close">×</button></div>' +
-        '<div class="sk-ph-ms"><span class="sk-lab">Sheets</span>' + S.sheets.map(function (s, i) { return mi('data-phs="' + i + '"' + (i === S.cur ? ' aria-current="true"' : ""), esc(s.tb.ref || "Sheet " + (i + 1)), s.tb.title ? esc(s.tb.title) : ""); }).join("") + mi('data-phm="new"', "+ New sheet") + "</div>" +
+        '<div class="sk-ph-ms"><span class="sk-lab">Sheets</span>' + S.sheets.map(function (s, i) { return mi('data-phs="' + i + '"' + (i === S.cur ? ' aria-current="true"' : ""), esc(s.tb.ref || "Sheet " + (i + 1)), s.tb.title ? esc(s.tb.title) : ""); }).join("") + mi('data-phm="new"', "+ New sheet") + mi('data-phm="dup"', "Duplicate this sheet", "A copy of everything on it, as a new sheet") + "</div>" +
         '<div class="sk-ph-ms"><span class="sk-lab">More tools</span><div class="sk-ph-mgrid">' + [["dim", "Dimension"], ["leader", "Note with arrow"], ["arrow", "Arrow"], ["hatch", "Hatch"], ["circle", "Circle"], ["rect", "Rectangle"]].map(function (t) { return mi('data-pht="' + t[0] + '"', t[1]); }).join("") + "</div>" + mi('data-phm="all"', "All tools and settings", "Scale, map, title block, layers and every tool") + "</div>" +
         '<div class="sk-ph-ms"><span class="sk-lab">Trace over</span>' + mi('data-phm="cam"', "Take a photo") + mi('data-phm="file"', "Choose a photo or plan") + "</div>" +
         '<div class="sk-ph-ms"><span class="sk-lab">Save</span><div class="sk-ph-mgrid">' + EXPF.map(function (f) { return mi('data-phx="' + f[0] + '"', f[1]); }).join("") + "</div>" + mi('data-phm="skfsave"', "Save sketch file", "Every sheet in one file, to open here later") + mi('data-phm="skfopen"', "Open sketch file") + "</div>" +
@@ -5047,6 +5061,7 @@
       else if (d.pht) setTool(d.pht);
       else if (d.phx) { $("sk-fmt").value = d.phx; startExport(); }
       else if (d.phm === "new") $("sk-new").click();
+      else if (d.phm === "dup") $("sk-dup").click();
       else if (d.phm === "skfsave") saveSketch();
       else if (d.phm === "skfopen") openSketch();
       else if (d.phm === "all") { var al = app.querySelector('details.sk-sec[data-sec="alltools"]'); if (al) al.open = true; setDrawer(true); }
