@@ -250,7 +250,7 @@
     if (e && e.shiftKey) { out = constrain(A, q); kind = Math.abs(out.y - A.y) < 0.5 ? "h" : Math.abs(out.x - A.x) < 0.5 ? "v" : "d"; }
     else if (doc().snap && S.snaps.hv && !noSnap && !snapHit) { var ang = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI), tol = e && (e.pointerType === "touch" || e.pointerType === "pen") ? 8 : 6; /* a finger is less exact than a mouse */ if (ang < tol || ang > 180 - tol) { out = { x: q.x, y: A.y }; kind = "h"; } else if (Math.abs(ang - 90) < tol) { out = { x: A.x, y: q.y }; kind = "v"; } }
     if (!out) return q;
-    var g = $("sk-snapg"); if (g) { var ext = 4000; g.innerHTML = kind === "d" ? "" : '<path d="' + (kind === "h" ? "M" + r1(A.x - ext) + " " + r1(A.y) + "H" + r1(A.x + ext) : "M" + r1(A.x) + " " + r1(A.y - ext) + "V" + r1(A.y + ext)) + '" fill="none" stroke="#d9480f" stroke-width="0.8" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" pointer-events="none"/>'; }
+    var g = $("sk-snapg"); if (g) { var ext = 4000; g.innerHTML = kind === "d" ? "" : '<path d="' + (kind === "h" ? "M" + r1(A.x - ext) + " " + r1(A.y) + "H" + r1(A.x + ext) : "M" + r1(A.x) + " " + r1(A.y - ext) + "V" + r1(A.y + ext)) + '" fill="none" stroke="#d9480f" stroke-width="' + zw(0.8) + '" stroke-dasharray="' + zw(6) + ' ' + zw(4) + '" vector-effect="non-scaling-stroke" pointer-events="none"/>'; }
     return { x: r1(out.x), y: r1(out.y), hv: kind };
   }
   function snapGeom(skip) { /* segments, circles and key points of every snappable item */
@@ -318,7 +318,7 @@
   }
   function showSnap() {
     var g = $("sk-snapg"); if (!g) return; var h = snapHit; if (!h) { g.innerHTML = ""; return; }
-    var r = 7 * Math.max(k, 1), x = h.x, y = h.y, a = ' fill="none" stroke="#d9480f" stroke-width="1.6" vector-effect="non-scaling-stroke"', o = "";
+    var r = 7 * k, x = h.x, y = h.y, a = ' fill="none" stroke="#d9480f" stroke-width="' + zw(1.6) + '" vector-effect="non-scaling-stroke"', o = "";
     var gl = {
       end: '<rect x="' + r1(x - r) + '" y="' + r1(y - r) + '" width="' + r1(2 * r) + '" height="' + r1(2 * r) + '"' + a + "/>",
       mid: '<path d="M' + r1(x) + " " + r1(y - r) + "L" + r1(x + r) + " " + r1(y + r * 0.8) + "L" + r1(x - r) + " " + r1(y + r * 0.8) + 'Z"' + a + "/>",
@@ -329,9 +329,9 @@
       near: '<path d="M' + r1(x - r) + " " + r1(y - r) + "H" + r1(x + r) + "L" + r1(x - r) + " " + r1(y + r) + "H" + r1(x + r) + 'Z"' + a + "/>",
       par: '<path d="M' + r1(x - r) + " " + r1(y + r * 0.6) + "L" + r1(x - r * 0.2) + " " + r1(y - r * 0.6) + "M" + r1(x + r * 0.2) + " " + r1(y + r * 0.6) + "L" + r1(x + r) + " " + r1(y - r * 0.6) + '"' + a + "/>"
     };
-    if (h.ref) o += '<line x1="' + r1(h.ref.a.x) + '" y1="' + r1(h.ref.a.y) + '" x2="' + r1(h.ref.b.x) + '" y2="' + r1(h.ref.b.y) + '" stroke="#d9480f" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" opacity="0.7"/>';
+    if (h.ref) o += '<line x1="' + r1(h.ref.a.x) + '" y1="' + r1(h.ref.a.y) + '" x2="' + r1(h.ref.b.x) + '" y2="' + r1(h.ref.b.y) + '" stroke="#d9480f" stroke-width="' + zw(1) + '" stroke-dasharray="' + zw(4) + ' ' + zw(3) + '" vector-effect="non-scaling-stroke" opacity="0.7"/>';
     var names = { end: "Endpoint", mid: "Midpoint", cen: "Centre", int: "Intersection", perp: "Perpendicular", tan: "Tangent", near: "On line", par: "Parallel" };
-    o += gl[h.k] + '<text x="' + r1(x + r * 1.4) + '" y="' + r1(y - r * 1.2) + '" font-family="' + FONT + '" font-size="' + r1(10 * Math.max(k, 1)) + '" fill="#d9480f">' + names[h.k] + "</text>";
+    o += gl[h.k] + '<text x="' + r1(x + r * 1.4) + '" y="' + r1(y - r * 1.2) + '" font-family="' + FONT + '" font-size="' + r1(10 * k) + '" fill="#d9480f">' + names[h.k] + "</text>";
     g.innerHTML = o;
   }
   function snapDelta(v) { var gs = gStep(); return doc().snap && S.snaps.grid && !noSnap ? Math.round(v / gs) * gs : r1(v); }
@@ -825,7 +825,7 @@
   function vegCentre(it) { var R = it.r || 40, k2 = it.kind || "tree"; return k2 === "treel" ? { x: it.x, y: it.y - R * 1.45, h: R * 1.5 } : k2 === "shrubl" ? { x: it.x, y: it.y - R * 0.5, h: R * 1.05 } : k2 === "grassl" ? { x: it.x, y: it.y - R * 0.2, h: R } : { x: it.x, y: it.y, h: R }; }
   function vegHandle(it) { var R = it.r || 40, k2 = it.kind || "tree"; return k2 === "treel" ? { x: it.x + R, y: it.y - R * 1.9 } : k2 === "shrubl" || k2 === "grassl" ? { x: it.x + R, y: it.y } : { x: it.x + R * 0.71, y: it.y + R * 0.71 }; }
   function hit(it) {
-    var w = Math.max(16 * k, 10), T = 'stroke="transparent" fill="none" pointer-events="stroke" stroke-linecap="round" stroke-width="';
+    var w = 16 * k, T = 'stroke="transparent" fill="none" pointer-events="stroke" stroke-linecap="round" stroke-width="';
     switch (it.type) {
       case "veg": var vc = vegCentre(it); return '<circle cx="' + r1(vc.x) + '" cy="' + r1(vc.y) + '" r="' + r1(Math.max(vc.h, 14 * k)) + '" fill="transparent" pointer-events="all"/>';
       case "stroke": return '<path d="' + smooth(it.pts) + '" ' + T + Math.max(w, (it.w || 2) + 8) + '"/>';
@@ -1115,11 +1115,11 @@
   function calHint() { return "Calibrate: click one end of something whose true length you know, such as a dimensioned line on the xref."; }
   function calLive() {
     if (!cal) return ""; var a = cal.a, b = cal.b || cal.cur; if (!b) return hnd("first", a.x, a.y);
-    var sw = ' stroke="#d9480f" stroke-width="2" vector-effect="non-scaling-stroke"', ang = Math.atan2(b.y - a.y, b.x - a.x), tk = 9 * Math.max(k, 1), nx = -Math.sin(ang) * tk, ny = Math.cos(ang) * tk;
+    var sw = ' stroke="#d9480f" stroke-width="' + zw(2) + '" vector-effect="non-scaling-stroke"', ang = Math.atan2(b.y - a.y, b.x - a.x), tk = 9 * k, nx = -Math.sin(ang) * tk, ny = Math.cos(ang) * tk;
     var o = '<line x1="' + r1(a.x) + '" y1="' + r1(a.y) + '" x2="' + r1(b.x) + '" y2="' + r1(b.y) + '"' + sw + ' stroke-dasharray="7 4"/>';
     [a, b].forEach(function (q) { o += '<line x1="' + r1(q.x - nx) + '" y1="' + r1(q.y - ny) + '" x2="' + r1(q.x + nx) + '" y2="' + r1(q.y + ny) + '"' + sw + "/>"; });
     var U = dist(a, b); if (U < 2) return o; var deg = ang * 180 / Math.PI; if (deg > 90 || deg < -90) deg += 180;
-    var lab = calRead(U, calN(a)), fs = 12 * Math.max(k, 1), lw = tw(lab, fs, true), mx = (a.x + b.x) / 2 - nx * 1.4, my = (a.y + b.y) / 2 - ny * 1.4;
+    var lab = calRead(U, calN(a)), fs = 12 * k, lw = tw(lab, fs, true), mx = (a.x + b.x) / 2 - nx * 1.4, my = (a.y + b.y) / 2 - ny * 1.4;
     o += '<g transform="translate(' + r1(mx) + " " + r1(my) + ") rotate(" + r1(deg) + ')"><rect x="' + r1(-lw / 2 - 4) + '" y="' + r1(-fs * 0.85) + '" width="' + r1(lw + 8) + '" height="' + r1(fs * 1.3) + '" rx="3" fill="#fff" fill-opacity="0.9"/>' + txt(0, r1(fs * 0.25), lab, "#d9480f", r1(fs), "middle", ' font-weight="bold"') + "</g>";
     return o;
   }
@@ -1326,10 +1326,10 @@
   function trmLive() {
     var o = "", pl = function (P, extra) { return '<path d="M' + P.map(function (q) { return r1(q[0]) + " " + r1(q[1]); }).join("L") + '" fill="none" ' + extra + "/>"; };
     trmEdges.forEach(function (id) { var e = byId(id); if (!e) return; var rt = rotT(e), h = hit(e).replace(/stroke="transparent"/, 'stroke="#01BAEF" stroke-opacity="0.35"').replace(/fill="transparent"/, 'fill="none"'); o += rt ? "<g" + rt + ">" + h + "</g>" : h; });
-    if (trm && trm.fence) o += pl([[trm.start.x, trm.start.y], [trm.cur.x, trm.cur.y]], 'stroke="#b84a32" stroke-width="' + r1(1.5 * Math.max(k, 1)) + '" stroke-dasharray="6 4"');
+    if (trm && trm.fence) o += pl([[trm.start.x, trm.start.y], [trm.cur.x, trm.cur.y]], 'stroke="#b84a32" stroke-width="' + r1(1.5 * k) + '" stroke-dasharray="6 4"');
     else if (trmHov && !trmPick) { var it = byId(trmHov.id);
       if (it) { if (trmExt(trmHov.shift)) { var X = extendPlan(it, trmHov.p); if (!X.err) o += pl([X.from, X.to], 'stroke="#2e7d32" stroke-opacity="0.8" stroke-width="' + r1(Math.max(it.w || 2, 2)) + '" stroke-dasharray="6 4"'); }
-        else { var P = trimPlan(it, trmHov.p); if (!P.err) o += pl(P.cut, 'stroke="#e53935" stroke-opacity="0.75" stroke-linecap="round" stroke-width="' + r1(Math.max((it.w || 2) + 4, 6 * Math.max(k, 1))) + '"'); } } }
+        else { var P = trimPlan(it, trmHov.p); if (!P.err) o += pl(P.cut, 'stroke="#e53935" stroke-opacity="0.75" stroke-linecap="round" stroke-width="' + r1(Math.max((it.w || 2) + 4, 6 * k)) + '"'); } } }
     return o ? '<g pointer-events="none">' + o + "</g>" : "";
   }
   function trmBarHtml(attr) {
@@ -1933,11 +1933,13 @@
       var z = o.querySelector(".sk-sec-body").style.zIndex; o.classList.add("sk-fly"); placeWin(o); if (z) o.querySelector(".sk-sec-body").style.zIndex = z;
     });
   }
-  function measureK() { var w = svg.getBoundingClientRect().width; k = w ? geo().W / w : 1; syncFine(); }
+  function measureK() { svg.style.setProperty("--skz", zv ? zv.s : 1); var w = svg.getBoundingClientRect().width; k = w ? geo().W / w : 1; syncFine(); }
   /* Zoom and pan move the sheet itself about the grey desk, like sliding a sheet of paper: the wheel (or a
      trackpad pinch) zooms about the pointer; drag with the middle button, or hold Space and drag, to slide it;
      press 0 or use Fit sheet to put it back. zv is {s, tx, ty}: a scale and a shift in screen pixels. */
   var zv = null, zvSheet = null, spaceDown = false;
+  /* Outlines and grips use non-scaling strokes, which still grow with the CSS zoom: zw() gives a width in screen px at any zoom. */
+  function zw(n) { return Math.round(n / (zv ? zv.s : 1) * 1000) / 1000; }
   function vbStr() { var G = geo(); if (zv && zvSheet !== doc()) { zv = null; svg.style.transform = ""; } return "0 0 " + G.W + " " + G.H; }
   function svgHome() { var r = svg.getBoundingClientRect(), v = zv || { s: 1, tx: 0, ty: 0 }; return { x: r.left - v.tx, y: r.top - v.ty, w: r.width / v.s, h: r.height / v.s }; }
   function clampView(v) {
@@ -1997,7 +1999,7 @@
     return '<g data-h="glk" class="sk-gmv sk-glk' + (on ? " on" : "") + '"><title>' + (on ? "Locked. Click to unlock" : "Lock it so it can't be picked or moved by accident") + '</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><g transform="' + tf + '"><rect class="ar" x="6" y="11" width="12" height="9" rx="1.6"/><path class="ar" d="' + (on ? "M8.5 11V8a3.5 3.5 0 0 1 7 0v3" : "M8.5 11V8a3.5 3.5 0 0 1 6.6-1.6") + '"/></g></g>';
   }
   function hnd(name, x, y, shape) {
-    var r = Math.max(7 * k, 6);
+    var r = 7 * k;
     return shape === "sq" ? '<rect data-h="' + name + '" x="' + r1(x - r) + '" y="' + r1(y - r) + '" width="' + r1(2 * r) + '" height="' + r1(2 * r) + '" class="sk-h"/>' : '<circle data-h="' + name + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(r) + '" class="sk-h"/>';
   }
   /* Drawing checklist warnings: small orange markers, numbered like the checks in Guidance > Drawing
@@ -2079,48 +2081,48 @@
   /* the topmost xref under a point on the sheet, allowing for its rotation */
   function underAt(p) { var L = doc().under; for (var i = L.length - 1; i >= 0; i--) { var im = L[i], a = -(im.rot || 0) * Math.PI / 180, dx = p.x - im.x, dy = p.y - im.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= im.w / 2 && Math.abs(ly) <= im.h / 2) return im; } return null; }
   function renderUI() {
-    var o = "", vg = "", sw = 1.5; /* screen px: these outlines use non-scaling strokes. vg: corner grips, drawn last so the box grips never cover them */
+    var o = "", vg = "", sw = zw(1.5); /* screen px: these outlines use non-scaling strokes. vg: corner grips, drawn last so the box grips never cover them */
     if (sel && sel.k === "img") {
       var im = imgById(sel.id);
       if (im) {
         var a = (im.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), cr = function (x, y) { return { x: im.x + x * ca - y * sa, y: im.y + x * sa + y * ca }; };
-        var c4 = [cr(-im.w / 2, -im.h / 2), cr(im.w / 2, -im.h / 2), cr(im.w / 2, im.h / 2), cr(-im.w / 2, im.h / 2)], top = cr(0, -im.h / 2 - 34 * Math.max(k, 1)), tm = cr(0, -im.h / 2);
+        var c4 = [cr(-im.w / 2, -im.h / 2), cr(im.w / 2, -im.h / 2), cr(im.w / 2, im.h / 2), cr(-im.w / 2, im.h / 2)], top = cr(0, -im.h / 2 - 34 * k), tm = cr(0, -im.h / 2);
         o += '<path d="M' + c4.map(function (p) { return r1(p.x) + " " + r1(p.y); }).join("L") + 'Z" class="sk-sel" stroke-width="' + sw + '"/>';
         if (!doc().lockUnder) o += '<line x1="' + r1(tm.x) + '" y1="' + r1(tm.y) + '" x2="' + r1(top.x) + '" y2="' + r1(top.y) + '" class="sk-sel" stroke-width="' + sw + '"/>' + hnd("irot", top.x, top.y) + hnd("isc", c4[2].x, c4[2].y, "sq");
       }
     } else if (isSet()) {
       var bx = null, gl = selList(), anyLock = gl.some(locked);
       gl.forEach(function (gi) { var e2 = gContent.querySelector('[data-id="' + gi.id + '"] .v'); if (!e2) return; try { var b2 = e2.getBBox(); if (!b2.width && !b2.height) return; if (!bx) bx = { x1: b2.x, y1: b2.y, x2: b2.x + b2.width, y2: b2.y + b2.height }; else { bx.x1 = Math.min(bx.x1, b2.x); bx.y1 = Math.min(bx.y1, b2.y); bx.x2 = Math.max(bx.x2, b2.x + b2.width); bx.y2 = Math.max(bx.y2, b2.y + b2.height); } } catch (er) {} });
-      if (bx) { var pg = 8 * Math.max(k, 1); o += '<rect x="' + r1(bx.x1 - pg) + '" y="' + r1(bx.y1 - pg) + '" width="' + r1(bx.x2 - bx.x1 + 2 * pg) + '" height="' + r1(bx.y2 - bx.y1 + 2 * pg) + '" class="sk-sel' + (sel.k === "group" ? " grp" : "") + (anyLock ? " lk" : "") + '" stroke-width="' + sw + '"/>';
+      if (bx) { var pg = 8 * k; o += '<rect x="' + r1(bx.x1 - pg) + '" y="' + r1(bx.y1 - pg) + '" width="' + r1(bx.x2 - bx.x1 + 2 * pg) + '" height="' + r1(bx.y2 - bx.y1 + 2 * pg) + '" class="sk-sel' + (sel.k === "group" ? " grp" : "") + (anyLock ? " lk" : "") + '" stroke-width="' + sw + '"/>';
         if (!anyLock) { /* a grip in the middle to drag the whole selection */
-          o += moveGrip((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, Math.max(13 * k, 10), "Drag to move the selection");
+          o += moveGrip((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, 13 * k, "Drag to move the selection");
         }
-        if (!doc().lockDraw) { var lgr = Math.max(10 * k, 8), lgo = pg + lgr + 3 * Math.max(k, 1); o += lockGrip(bx.x2 + lgo, bx.y1 - lgo, lgr, gl.some(function (x) { return x.lock; })); }
+        if (!doc().lockDraw) { var lgr = 10 * k, lgo = pg + lgr + 3 * k; o += lockGrip(bx.x2 + lgo, bx.y1 - lgo, lgr, gl.some(function (x) { return x.lock; })); }
       }
     } else if (sel) {
       var it = byId(sel.id), el = gContent.querySelector('[data-id="' + sel.id + '"] .v');
       if (it && el) {
         var bb; try { bb = el.getBBox(); } catch (e) { bb = null; }
-        if (bb) { var p = 6 * Math.max(k, 1); o += '<rect x="' + r1(bb.x - p) + '" y="' + r1(bb.y - p) + '" width="' + r1(bb.width + 2 * p) + '" height="' + r1(bb.height + 2 * p) + '" class="sk-sel' + (locked(it) ? " lk" : "") + '" stroke-width="' + sw + '"/>'; }
-        if (bb && !doc().lockDraw) { var lgr1 = Math.max(10 * k, 8), lgo1 = p + lgr1 + 3 * Math.max(k, 1); o += lockGrip(bb.x + bb.width + lgo1, bb.y - lgo1, lgr1, !!it.lock); }
+        if (bb) { var p = 6 * k; o += '<rect x="' + r1(bb.x - p) + '" y="' + r1(bb.y - p) + '" width="' + r1(bb.width + 2 * p) + '" height="' + r1(bb.height + 2 * p) + '" class="sk-sel' + (locked(it) ? " lk" : "") + '" stroke-width="' + sw + '"/>'; }
+        if (bb && !doc().lockDraw) { var lgr1 = 10 * k, lgo1 = p + lgr1 + 3 * k; o += lockGrip(bb.x + bb.width + lgo1, bb.y - lgo1, lgr1, !!it.lock); }
         if (!locked(it)) {
-          if (bb) { var mgr = Math.max(10 * k, 8), mgo = p + mgr + 3 * Math.max(k, 1); o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
+          if (bb) { var mgr = 10 * k, mgo = p + mgr + 3 * k; o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (isSeg(it)) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
           if (it.type === "poly" && it.arc && it.pts.length >= 3) [0, (it.pts.length - 1) / 2 | 0, it.pts.length - 1].forEach(function (i) { o += hnd("v" + i, it.pts[i][0], it.pts[i][1]); }); /* an arc: its two ends and its middle */
           else if ((it.type === "hatch" && !it.seed) || it.type === "poly") { /* every corner has a grip (click one, then Delete, or right-click it, to remove it); the small grips halfway along each side add a corner when dragged */
-            var vOn = vSel && vSel.id === it.id ? vSel.i : -1, np = it.pts.length, nseg = it.type === "poly" && it.open ? np - 1 : np, rm = Math.max(4.5 * k, 4);
+            var vOn = vSel && vSel.id === it.id ? vSel.i : -1, np = it.pts.length, nseg = it.type === "poly" && it.open ? np - 1 : np, rm = 4.5 * k;
             if (!it.arc && !it.curve) for (var si = 0; si < nseg; si++) { var qa0 = it.pts[si], qb0 = it.pts[(si + 1) % np]; vg += '<circle data-h="m' + si + '" cx="' + r1((qa0[0] + qb0[0]) / 2) + '" cy="' + r1((qa0[1] + qb0[1]) / 2) + '" r="' + r1(rm) + '" class="sk-h sk-hmid"><title>Drag to add a corner here</title></circle>'; }
             it.pts.forEach(function (q, i) { vg += hnd("v" + i, q[0], q[1]).replace('class="sk-h"', 'class="sk-h' + (i === vOn ? " sk-hon" : "") + '"'); });
           }
           if (it.type === "leader") { var A = anchorOf(it); o += hnd("anc", A.x, A.y); }
-          if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="1"/>' + hnd("nrot", hx, hy); }
+          if (it.type === "north") { var nr = (it.rot || 0) * Math.PI / 180, nL = 58 * (it.s || 1), hx = it.x + Math.sin(nr) * nL, hy = it.y - Math.cos(nr) * nL; o += '<line x1="' + it.x + '" y1="' + it.y + '" x2="' + r1(hx) + '" y2="' + r1(hy) + '" class="sk-sel" stroke-width="' + zw(1) + '"/>' + hnd("nrot", hx, hy); }
           if (it.type === "image" || it.type === "inset") o += hnd("isz", it.x + it.w, it.y + it.h, "sq");
           if (it.type === "leader") { var lbx = leaderBox(it); o += hnd("tw", lbx.x + lbx.w, lbx.y + lbx.h / 2, "sq"); } /* drag to set the note box width: the words wrap to it, the box keeps its top-left corner */
           if (it.type === "text") { var tbx = textBox(it); o += hnd("tw", tbx.x + tbx.w + (it.border ? 6 : 4), tbx.y + tbx.h / 2, "sq"); } /* drag to set the box width: the words wrap to it */
           if (it.type === "brk") { var zn = norm(it), zs = it.s || 1; o += hnd("zsz", (it.x1 + it.x2) / 2 - zn.dx * 4 * zs + zn.nx * 16 * zs, (it.y1 + it.y2) / 2 - zn.dy * 4 * zs + zn.ny * 16 * zs, "sq"); } /* drag the zigzag's peak to make it bigger or smaller */
           if (it.type === "section") { var sn3 = norm(it), sd3 = it.side === -1 ? -1 : 1, sa3 = 28 * (it.s || 1); o += hnd("zsz", it.x2 + sn3.nx * sd3 * sa3, it.y2 + sn3.ny * sd3 * sa3, "sq"); } /* drag the arrow tip to size the marker */
           if (it.type === "veg") { var vh = vegHandle(it); o += hnd("vr", vh.x, vh.y, "sq"); }
-          if (it.type === "inset" && !it.blank) o += '<line x1="' + r1(it.x + it.w / 2) + '" y1="' + r1(it.y + it.h / 2) + '" x2="' + it.sx + '" y2="' + it.sy + '" class="sk-sel" stroke-width="1"/>' + hnd("isrc", it.sx, it.sy) + hnd("isrs", r1(it.sx + it.w / (2 * (it.k || 2))), r1(it.sy + it.h / (2 * (it.k || 2))), "sq"); /* the corner of the area it enlarges: drag to take in more or less */
+          if (it.type === "inset" && !it.blank) o += '<line x1="' + r1(it.x + it.w / 2) + '" y1="' + r1(it.y + it.h / 2) + '" x2="' + it.sx + '" y2="' + it.sy + '" class="sk-sel" stroke-width="' + zw(1) + '"/>' + hnd("isrc", it.sx, it.sy) + hnd("isrs", r1(it.sx + it.w / (2 * (it.k || 2))), r1(it.sy + it.h / (2 * (it.k || 2))), "sq"); /* the corner of the area it enlarges: drag to take in more or less */
         }
       }
     }
@@ -2131,17 +2133,17 @@
         var xb = null; xl.forEach(function (gi) { var e3 = gContent.querySelector('[data-id="' + gi.id + '"] .v'); if (!e3) return; try { var b3 = e3.getBBox(); if (!xb) xb = { x1: b3.x, y1: b3.y, x2: b3.x + b3.width, y2: b3.y + b3.height }; else { xb.x1 = Math.min(xb.x1, b3.x); xb.y1 = Math.min(xb.y1, b3.y); xb.x2 = Math.max(xb.x2, b3.x + b3.width); xb.y2 = Math.max(xb.y2, b3.y + b3.height); } } catch (er) {} });
         if (xb && xb.x2 - xb.x1 + xb.y2 - xb.y1 > 2) {
           if (one && one.xr) boxGrips = true; xbox = xb; if (!one || one.xr) { o = o.replace(/<(circle|rect) data-h="(?!xs)[^"]*"[^>]*\/>/g, ""); vg = ""; }
-          if (boxGrips) { o += '<rect x="' + r1(xb.x1) + '" y="' + r1(xb.y1) + '" width="' + r1(xb.x2 - xb.x1) + '" height="' + r1(xb.y2 - xb.y1) + '" class="sk-sel" stroke-width="1.5"/>';
+          if (boxGrips) { o += '<rect x="' + r1(xb.x1) + '" y="' + r1(xb.y1) + '" width="' + r1(xb.x2 - xb.x1) + '" height="' + r1(xb.y2 - xb.y1) + '" class="sk-sel" stroke-width="' + zw(1.5) + '"/>';
             [[xb.x1, xb.y1], [xb.x2, xb.y1], [xb.x2, xb.y2], [xb.x1, xb.y2]].forEach(function (q, i) { o += hnd("xs" + i, q[0], q[1], "sq"); }); }
-          var rgx = (xb.x1 + xb.x2) / 2, rgy = xb.y1 - 30 * Math.max(k, 1);
-          o += '<line x1="' + r1(rgx) + '" y1="' + r1(xb.y1) + '" x2="' + r1(rgx) + '" y2="' + r1(rgy) + '" class="sk-sel" stroke-width="1"/>' + hnd("xrot", rgx, rgy);
+          var rgx = (xb.x1 + xb.x2) / 2, rgy = xb.y1 - 30 * k;
+          o += '<line x1="' + r1(rgx) + '" y1="' + r1(xb.y1) + '" x2="' + r1(rgx) + '" y2="' + r1(rgy) + '" class="sk-sel" stroke-width="' + zw(1) + '"/>' + hnd("xrot", rgx, rgy);
         }
       }
     }
-    if (dPick) { var dpi = byId(dPick.id); ((dpi && dpi.hid) || []).forEach(function (id) { var e4 = gContent.querySelector('[data-id="' + id + '"] .v'); if (!e4) return; try { var b4 = e4.getBBox(); o += '<rect x="' + r1(b4.x - 4) + '" y="' + r1(b4.y - 4) + '" width="' + r1(b4.width + 8) + '" height="' + r1(b4.height + 8) + '" fill="rgba(200,85,61,0.08)" stroke="#c8553d" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>'; } catch (er) {} }); }
+    if (dPick) { var dpi = byId(dPick.id); ((dpi && dpi.hid) || []).forEach(function (id) { var e4 = gContent.querySelector('[data-id="' + id + '"] .v'); if (!e4) return; try { var b4 = e4.getBBox(); o += '<rect x="' + r1(b4.x - 4) + '" y="' + r1(b4.y - 4) + '" width="' + r1(b4.width + 8) + '" height="' + r1(b4.height + 8) + '" fill="rgba(200,85,61,0.08)" stroke="#c8553d" stroke-width="' + zw(1.5) + '" stroke-dasharray="' + zw(5) + ' ' + zw(4) + '" vector-effect="non-scaling-stroke"/>'; } catch (er) {} }); }
     o += vg;
     var LB = legBox.map || legBox.frame; /* the legend's width grip, on its free side */
-    if (LB && legSel && tool[mode] === "select" && !doc().lockDraw) o += '<rect x="' + r1(LB.x - 4) + '" y="' + r1(LB.y - 4) + '" width="' + r1(LB.w + 8) + '" height="' + r1(LB.h + 8) + '" class="sk-sel" stroke-width="1.5"/>';
+    if (LB && legSel && tool[mode] === "select" && !doc().lockDraw) o += '<rect x="' + r1(LB.x - 4) + '" y="' + r1(LB.y - 4) + '" width="' + r1(LB.w + 8) + '" height="' + r1(LB.h + 8) + '" class="sk-sel" stroke-width="' + zw(1.5) + '"/>';
     if (LB && legSel && tool[mode] === "select" && !doc().lockDraw && !drag) o += '<g class="sk-legw"><title>Drag to make the legend wider or narrower; the entries wrap to fit. Double-click the legend to edit it.</title>' + hnd("legw", LB.right ? LB.x : LB.x + LB.w, LB.y + LB.h / 2, "sq") + "</g>";
     gUI.innerHTML = o;
   }
@@ -2150,8 +2152,8 @@
     var o = "";
     if (pend && pend.pts.length) {
       var pts = pend.pts.concat(pend.cur ? [[pend.cur.x, pend.cur.y]] : []);
-      o += '<path d="' + (pend.curve ? cmr(pts, false) : "M" + pts.map(function (p) { return p[0] + " " + p[1]; }).join("L")) + '" fill="' + (pend.curve || pend.adim ? "none" : style.c) + '" fill-opacity="0.08" stroke="' + style.c + '" stroke-width="' + r1(1.5 * Math.max(k, 1)) + '" stroke-dasharray="6 4"/>';
-      if (pend.arc && pts.length === 3) { var lp3 = arcThrough(pts[0], pts[2], pts[1]); if (lp3) o = '<path d="M' + lp3.map(function (q) { return q[0] + " " + q[1]; }).join("L") + '" fill="none" stroke="' + style.c + '" stroke-width="' + r1(Math.max(style.w, 1.5) * Math.max(k, 1) * 0.8) + '" stroke-dasharray="6 4"/>' + hnd("first", pts[1][0], pts[1][1]); }
+      o += '<path d="' + (pend.curve ? cmr(pts, false) : "M" + pts.map(function (p) { return p[0] + " " + p[1]; }).join("L")) + '" fill="' + (pend.curve || pend.adim ? "none" : style.c) + '" fill-opacity="0.08" stroke="' + style.c + '" stroke-width="' + r1(1.5 * k) + '" stroke-dasharray="6 4"/>';
+      if (pend.arc && pts.length === 3) { var lp3 = arcThrough(pts[0], pts[2], pts[1]); if (lp3) o = '<path d="M' + lp3.map(function (q) { return q[0] + " " + q[1]; }).join("L") + '" fill="none" stroke="' + style.c + '" stroke-width="' + r1(Math.max(style.w, 1.5) * k * 0.8) + '" stroke-dasharray="6 4"/>' + hnd("first", pts[1][0], pts[1][1]); }
       if (pend.adim && pts.length === 3) o += '<g opacity="0.7">' + adimStr({ pts: [pts[1], pts[0], pts[2]], w: 1.2 }, style.c) + "</g>"; /* live angle while placing the third point */
       o += hnd("first", pend.pts[0][0], pend.pts[0][1]);
     }
@@ -2893,7 +2895,7 @@
       var sp = snapPt(p);
       if (pend) {
         sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e);
-        if (pend.pts.length >= 3 && dist(sp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * Math.max(k, 1)) { finishHatch(); return; }
+        if (pend.pts.length >= 3 && dist(sp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * k) { finishHatch(); return; }
         var last = pend.pts[pend.pts.length - 1]; if (dist(sp, { x: last[0], y: last[1] }) > 2) pend.pts.push([sp.x, sp.y]); renderLive(); return;
       }
       drag = { type: "hatch0", start: sp, raw: { x: p.x, y: p.y } }; return;
@@ -2916,7 +2918,7 @@
       var pp = snapPt(p);
       if (pend && pend.poly) {
         pp = orthoPt(pend.pts[pend.pts.length - 1], pp, e);
-        if (pend.pts.length >= 3 && dist(pp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * Math.max(k, 1)) { finishPoly(true); return; }
+        if (pend.pts.length >= 3 && dist(pp, { x: pend.pts[0][0], y: pend.pts[0][1] }) < 14 * k) { finishPoly(true); return; }
         var lp = pend.pts[pend.pts.length - 1]; if (dist(pp, { x: lp[0], y: lp[1] }) > 2) pend.pts.push([pp.x, pp.y]); renderLive(); return;
       }
       pend = { pts: [[pp.x, pp.y]], cur: pp, poly: true, curve: t === "curve" || t === "contour", cont: t === "contour", pl: t === "line" }; if (t === "line") status("Polyline: click each point, then press Enter or double-click to finish."); renderLive(); return;
@@ -2964,7 +2966,7 @@
   }
   /* Rub out just the bit of a line or pen stroke under the eraser, splitting it in two if need be. */
   function partErase(p) {
-    var R = 8 * Math.max(k, 1), items = doc().items, changed = false, out = [];
+    var R = 8 * k, items = doc().items, changed = false, out = [];
     items.forEach(function (it) {
       if (locked(it) || !/^(stroke|line|member|arrow)$/.test(it.type)) { out.push(it); return; }
       var pts = it.type === "stroke" ? it.pts : [[it.x1, it.y1], [it.x2, it.y2]], dense = [], i;
@@ -3001,10 +3003,10 @@
   }
   window.addEventListener("pointermove", function (e) {
     if (pend && !drag) { var sp = snapPt(world(e)); if (pend.pts && pend.pts.length && !pend.adim && !pend.arc) sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
-    if (trm && trm.down && !drag) { trm.cur = world(e); if (dist(trm.cur, trm.start) > 8 * Math.max(k, 1)) trm.fence = true; if (trm.fence) { renderLive(); status((trmExt(trm.shift) ? "Extend" : "Trim") + " everything this line crosses: let go to do it."); } return; }
+    if (trm && trm.down && !drag) { trm.cur = world(e); if (dist(trm.cur, trm.start) > 8 * k) trm.fence = true; if (trm.fence) { renderLive(); status((trmExt(trm.shift) ? "Extend" : "Trim") + " everything this line crosses: let go to do it."); } return; }
     if (tool[mode] === "trim" && !drag && !pend && e.target.closest && e.target.closest("#sk-svg")) { var th = trmPickAt(e), thp = world(e); trmHov = th ? { id: th.id, p: thp, shift: e.shiftKey } : null; renderLive(); if (th && !trmPick) { var tpl = trmExt(e.shiftKey) ? extendPlan(th, thp) : trimPlan(th, thp); status(tpl.err || (trmExt(e.shiftKey) ? "Click to extend this end to the line it meets." : "Click to cut away the part shown in red.")); } return; }
     if (cal && !cal.b && !drag && tool[mode] === "calib") { cal.cur = calPt(world(e)); renderLive(); status("Measures " + calRead(dist(cal.a, cal.cur), calN(cal.a)) + ". Click the other end."); return; }
-    if (ofs && !drag) { var op = world(e); if (ofs.down && dist(op, ofs.start) > 6 * Math.max(k, 1)) ofs.dragged = true; if (!ofs.down || ofs.dragged) { ofs.cur = op; renderLive(); ofsStatus(); } return; }
+    if (ofs && !drag) { var op = world(e); if (ofs.down && dist(op, ofs.start) > 6 * k) ofs.dragged = true; if (!ofs.down || ofs.dragged) { ofs.cur = op; renderLive(); ofsStatus(); } return; }
     if (!drag) { if (e.target.closest && e.target.closest("#sk-svg") && SNAP_TOOLS[tool[mode]]) snapPt(world(e)); else if (snapHit) { snapHit = null; showSnap(); } return; }
     var p = world(e), it;
     switch (drag.type) {
@@ -3014,15 +3016,15 @@
         drag.el.innerHTML = draw(drag.item); return;
       case "erase": eraseAt(e); return;
       case "seg": segEnd(e); return;
-      case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * Math.max(k, 1) && !drag.fixed) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
-      case "hatch0": if (dist(p, drag.start) > 8 * Math.max(k, 1)) drag.type = "hatchR";
+      case "veg0": var vk0 = drag.temp.kind, vd = /^(treel|shrubl|grassl)$/.test(vk0) ? Math.abs(p.x - drag.start.x) : dist(p, drag.start); if (vd > 8 * k && !drag.fixed) { drag.temp.r = r1(vd); drag.sized = true; } renderLive(); vegStatus(drag.temp); return;
+      case "hatch0": if (dist(p, drag.start) > 8 * k) drag.type = "hatchR";
       /* falls through */
       case "hatchR":
         if (drag.type !== "hatchR") return;
         var c = snapPt(p), s = drag.start; drag.temp = base("hatch", { pts: [[s.x, s.y], [c.x, s.y], [c.x, c.y], [s.x, c.y]], pat: style.pat, outline: true, w: Math.min(style.w, 4), ls: style.ls }); renderLive(); return;
       case "leader": if (dist(p, drag.start) > 10) { drag.temp.bx = r1(p.x); drag.temp.by = r1(p.y); drag.moved = true; } renderLive(); return;
       case "marquee": drag.cur = p; var m0 = drag.start, wq = Math.abs(p.x - m0.x), hq = Math.abs(p.y - m0.y);
-        gLive.innerHTML = '<rect x="' + r1(Math.min(p.x, m0.x)) + '" y="' + r1(Math.min(p.y, m0.y)) + '" width="' + r1(wq) + '" height="' + r1(hq) + '" class="sk-marq" fill="rgba(11,79,108,0.06)" stroke="#0b4f6c" stroke-width="1" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>'; return;
+        gLive.innerHTML = '<rect x="' + r1(Math.min(p.x, m0.x)) + '" y="' + r1(Math.min(p.y, m0.y)) + '" width="' + r1(wq) + '" height="' + r1(hq) + '" class="sk-marq" fill="rgba(11,79,108,0.06)" stroke="#0b4f6c" stroke-width="' + zw(1) + '" stroke-dasharray="' + zw(5) + ' ' + zw(4) + '" vector-effect="non-scaling-stroke"/>'; return;
       case "gmove":
         var gdx = snapDelta(p.x - drag.start.x), gdy = snapDelta(p.y - drag.start.y); drag.orig.forEach(function (o) { replaceItem(shifted(o, gdx, gdy)); }); renderContent(); return;
       case "move":
