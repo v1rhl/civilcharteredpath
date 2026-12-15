@@ -81,16 +81,17 @@
     wl: '<path d="M7 5h10l-5 7z"/><path d="M5 15h14M8 18h8M10.5 21h3"/>',
     xhair: '<path d="M12 3v7M12 14v7M3 12h7M14 12h7"/><circle cx="12" cy="12" r="1"/>',
     trim: '<path d="M14 3v18M3 12h11"/><path d="M16.5 9.5l4 5M20.5 9.5l-4 5"/>',
+    calib: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l1.5 1.5M10 10l2 2M13 7l1.5 1.5"/>',
     offset: '<path d="M3 13L13 3"/><path d="M11 21L21 11" stroke-dasharray="3 2"/><path d="M8.5 8.5l6 6M14.5 14.5v-3.5M14.5 14.5H11"/>'
   };
   var TOOLS = {
     free: [["select", "Select"], ["pen", "Pen"], ["eraser", "Eraser"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["dim", "Dimension"]],
     struct: [["select", "Select"], ["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"], ["dim", "Dimension"], ["hatch", "Hatch"], ["text", "Text"], ["leader", "Leader"], ["eraser", "Eraser"]],
     kit: [["member", "Member"], ["pin", "Pin"], ["roller", "Roller"], ["fixed", "Fixed"], ["pload", "Point load"], ["udl", "UDL"], ["moment", "Moment"]], /* beam and frame diagram kit, a group in All tools */
-    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["xhair", "Crosshair"], ["offset", "Offset"], ["trim", "Trim"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
+    shapes: [["line", "Line"], ["arrow", "Arrow"], ["rect", "Rectangle"], ["circle", "Circle"], ["poly", "Polygon"], ["curve", "Curve"], ["contour", "Contour"], ["clab", "Contour label"], ["section", "Section"], ["north", "North"], ["veg", "Vegetation"], ["fig", "People and vehicles"], ["brk", "Break line"], ["cloud", "Rev cloud"], ["slope", "Slope"], ["wl", "Water level"], ["xhair", "Crosshair"], ["offset", "Offset"], ["trim", "Trim"], ["calib", "Calibrate"], ["image", "Image"], ["inset", "Detail window"], ["window", "New viewport"], ["legend", "Legend"]]
   };
   /* tool groups, in order: the toolbar and All tools both follow them */
-  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["modify", "Modify", ["offset", "trim"], "Modify"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
+  var TGRP = [["base", "", ["select", "eraser"], "Select"], ["modify", "Modify", ["offset", "trim", "calib"], "Modify"], ["lines", "Lines", ["pen", "line", "curve", "contour", "clab", "arrow", "leader", "brk", "section"], "Lines"], ["shapes", "Shapes and fills", ["rect", "circle", "poly", "hatch", "cloud"], "Shapes"],
     ["notes", "Text and dimensions", ["text", "dim"], "Text"], ["objects", "Objects and symbols", ["north", "veg", "fig", "wl", "slope", "xhair", "inset", "window", "legend"], "Objects"], ["kit", "Beam and frame kit", ["member", "pin", "roller", "fixed", "pload", "udl", "moment"], "Beams"]];
   var HINTS = {
     select: "Click to select, drag a box to select several, Shift or Ctrl click to add or remove. Drag to move, drag a corner square to resize, drag the round grip above to rotate (Shift for 15° steps). Delete removes, Ctrl+C / Ctrl+V copy and paste, Ctrl+D duplicates, Ctrl+A selects all, Esc clears.",
@@ -131,6 +132,7 @@
     wl: "Click on the water line to place a water level marker, then type the level below.",
     xhair: "Click to place a crosshair: a + or an × to mark a point. Choose which in its options.",
     trim: "Trim, as in CAD: click the part of a line, polyline, polygon, curve, arc, rectangle or circle to cut it back to where other lines cross it, or drag across several parts. Shift-click (or switch to Extend) to carry a line's end on to the next line it meets. Every line is a cutting edge unless you pick the edges first.",
+    calib: "Calibrate the scale from a measurement: click the two ends of something whose true length you know, such as a dimensioned line on an xref or a wall of known length, and type that length. Then scale the xref to suit, scale the whole drawing to suit, or set the drawing scale from it (the nearest standard scale, with the drawing nudged so the line is exact).",
     offset: "Offset, as in CAD: type a distance (or leave it blank to go through a point), click a line, polyline, polygon, curve, arc, rectangle or circle, then click the side for the copy. Or press on it and drag out to the side. Closed shapes go in or out; corners are mitred. The copy keeps the original's formatting."
   };
 
@@ -1098,6 +1100,72 @@
   }
   function ofsDistHtml(id) { var c = ofs && byId(ofs.id) ? ofsC(byId(ofs.id)) : null; return '<label class="sk-check" title="Type a distance, or leave it blank to offset through the point you click. On the drawing you can also just start typing the number.">Distance <input type="text" ' + id + ' style="width:6em" value="' + esc(style.odist || "") + '" placeholder="through" inputmode="decimal"> ' + ofsUnit(c) + "</label>"; }
   function ofsSetDist(v) { v = parseFloat(v); if (v > 0) style.odist = v; else delete style.odist; Array.prototype.forEach.call(app.querySelectorAll("#skp-odist, [data-odist]"), function (el) { if (document.activeElement !== el) el.value = style.odist || ""; }); renderLive(); ofsStatus(); }
+  /* Calibrate: click the two ends of something whose true length you know (a dimensioned line on an xref, a
+     kerb or a wall of known length), type that length, and the xref, the drawing or the sheet scale is set so
+     the line measures true. Points on an xref aren't pulled to the grid, so they land where you click. */
+  var cal = null; /* { a, b: the second point once picked, cur: the pointer, uid: the xref under the first point } */
+  function calPt(p) { var q = snapPt(p); return snapHit || !(doc().showUnder && underAt(p)) ? q : { x: r1(p.x), y: r1(p.y) }; }
+  function calVp(p) { var r = null; doc().items.forEach(function (o) { if (o.type === "inset" && o.blank && p.x >= o.x && p.x <= o.x + o.w && p.y >= o.y && p.y <= o.y + o.h) r = o; }); return r; }
+  function calN(p) { var vp = calVp(p); return vp ? vp.N : doc().dscale || 0; }
+  function calUnits(m, N) { return N ? m * 4000 / N : m / (doc().scale || 0.2) * GRID; } /* metres to sheet units at 1:N, or by the grid square when not to scale */
+  function calLen(s) { var m = /^\s*([0-9]*\.?[0-9]+)\s*(mm|m|km)?\s*$/i.exec(String(s == null ? "" : s).replace(/,/g, "")); if (!m) return 0; var v = +m[1], u = (m[2] || "m").toLowerCase(); return u === "mm" ? v / 1000 : u === "km" ? v * 1000 : v; }
+  function calRead(U, N) { return N ? fmtM(toM(U, N)) : Math.round(U / 4) + " mm on paper"; }
+  function calXref() { var d = doc(); return cal && cal.uid && d.showUnder && !d.lockUnder ? imgById(cal.uid) : null; }
+  function calDef() { return calXref() ? "xref" : calN(cal.a) ? "draw" : "scale"; }
+  function calHint() { return "Calibrate: click one end of something whose true length you know, such as a dimensioned line on the xref."; }
+  function calLive() {
+    if (!cal) return ""; var a = cal.a, b = cal.b || cal.cur; if (!b) return hnd("first", a.x, a.y);
+    var sw = ' stroke="#d9480f" stroke-width="' + zw(2) + '" vector-effect="non-scaling-stroke"', ang = Math.atan2(b.y - a.y, b.x - a.x), tk = 9 * k, nx = -Math.sin(ang) * tk, ny = Math.cos(ang) * tk;
+    var o = '<line x1="' + r1(a.x) + '" y1="' + r1(a.y) + '" x2="' + r1(b.x) + '" y2="' + r1(b.y) + '"' + sw + ' stroke-dasharray="7 4"/>';
+    [a, b].forEach(function (q) { o += '<line x1="' + r1(q.x - nx) + '" y1="' + r1(q.y - ny) + '" x2="' + r1(q.x + nx) + '" y2="' + r1(q.y + ny) + '"' + sw + "/>"; });
+    var U = dist(a, b); if (U < 2) return o; var deg = ang * 180 / Math.PI; if (deg > 90 || deg < -90) deg += 180;
+    var lab = calRead(U, calN(a)), fs = 12 * k, lw = tw(lab, fs, true), mx = (a.x + b.x) / 2 - nx * 1.4, my = (a.y + b.y) / 2 - ny * 1.4;
+    o += '<g transform="translate(' + r1(mx) + " " + r1(my) + ") rotate(" + r1(deg) + ')"><rect x="' + r1(-lw / 2 - 4) + '" y="' + r1(-fs * 0.85) + '" width="' + r1(lw + 8) + '" height="' + r1(fs * 1.3) + '" rx="3" fill="#fff" fill-opacity="0.9"/>' + txt(0, r1(fs * 0.25), lab, "#d9480f", r1(fs), "middle", ' font-weight="bold"') + "</g>";
+    return o;
+  }
+  function calBar() {
+    var h = '<span class="sk-ofsbar sk-calbar"><span class="sk-lab">Calibrate</span>';
+    if (!cal || !cal.b) return h + '<span class="small">' + (cal ? "Now click the other end." : "Click the two ends of something whose true length you know, then type that length.") + "</span></span>";
+    var U = dist(cal.a, cal.b), N = calN(cal.a), vp = calVp(cal.a), df = calDef(), xr = calXref();
+    var opts = (xr ? [["xref", "Scale the xref to suit"]] : []).concat([["draw", "Scale the drawing" + (doc().under.length && !vp ? " and xref" : "") + " to suit"], ["scale", vp ? "Set the viewport scale" : "Set the drawing scale"]]);
+    return h + '<span class="small">Measures ' + calRead(U, N) + ".</span>" +
+      '<label class="sk-check" title="The real length of the line you picked. Metres, or add mm, such as 2400 mm.">True length <input type="text" id="skp-callen" style="width:6em" inputmode="decimal" placeholder="e.g. 5.0" value="' + esc(cal.len || "") + '"> m</label>' +
+      '<label class="sk-check">Then <select id="skp-calto">' + opts.map(function (q) { return '<option value="' + q[0] + '"' + (q[0] === (cal.to || df) ? " selected" : "") + ">" + q[1] + "</option>"; }).join("") + "</select></label>" +
+      '<button type="button" class="sk-btn" data-cal="go">Apply</button><button type="button" class="sk-btn" data-cal="x">Pick again</button></span>';
+  }
+  /* is an item inside a viewport (by its first point), so at that viewport's scale and not the sheet's */
+  function calRef(o) { return o.pts && o.pts.length ? { x: o.pts[0][0], y: o.pts[0][1] } : "x1" in o ? { x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 } : o.type === "leader" ? { x: o.ax, y: o.ay } : o.type === "image" || o.type === "inset" ? { x: o.x + o.w / 2, y: o.y + o.h / 2 } : { x: o.x, y: o.y }; }
+  function calScaleAll(A, f, vp) {
+    var d = doc(), n = 0, skip = 0, P = function (x, y) { return [r1(A.x + (x - A.x) * f), r1(A.y + (y - A.y) * f)]; };
+    d.items.slice().forEach(function (o) {
+      if (o.type === "inset" && o.blank) return; /* viewports stay where they are, at their own scale */
+      var r = calRef(o), inV = calVp(r); if (vp ? inV !== vp : !!inV) return;
+      if (locked(o)) { skip++; return; }
+      if (o.type === "inset") { var s0 = P(o.sx, o.sy), nd = clone(o); nd.sx = s0[0]; nd.sy = s0[1]; replaceItem(nd); n++; return; } /* a detail window keeps its frame and follows what it shows */
+      replaceItem(scaleItem(o, A.x, A.y, f, f)); n++;
+    });
+    if (!vp) d.under.forEach(function (im) { var c = P(im.x, im.y); im.x = c[0]; im.y = c[1]; im.w = r1(im.w * f); im.h = r1(im.h * f); });
+    return { n: n, skip: skip };
+  }
+  function calApply() {
+    if (!cal || !cal.b) return; var d = doc(), le = $("skp-callen"), te = $("skp-calto"), L = calLen(le ? le.value : cal.len), to = (te && te.value) || calDef();
+    if (!(L > 0)) { status("Type the true length of the line you picked, in metres (or add mm, such as 2400 mm), then Apply."); if (le) le.focus(); return; }
+    var A = cal.a, U = dist(cal.a, cal.b), vp = calVp(A), N = calN(A), f, msg, res, fx = function (v) { return "×" + (Math.round(v * 1000) / 1000); };
+    if (U < 2) { status("The two points are too close together. Pick them again further apart."); return; }
+    begin();
+    if (to === "xref" && calXref()) {
+      var im = calXref(); f = calUnits(L, N) / U; var c = { x: A.x + (im.x - A.x) * f, y: A.y + (im.y - A.y) * f }; im.x = r1(c.x); im.y = r1(c.y); im.w = im.w * f; im.h = im.h * f; underKey = "";
+      msg = "Xref scaled " + fx(f) + " about the first point, so the line is " + fmtM(L) + (N ? " at " + nS(N) : " by the " + (d.scale || 0.2) + " m grid square (set a drawing scale in Page settings to measure from it)") + ". Tick \"Lock xref\" to keep it there.";
+    } else if (to === "draw") {
+      f = calUnits(L, N) / U; res = calScaleAll(A, f, vp);
+      msg = (vp ? "The viewport's contents" : "The drawing" + (d.under.length ? " and xref" : "")) + " scaled " + fx(f) + " about the first point, so the line is " + fmtM(L) + (N ? " at " + nS(N) : "") + "." + (res.skip ? " " + res.skip + " locked item" + (res.skip === 1 ? " was" : "s were") + " left as they were." : "");
+    } else {
+      var Nx = L * 4000 / U, Nn = SCALES.reduce(function (b, s) { return Math.abs(Math.log(s / Nx)) < Math.abs(Math.log(b / Nx)) ? s : b; }, SCALES[0]);
+      if (vp) vp.N = Nn; else d.dscale = Nn; f = Nx / Nn; res = Math.abs(f - 1) > 0.002 ? calScaleAll(A, f, vp) : null;
+      msg = (vp ? "Viewport" : "Drawing") + " set to " + nS(Nn) + (res ? ", the nearest standard scale, and " + (vp ? "its contents" : "the drawing" + (d.under.length ? " and xref" : "")) + " scaled " + fx(f) + " so the line is exactly " + fmtM(L) + "." : ": the line measures " + fmtM(L) + ".") + (res && res.skip ? " " + res.skip + " locked item" + (res.skip === 1 ? " was" : "s were") + " left as they were." : "");
+    }
+    commit(); cal = null; syncControls(); renderLive(); renderProps(); status(msg + " Ctrl+Z undoes it.");
+  }
   /* ---------- Trim and extend (as the CAD commands): click the part of a line or shape to cut away, back to where
      other lines cross it; or extend a line's end out to the next line it meets. Every line and shape on the sheet
      is a cutting edge, unless you pick the edges first. Press and drag across several parts to trim them all. ---------- */
@@ -1700,7 +1768,7 @@
     var open = function (btn) {
       var t = btn.dataset.tool, box = btn.closest("#sk-tools2") || $("sk-tbar"); if (t !== tool[mode]) { setTool(t); btn = box.querySelector('.sk-tool[data-tool="' + t + '"]') || $("sk-tools").querySelector('.sk-tool[data-tool="' + t + '"]') || btn; } updateCtx(); /* the toolbar redraws when the tool changes */
       if (stEl.parentNode !== pop) { home = stEl.parentNode; pop.appendChild(stEl); }
-      stEl.classList.toggle("sk-nostyle", /^(eraser|window|offset|trim)$/.test(t)); /* nothing to colour or weigh: only the tool's own options show */
+      stEl.classList.toggle("sk-nostyle", /^(eraser|window|offset|trim|calib)$/.test(t)); /* nothing to colour or weigh: only the tool's own options show */
       $("sk-toolpop-t").textContent = (btn.textContent || "").trim() + (t === "select" || t === "xform" ? ": selected items" : ""); pop.hidden = false; at = btn;
       var md = $("sk-tpmode"); if (!md) { md = document.createElement("div"); md.className = "sk-tpmode"; md.id = "sk-tpmode"; pop.insertBefore(md, pop.children[1] || null); }
       md.innerHTML = t === "line" ? '<div class="sk-seg sk-seg-sm" role="group" aria-label="Line type"><button type="button" data-lm="single" aria-pressed="' + (style.lmode !== "poly") + '">Single line</button><button type="button" data-lm="poly" aria-pressed="' + (style.lmode === "poly") + '">Polyline</button></div><label class="sk-check"><input type="checkbox" data-ml' + (style.ml ? " checked" : "") + "> Show length</label>"
@@ -2092,6 +2160,7 @@
     if (drag && drag.temp) o += draw(drag.temp);
     if (ofs) o += ofsLive();
     if (tool[mode] === "trim") o += trmLive();
+    if (tool[mode] === "calib") o += calLive();
     gLive.innerHTML = o;
   }
 
@@ -2108,8 +2177,8 @@
   }
   /* Pinned tools sit at the top of the side bar; every tool is under "All tools", where the pin on each
      one adds it to or removes it from the pinned set. The set is remembered per mode. */
-  var PIN_DEF = { free: ["select", "offset", "trim", "pen", "line", "rect", "text", "dim", "leader", "hatch", "eraser", "legend"], struct: ["select", "member", "pin", "roller", "pload", "udl", "dim", "text", "eraser"] };
-  function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } if (!S.pinOfs) { S.pinOfs = 1; for (var k2 in S.pins) if (S.pins[k2] && k2 === "free" && S.pins[k2].indexOf("offset") < 0) S.pins[k2].push("offset"); } if (!S.pinTrim) { S.pinTrim = 1; if (S.pins.free && S.pins.free.indexOf("trim") < 0) S.pins.free.push("trim"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
+  var PIN_DEF = { free: ["select", "offset", "trim", "calib", "pen", "line", "rect", "text", "dim", "leader", "hatch", "eraser", "legend"], struct: ["select", "member", "pin", "roller", "pload", "udl", "dim", "text", "eraser"] };
+  function pinsFor(md) { S.pins = S.pins || {}; if (!S.pinLeg) { S.pinLeg = 1; for (var k in S.pins) if (S.pins[k] && S.pins[k].indexOf("legend") < 0) S.pins[k].push("legend"); } if (!S.pinOfs) { S.pinOfs = 1; for (var k2 in S.pins) if (S.pins[k2] && k2 === "free" && S.pins[k2].indexOf("offset") < 0) S.pins[k2].push("offset"); } if (!S.pinTrim) { S.pinTrim = 1; if (S.pins.free && S.pins.free.indexOf("trim") < 0) S.pins.free.push("trim"); } if (!S.pinCal) { S.pinCal = 1; if (S.pins.free && S.pins.free.indexOf("calib") < 0) S.pins.free.splice(Math.max(S.pins.free.indexOf("trim") + 1, 1), 0, "calib"); } return S.pins[md] || PIN_DEF[md].slice(); } /* the Legend button joins toolbars set up before it existed, once */
   function togglePin(id) { var p = pinsFor(mode), i = p.indexOf(id); if (i > -1) { if (p.length > 1) p.splice(i, 1); } else p.push(id); S.pins[mode] = p; persist(); renderTools(); }
   function renderTools() {
     if (typeof PH !== "undefined" && PH) setTimeout(PH.sync, 0);
@@ -2218,7 +2287,7 @@
     $("sk-undo").disabled = !H().u.length; $("sk-redo").disabled = !H().r.length;
   }
   function setMode(m) { mode = m; S.mode = m; pend = null; sel = null; ofs = null; persist(); renderTools(); renderAll(); renderLive(); renderProps(); }
-  function setTool(t) { if (drag && drag.click) { drag = null; gLive.innerHTML = ""; } if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); if (ofs) { ofs = null; renderLive(); } if (t !== tool[mode]) { trm = trmHov = null; trmPick = false; trmEdges = []; } tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
+  function setTool(t) { if (drag && drag.click) { drag = null; gLive.innerHTML = ""; } if (fmtSrc && t !== "select") endFmt(true); if (mapMode) setMapMode(mapMode); if (!spaceDown) stage.classList.remove("sk-panning"); if (pend && (pend.adim || pend.arc)) { pend = null; renderLive(); } else if (pend && pend.poly && t !== "poly" && t !== "curve" && t !== "line") finishPoly(); else if (pend && !pend.poly && !pend.adim && t !== "hatch") finishHatch(); if (ofs) { ofs = null; renderLive(); } if (cal) { cal = null; renderLive(); } if (t !== tool[mode]) { trm = trmHov = null; trmPick = false; trmEdges = []; } tool[mode] = t; snapHit = null; showSnap(); renderTools(); if (t !== "select" && t !== "xform") sel = null; renderUI(); renderProps(); }
 
   /* Turning the sheet keeps everything on it, shifted so it stays centred on the new sheet. */
   function setOrient(o, paper) {
@@ -2395,6 +2464,7 @@
       return;
     }
     if (!it && !isSet() && tool[mode] === "trim") { p.innerHTML = '<span class="sk-ofsbar"><span class="sk-lab">Trim</span>' + trmBarHtml("data-trm") + "</span>"; return; }
+    if (!it && !isSet() && tool[mode] === "calib") { p.innerHTML = calBar(); return; }
     if (!it && !isSet() && tool[mode] === "offset") { p.innerHTML = '<span class="sk-ofsbar"><span class="sk-lab">Offset</span>' + ofsDistHtml('id="skp-odist"') + '<span class="small">Blank: through the point you click. Then click a line or shape, and the side.</span></span>'; return; }
     if (!it) { p.innerHTML = ""; return; }
     updateCtx();
@@ -2485,6 +2555,10 @@
   var propsEl = $("sk-props");
   app.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-trm]"); if (b) trmCmd(b.dataset.trm); }); /* Trim's options, in the bar or the tool's pop-out */
   propsEl.addEventListener("change", function (e) { if (e.target.id === "skp-odist") ofsSetDist(e.target.value); });
+  propsEl.addEventListener("input", function (e) { if (cal && e.target.id === "skp-callen") cal.len = e.target.value; });
+  propsEl.addEventListener("change", function (e) { if (cal && e.target.id === "skp-calto") cal.to = e.target.value; });
+  propsEl.addEventListener("keydown", function (e) { if (e.target.id !== "skp-callen") return; if (e.key === "Enter") { e.preventDefault(); calApply(); } else if (e.key === "Escape") { e.preventDefault(); cal = null; renderLive(); renderProps(); status(calHint()); } });
+  propsEl.addEventListener("click", function (e) { var b = e.target.closest("[data-cal]"); if (!b) return; if (b.dataset.cal === "go") calApply(); else { cal = null; renderLive(); renderProps(); status(calHint()); } });
   propsEl.addEventListener("keydown", function (e) { if (e.target.id === "skp-odist" && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); if (e.key === "Escape") e.target.value = style.odist || ""; e.target.blur(); ofsSetDist(e.target.value); } });
   new MutationObserver(function () {
     liveEdit("skp-text", function (it, el) { it.text = el.value; });
@@ -2802,6 +2876,13 @@
       if (trmPick) { var te = itemAt(e); if (te && te.type !== "text") { var tix = trmEdges.indexOf(te.id); if (tix > -1) trmEdges.splice(tix, 1); else trmEdges.push(te.id); trmCache = null; trmSync(); status(trmEdges.length + " cutting edge" + (trmEdges.length === 1 ? "" : "s") + " picked. Click more, or press Enter or Done to start trimming."); } return; }
       trm = { start: p, cur: p, down: true, shift: e.shiftKey, it: trmPickAt(e) }; trmHov = null; renderLive(); return;
     }
+    if (t === "calib") { /* two clicks, then the true length in the bar below */
+      var cq = calPt(p);
+      if (!cal || cal.b) { cal = { a: cq, uid: (function () { var u0 = doc().showUnder ? underAt(p) : null; return u0 ? u0.id : null; })() }; renderLive(); renderProps(); status("Now click the other end."); return; }
+      if (dist(cq, cal.a) < 2) return;
+      cal.b = cq; cal.cur = null; if (!cal.uid) { var u1 = doc().showUnder ? underAt(p) : null; if (u1) cal.uid = u1.id; }
+      renderLive(); renderProps(); status("Type the true length of the line and press Enter, or pick what to set."); setTimeout(function () { var ce = $("skp-callen"); if (ce) { ce.focus({ preventScroll: true }); ce.select(); } }, 0); return;
+    }
     if (t === "offset") { /* first the item, then the side: a second click, or press on the item and drag out */
       if (ofs && byId(ofs.id)) { ofsPlace(p); return; }
       var oi = ofsPick(e); if (!oi) { ofs = null; renderLive(); status("Click a line, polyline, polygon, curve, arc, rectangle or circle to offset it."); return; }
@@ -2924,6 +3005,7 @@
     if (pend && !drag) { var sp = snapPt(world(e)); if (pend.pts && pend.pts.length && !pend.adim && !pend.arc) sp = orthoPt(pend.pts[pend.pts.length - 1], sp, e); pend.cur = sp; renderLive(); lenStatus(pend.pts[pend.pts.length - 1], sp); return; }
     if (trm && trm.down && !drag) { trm.cur = world(e); if (dist(trm.cur, trm.start) > 8 * k) trm.fence = true; if (trm.fence) { renderLive(); status((trmExt(trm.shift) ? "Extend" : "Trim") + " everything this line crosses: let go to do it."); } return; }
     if (tool[mode] === "trim" && !drag && !pend && e.target.closest && e.target.closest("#sk-svg")) { var th = trmPickAt(e), thp = world(e); trmHov = th ? { id: th.id, p: thp, shift: e.shiftKey } : null; renderLive(); if (th && !trmPick) { var tpl = trmExt(e.shiftKey) ? extendPlan(th, thp) : trimPlan(th, thp); status(tpl.err || (trmExt(e.shiftKey) ? "Click to extend this end to the line it meets." : "Click to cut away the part shown in red.")); } return; }
+    if (cal && !cal.b && !drag && tool[mode] === "calib") { cal.cur = calPt(world(e)); renderLive(); status("Measures " + calRead(dist(cal.a, cal.cur), calN(cal.a)) + ". Click the other end."); return; }
     if (ofs && !drag) { var op = world(e); if (ofs.down && dist(op, ofs.start) > 6 * k) ofs.dragged = true; if (!ofs.down || ofs.dragged) { ofs.cur = op; renderLive(); ofsStatus(); } return; }
     if (!drag) { if (e.target.closest && e.target.closest("#sk-svg") && SNAP_TOOLS[tool[mode]]) snapPt(world(e)); else if (snapHit) { snapHit = null; showSnap(); } return; }
     var p = world(e), it;
@@ -3056,6 +3138,7 @@
     if (e.key === "Escape" && app.classList.contains("sk-full") && !pend && !sel) { setFull(false); return; }
     if (e.key === "Escape" && drag && drag.click) { drag = null; gLive.innerHTML = ""; status("Cancelled."); return; }
     if (tool[mode] === "trim" && (trmPick || trmEdges.length) && (e.key === "Enter" || e.key === "Escape")) { e.preventDefault(); trmCmd(e.key === "Enter" && trmPick ? "done" : "all"); return; }
+    if (e.key === "Escape" && cal) { cal = null; renderLive(); renderProps(); status(calHint()); return; }
     if (e.key === "Escape" && ofs) { ofs = null; renderLive(); status(ofsHint()); return; }
     if (e.key === "Escape" && mapMode) { setMapMode(mapMode); mapStatus(""); return; }
     if (e.key === "Escape" && fmtSrc) { endFmt(); return; }
