@@ -918,6 +918,8 @@ html.sk-lock .sk-side { position: static; max-height: 100%; height: 100%; }
 html.sk-lock #view-sketch .view-head { display: none; } /* the tool links above already show where you are */
 html.sk-lock #view-sketch .view-head { margin-bottom: 6px; padding-bottom: 0; }
 html.sk-lock #view-sketch { padding-top: 8px; gap: 8px; }
+/* the sketch pad uses the whole width of the window, not the 1600px reading column, so wide and ultrawide screens get drawing room instead of empty margins */
+html.sk-lock #view-sketch.wrap { max-width: none; padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px)); }
 html.sk-lock .sk-side { gap: 6px; padding-bottom: 4px; }
 html.sk-lock .sk-side .sk-tool { padding: 3px 1px; font-size: 0.6rem; gap: 1px; }
 html.sk-lock .sk-side .sk-tool svg { width: 19px; height: 19px; }
