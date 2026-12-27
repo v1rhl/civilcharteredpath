@@ -77,6 +77,7 @@
       T(6, "Design review with client", 0, 1, [5]),
       T(7, "Approvals", 0, 0), T(8, "Section 104 submission", 2, 1, [6], [A]), T(9, "Adopter's technical review", 20, 1, [8]), T(10, "Technical approval", 0, 1, [9])
     ];
+    P.budget = {}; P.budget[ids[0]] = {}; P.budget[ids[0]][A] = 150; P.budget[ids[0]][B] = 110; P.budget[ids[7]] = {}; P.budget[ids[7]][A] = 15; P.budget[ids[7]][B] = 8;
     P.lists = [
       { id: uid(), name: "Design checks", tid: null, items: [
         { id: uid(), text: "Check outfall levels against survey", done: false, owner: A, days: 1, tid: null },
@@ -96,7 +97,7 @@
     return {
       v: 1, cur: P.id, projects: [P],
       team: { region: "ew", workDays: [1, 2, 3, 4, 5], extra: [], yearStart: 1,
-        people: [{ id: A, name: "Alex Morgan", role: "Graduate engineer", colour: COLOURS[0], allowance: 25 }, { id: B, name: "Sam Patel", role: "Senior engineer", colour: COLOURS[1], allowance: 27 }],
+        people: [{ id: A, name: "Alex Morgan", role: "Graduate engineer", colour: COLOURS[0], allowance: 25, rate: 55, hpd: 7.5 }, { id: B, name: "Sam Patel", role: "Senior engineer", colour: COLOURS[1], allowance: 27, rate: 85, hpd: 7.5 }],
         leave: [{ id: uid(), pid: B, from: n2d(lv1), to: n2d(lv1 + 2), type: "annual", half: "", note: "" }, { id: uid(), pid: A, from: n2d(lv2), to: n2d(lv2), type: "training", half: "", note: "CPD day" }] },
       ui: { tab: "programme", zoom: "week" }
     };
@@ -106,7 +107,7 @@
     s.team = s.team || {}; var t = s.team;
     t.people = Array.isArray(t.people) ? t.people : []; t.leave = Array.isArray(t.leave) ? t.leave : []; t.extra = Array.isArray(t.extra) ? t.extra : [];
     t.workDays = Array.isArray(t.workDays) && t.workDays.length ? t.workDays : [1, 2, 3, 4, 5]; t.region = t.region || "ew"; t.yearStart = t.yearStart || 1;
-    s.projects.forEach(function (p) { p.tasks = Array.isArray(p.tasks) ? p.tasks : []; p.lists = Array.isArray(p.lists) ? p.lists : []; p.tasks.forEach(function (k) { k.preds = k.preds || []; k.res = k.res || []; k.lvl = k.lvl || 0; }); });
+    s.projects.forEach(function (p) { p.tasks = Array.isArray(p.tasks) ? p.tasks : []; p.lists = Array.isArray(p.lists) ? p.lists : []; p.budget = p.budget && typeof p.budget === "object" ? p.budget : {}; p.tasks.forEach(function (k) { k.preds = k.preds || []; k.res = k.res || []; k.lvl = k.lvl || 0; }); });
     if (!s.projects.length) s.projects.push(blankProject());
     if (!s.projects.some(function (p) { return p.id === s.cur; })) s.cur = s.projects[0].id;
     s.ui = s.ui || {}; s.ui.tab = s.ui.tab || "programme"; s.ui.zoom = s.ui.zoom || "week";
@@ -387,7 +388,7 @@
   }
 
   /* ---------- app shell ---------- */
-  var TABS = [["programme", "Programme"], ["lists", "Task lists"], ["people", "People"], ["leave", "Leave"]];
+  var TABS = [["programme", "Programme"], ["lists", "Task lists"], ["budget", "Budget hours"], ["people", "People"], ["leave", "Leave"]];
   function flash(msg) { UI.flash = msg; var el = document.getElementById("pg-flash"); if (el) el.textContent = msg; }
   function render() {
     var P = cur(), focus = rememberFocus();
@@ -407,6 +408,7 @@
     if (S.ui.tab === "programme") pane.innerHTML = progHtml(P);
     else if (S.ui.tab === "lists") pane.innerHTML = listsHtml(P);
     else if (S.ui.tab === "people") pane.innerHTML = peopleHtml(P);
+    else if (S.ui.tab === "budget") pane.innerHTML = budgetHtml(P);
     else pane.innerHTML = leaveHtml(P);
     if (S.ui.tab === "programme") afterProg();
     if (S.ui.tab === "leave") afterLeave();
@@ -463,7 +465,7 @@
       '<div class="pg-opts"><label><input type="checkbox" data-a="crit"' + (P.crit ? " checked" : "") + "> Show critical path</label>" +
       '<label title="A task\'s people being on leave pushes the task on, instead of just flagging it"><input type="checkbox" data-a="around"' + (P.aroundLeave ? " checked" : "") + "> Schedule around leave</label>" +
       '<span class="pg-sum small">' + (finish != null ? "Starts <b>" + fd(R.lo) + "</b> &middot; finishes <b>" + fd(finish) + "</b> &middot; " + plural(countW(R.lo, R.hi), "working day") + (P.crit && crit.length ? " &middot; " + plural(crit.length, "critical task") : "") : "No tasks yet") +
-      (clashes.length ? ' &middot; <a href="#" data-a="showclash" class="pg-warn">' + plural(clashes.length, "task") + " clash with leave</a>" : "") + (R.cycle.length ? ' &middot; <span class="pg-warn">Circular links ignored on ' + plural(R.cycle.length, "task") + "</span>" : "") + "</span></div>" +
+      (clashes.length ? ' &middot; <a href="#" data-a="showclash" class="pg-warn">' + plural(clashes.length, "task") + " clash with leave</a>" : "") + (function () { var ob = budgetData(P).over; return ob.length ? ' &middot; <a href="#" data-a="gobudget" class="pg-warn">' + plural(ob.length, "budget") + " over (" + ob.slice(0, 2).map(function (o) { return esc(o.p.name) + " +" + hrs(o.by) + " h"; }).join(", ") + (ob.length > 2 ? "&hellip;" : "") + ")</a>" : ""; })() + (R.cycle.length ? ' &middot; <span class="pg-warn">Circular links ignored on ' + plural(R.cycle.length, "task") + "</span>" : "") + "</span></div>" +
       (UI.showClash && clashes.length ? '<ul class="pg-clashes small">' + clashes.map(function (id) { var t = R.byId[id]; return I[id].clash.map(function (c) { return "<li><b>" + (I[id].i + 1) + ". " + esc(t.name || "Untitled") + "</b>: " + esc(pname(c.pid)) + " is away for " + fmtDays(c.days) + " (" + fd(c.from) + (c.to !== c.from ? " to " + fd(c.to) : "") + ")</li>"; }).join(""); }).join("") + "</ul>" : "");
 
     /* timeline header */
@@ -657,16 +659,18 @@
     var ly0 = leaveYear(todayN()), range = UI.ly ? leaveYear(ly0[1]) : ly0, R = calc(P);
     var html = '<div class="pg-tool"><div class="pg-btns"><button type="button" class="pg-btn pri" data-a="addperson">+ Person</button></div>' +
       '<label class="pg-f pg-inline"><span class="pg-lab">Leave year</span><select data-a="ly"><option value="0">' + fd(ly0[0]) + " to " + fd(ly0[1] - 1) + '</option><option value="1"' + (UI.ly ? " selected" : "") + ">" + fd(ly0[1]) + " to " + fd(leaveYear(ly0[1])[1] - 1) + "</option></select></label></div>" +
-      '<div class="pg-tablewrap"><table class="pg-table pg-ppl-t"><thead><tr><th>Colour</th><th>Name</th><th>Role</th><th title="Annual leave days per leave year">Allowance</th><th>Taken</th><th>Booked</th><th>Left</th><th></th></tr></thead><tbody>' +
+      '<div class="pg-tablewrap"><table class="pg-table pg-ppl-t"><thead><tr><th>Colour</th><th>Name</th><th>Role</th><th title="Cost rate per hour, used for budget costs and swapping hours">Rate &pound;/h</th><th title="Working hours in a day, used to turn task days into hours">Hours/day</th><th title="Annual leave days per leave year">Allowance</th><th>Taken</th><th>Booked</th><th>Left</th><th></th></tr></thead><tbody>' +
       (S.team.people.length ? S.team.people.map(function (p) {
         var u = usedLeave(p.id, range), left = (num(p.allowance, 0) - u[0] - u[1]);
         return "<tr><td><input type=\"color\" data-k=\"pp:" + p.id + ':colour" value="' + esc(p.colour || "#0b4f6c") + '" aria-label="Colour"></td>' +
           '<td><input type="text" data-k="pp:' + p.id + ':name" value="' + esc(p.name) + '" aria-label="Name"></td>' +
           '<td><input type="text" data-k="pp:' + p.id + ':role" value="' + esc(p.role || "") + '" aria-label="Role"></td>' +
+          '<td><input type="text" inputmode="decimal" class="pg-n" data-k="pp:' + p.id + ':rate" value="' + esc(p.rate == null ? "" : p.rate) + '" aria-label="Cost rate per hour" placeholder="0"></td>' +
+          '<td><input type="text" inputmode="decimal" class="pg-n" data-k="pp:' + p.id + ':hpd" value="' + esc(p.hpd == null ? 7.5 : p.hpd) + '" aria-label="Hours per day"></td>' +
           '<td><input type="text" inputmode="decimal" class="pg-n" data-k="pp:' + p.id + ':allowance" value="' + esc(p.allowance == null ? "" : p.allowance) + '" aria-label="Allowance"></td>' +
           '<td class="mono">' + u[0] + '</td><td class="mono">' + u[1] + '</td><td class="mono' + (left < 0 ? " pg-warn" : "") + '">' + (Math.round(left * 10) / 10) + "</td>" +
           '<td><button type="button" class="pg-btn danger" data-a="delperson" data-id="' + p.id + '">' + (UI.confirm === "p:" + p.id ? "Click again" : "Remove") + "</button></td></tr>";
-      }).join("") : '<tr><td colspan="8" class="small">No people yet. Add the team to assign them to tasks and track their leave.</td></tr>') +
+      }).join("") : '<tr><td colspan="10" class="small">No people yet. Add the team to assign them to tasks and track their leave.</td></tr>') +
       "</tbody></table></div>";
 
     /* workload: assigned task days against days available, by week */
@@ -777,6 +781,83 @@
     el.textContent = l.from ? fmtDays(leaveDays(l)) + " of working time" : "";
   }
 
+  /* ---------- budget hours ----------
+     Budgeted hours are kept per person for each stage (a top-level summary task in the programme), or for tasks
+     outside any stage under "other". Planned hours come from the programme: each working day a person is assigned
+     to a task counts as their hours per day. Swapping hours keeps the cost the same: h(to) = h(from) x rate(from) / rate(to). */
+  function hpd(p) { var v = num(p && p.hpd, 7.5); return v > 0 ? v : 7.5; }
+  function rate(p) { return num(p && p.rate, 0); }
+  function money(v) { return "\u00a3" + Math.round(v).toLocaleString("en-GB"); }
+  function hrs(v) { return (Math.round(v * 10) / 10).toLocaleString("en-GB"); }
+  function budgetData(P) {
+    var R = calc(P), I = R.I, stages = [], planned = {}, other = false;
+    P.tasks.forEach(function (t) { if (t.lvl === 0 && I[t.id].sum) stages.push({ id: t.id, name: t.name || "Untitled stage", es: I[t.id].es, ef: I[t.id].ef }); });
+    R.leaves.forEach(function (id) {
+      var t = R.byId[id], a = R.anc(id), st = a.length ? a[a.length - 1] : "other", cal = R.calOf(t), X = I[id];
+      if (st === "other") other = true;
+      (t.res || []).forEach(function (pid) {
+        var d = 0; for (var n = X.es; n < X.ef; n++) if (cal(n)) d++;
+        var m = planned[st] || (planned[st] = {}); m[pid] = (m[pid] || 0) + d * hpd(person(pid));
+      });
+    });
+    if (other || !stages.length || Object.keys(P.budget).indexOf("other") > -1 && Object.keys(P.budget.other || {}).length) stages.push({ id: "other", name: stages.length ? "Not in a stage" : "Whole project" });
+    var over = [];
+    stages.forEach(function (st) { S.team.people.forEach(function (p) { var b = (P.budget[st.id] || {})[p.id], pl = (planned[st.id] || {})[p.id] || 0; if (b != null && pl > b + 0.05) over.push({ st: st, p: p, by: pl - b }); }); });
+    return { stages: stages, planned: planned, over: over };
+  }
+  function budgetHtml(P) {
+    var B = budgetData(P), people = S.team.people, sw = UI.swap || {};
+    if (!people.length) return '<p class="small">Add people on the People tab first, with their cost rates, then give them budgeted hours here.</p>';
+    var noRate = people.filter(function (p) { return !rate(p); });
+    var html = '<p class="small pg-help">Type the hours each person has been given for each stage (the top-level summary tasks in the programme). Underneath, <b>planned</b> is what the programme gives them now: each working day on a task counts as their hours per day (set on the People tab). Red means the programme plans more hours than the budget. Costs use each person\'s rate.</p>';
+    var tot = { b: 0, p: 0, bc: 0, pc: 0 }, colTot = B.stages.map(function () { return { b: 0, p: 0, bc: 0, pc: 0 }; });
+    html += '<div class="pg-tablewrap"><table class="pg-table pg-budget"><thead><tr><th>Person</th><th>Rate</th>' + B.stages.map(function (st) { return "<th>" + esc(st.name) + (st.es != null ? '<span class="small"> ' + fd(st.es) + " to " + fd(st.ef - 1) + "</span>" : "") + "</th>"; }).join("") + '<th>Total budget</th><th>Total planned</th><th>Left</th></tr></thead><tbody>' +
+      people.map(function (p) {
+        var rb = 0, rp = 0;
+        var cells = B.stages.map(function (st, i) {
+          var b = (P.budget[st.id] || {})[p.id], pl = (B.planned[st.id] || {})[p.id] || 0, bn = b == null ? 0 : b;
+          rb += bn; rp += pl; colTot[i].b += bn; colTot[i].p += pl; colTot[i].bc += bn * rate(p); colTot[i].pc += pl * rate(p);
+          var cls = b != null && pl > b + 0.05 ? "over" : b != null && pl > 0 ? "ok" : "";
+          return '<td class="' + cls + '"><input type="text" inputmode="decimal" class="pg-n" data-k="bh:' + st.id + ":" + p.id + '" value="' + (b == null ? "" : b) + '" placeholder="&ndash;" aria-label="' + esc(p.name + ", " + st.name + ", budgeted hours") + '"><span class="pg-pl">planned ' + hrs(pl) + "</span></td>";
+        }).join("");
+        tot.b += rb; tot.p += rp; tot.bc += rb * rate(p); tot.pc += rp * rate(p);
+        var left = rb - rp;
+        return "<tr><th>" + '<i class="pg-av" style="background:' + esc(p.colour) + '">' + esc(initials(p.name)) + "</i> " + esc(p.name || "Unnamed") + (p.role ? '<span class="small"> ' + esc(p.role) + "</span>" : "") + "</th><td class=\"mono\">" + (rate(p) ? money(rate(p)) : '<span class="pg-warn">set rate</span>') + "</td>" + cells +
+          '<td class="mono">' + hrs(rb) + " h" + (rate(p) ? '<span class="pg-pl">' + money(rb * rate(p)) + "</span>" : "") + '</td><td class="mono">' + hrs(rp) + " h" + (rate(p) ? '<span class="pg-pl">' + money(rp * rate(p)) + "</span>" : "") + '</td><td class="mono' + (left < -0.05 ? " pg-warn" : "") + '">' + hrs(left) + " h</td></tr>";
+      }).join("") +
+      '</tbody><tfoot><tr><th>Total</th><td></td>' + colTot.map(function (c) { return '<td class="mono">' + hrs(c.b) + " h budget<span class=\"pg-pl\">" + hrs(c.p) + " h planned</span><span class=\"pg-pl\">" + money(c.bc) + " / " + money(c.pc) + "</span></td>"; }).join("") +
+      '<td class="mono">' + hrs(tot.b) + ' h<span class="pg-pl">' + money(tot.bc) + '</span></td><td class="mono">' + hrs(tot.p) + ' h<span class="pg-pl">' + money(tot.pc) + '</span></td><td class="mono' + (tot.b - tot.p < -0.05 ? " pg-warn" : "") + '">' + hrs(tot.b - tot.p) + ' h<span class="pg-pl">' + money(tot.bc - tot.pc) + "</span></td></tr></tfoot></table></div>" +
+      (noRate.length ? '<p class="small pg-warn">No cost rate yet for ' + noRate.map(function (p) { return esc(p.name || "Unnamed"); }).join(", ") + '. Add it on the People tab to work out costs and swaps.</p>' : "") +
+      '<div class="pg-btns pg-tool"><button type="button" class="pg-btn" data-a="bfill">Set budget to planned hours</button><button type="button" class="pg-btn" data-a="xbudget">Export budget (Excel)</button></div>';
+
+    /* swap */
+    var fromP = person(sw.from) || people[0], toP = person(sw.to) || people[1] || people[0], stId = sw.st && B.stages.some(function (x) { return x.id === sw.st; }) ? sw.st : B.stages[0].id, h = sw.h == null ? 10 : sw.h;
+    var rf = rate(fromP), rt = rate(toP), eq = rf && rt ? h * rf / rt : null, have = (P.budget[stId] || {})[fromP.id] || 0;
+    html += '<form class="panel tool pg-swap" data-a="swapform"><h3>Swap hours</h3><p class="small">Move budgeted hours from one person to another for the same cost. For example, 10 hours of someone at &pound;85/h buys about 15.5 hours of someone at &pound;55/h.</p><div class="pg-lrow">' +
+      '<label class="pg-f"><span class="pg-lab">Stage</span><select id="pgs-st">' + B.stages.map(function (st) { return '<option value="' + st.id + '"' + (st.id === stId ? " selected" : "") + ">" + esc(st.name) + "</option>"; }).join("") + "</select></label>" +
+      '<label class="pg-f"><span class="pg-lab">Take hours from</span><select id="pgs-from">' + people.map(function (p) { return '<option value="' + p.id + '"' + (p.id === fromP.id ? " selected" : "") + ">" + esc(p.name || "Unnamed") + (rate(p) ? " (" + money(rate(p)) + "/h)" : "") + "</option>"; }).join("") + "</select></label>" +
+      '<label class="pg-f"><span class="pg-lab">Hours</span><input type="text" inputmode="decimal" id="pgs-h" class="pg-n" value="' + h + '"></label>' +
+      '<label class="pg-f"><span class="pg-lab">Give them to</span><select id="pgs-to">' + people.map(function (p) { return '<option value="' + p.id + '"' + (p.id === toP.id ? " selected" : "") + ">" + esc(p.name || "Unnamed") + (rate(p) ? " (" + money(rate(p)) + "/h)" : "") + "</option>"; }).join("") + "</select></label>" +
+      '<button type="submit" class="pg-btn pri"' + (eq == null || fromP.id === toP.id ? " disabled" : "") + ">Swap</button></div>" +
+      '<p class="pg-swapres" aria-live="polite">' + (fromP.id === toP.id ? "Pick two different people." : eq == null ? "Both people need a cost rate to work out the swap." :
+        "<b>" + hrs(h) + " h</b> of " + esc(fromP.name) + " at " + money(rf) + "/h = <b>" + money(h * rf) + "</b> = <b>" + hrs(eq) + " h</b> of " + esc(toP.name) + " at " + money(rt) + "/h." + (h > have + 0.05 ? ' <span class="pg-warn">' + esc(fromP.name) + " only has " + hrs(have) + " h budgeted for this stage.</span>" : "")) + "</p></form>";
+    return html;
+  }
+  function readSwap() {
+    var g = function (id) { var e = document.getElementById(id); return e ? e.value : null; };
+    UI.swap = { st: g("pgs-st"), from: g("pgs-from"), to: g("pgs-to"), h: Math.max(0, num(g("pgs-h"), 0)) };
+  }
+  function budgetSheet(P) {
+    var B = budgetData(P), head = ["Person", "Rate (£/h)", "Hours/day"];
+    B.stages.forEach(function (st) { head.push(st.name + " budget (h)", st.name + " planned (h)"); });
+    head.push("Total budget (h)", "Total planned (h)", "Budget cost (£)", "Planned cost (£)");
+    return { name: "Budget hours", rows: [head.map(function (h) { return { v: h, b: true }; })].concat(S.team.people.map(function (p) {
+      var row = [p.name, rate(p), hpd(p)], tb = 0, tp = 0;
+      B.stages.forEach(function (st) { var b = (P.budget[st.id] || {})[p.id] || 0, pl = Math.round(((B.planned[st.id] || {})[p.id] || 0) * 10) / 10; tb += b; tp += pl; row.push(b, pl); });
+      return row.concat([tb, tp, Math.round(tb * rate(p)), Math.round(tp * rate(p))]);
+    })) };
+  }
+
   /* ---------- exports ---------- */
   function slug(s) { return String(s || "programme").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "programme"; }
   function progRows(P) {
@@ -798,8 +879,8 @@
     var prog = [["ID", "Task", "Working days", "Start", "Finish", "Follows", "People", "% complete", "Total float (days)", "Critical", "Notes"].map(function (h) { return { v: h, b: true }; })].concat(progRows(P).map(function (r) {
       return [r.n, r.sum ? { v: r.name, b: true } : r.name, r.dur, { v: xserial(r.s), fmt: D.fmt }, { v: xserial(r.f), fmt: D.fmt }, r.preds, r.people, r.pct, r.float, r.crit ? "Yes" : "", r.note];
     }));
-    var ppl = [["Name", "Role", "Allowance"].map(function (h) { return { v: h, b: true }; })].concat(S.team.people.map(function (p) { return [p.name, p.role || "", num(p.allowance, 0)]; }));
-    window.CPExport.xlsx(slug(P.name) + "-programme.xlsx", [{ name: "Programme", rows: prog, widths: [6, 46, 12, 12, 12, 14, 26, 11, 16, 9, 30] }, { name: "People", rows: ppl, widths: [24, 24, 10] }, leaveSheet()]);
+    var ppl = [["Name", "Role", "Rate (£/h)", "Hours/day", "Allowance"].map(function (h) { return { v: h, b: true }; })].concat(S.team.people.map(function (p) { return [p.name, p.role || "", rate(p), hpd(p), num(p.allowance, 0)]; }));
+    window.CPExport.xlsx(slug(P.name) + "-programme.xlsx", [{ name: "Programme", rows: prog, widths: [6, 46, 12, 12, 12, 14, 26, 11, 16, 9, 30] }, { name: "People", rows: ppl, widths: [24, 24, 10, 10, 10] }, budgetSheet(P), leaveSheet()]);
   }
   function leaveSheet() {
     return { name: "Leave", widths: [24, 16, 12, 12, 10, 12, 30], rows: [["Person", "Type", "From", "To", "Half day", "Working days", "Note"].map(function (h) { return { v: h, b: true }; })].concat(S.team.leave.slice().sort(function (x, y) { return d2n(x.from) - d2n(y.from); }).map(function (l) {
@@ -922,7 +1003,7 @@
       }
       case "goto": S.ui.tab = "programme"; UI.sel = [el.dataset.id]; var gi = idxOf(P, el.dataset.id), par = null; for (var q = gi - 1; q >= 0; q--) if (T[q].lvl < T[gi].lvl) { T[q].collapsed = false; if (T[q].lvl === 0) break; } UI.scroll = null; commit(); break;
       /* people */
-      case "addperson": S.team.people.push({ id: uid(), name: "", role: "", colour: COLOURS[S.team.people.length % COLOURS.length], allowance: 25 }); commit(); var ins = app.querySelectorAll('.pg-table input[data-k$=":name"]'); if (ins.length) ins[ins.length - 1].focus(); break;
+      case "addperson": S.team.people.push({ id: uid(), name: "", role: "", colour: COLOURS[S.team.people.length % COLOURS.length], allowance: 25, rate: "", hpd: 7.5 }); commit(); var ins = app.querySelectorAll('.pg-table input[data-k$=":name"]'); if (ins.length) ins[ins.length - 1].focus(); break;
       case "delperson": {
         var pid = el.dataset.id; if (UI.confirm !== "p:" + pid) { UI.confirm = "p:" + pid; render(); break; }
         UI.confirm = null; S.team.people = S.team.people.filter(function (p) { return p.id !== pid; }); S.team.leave = S.team.leave.filter(function (l) { return l.pid !== pid; });
@@ -948,6 +1029,9 @@
       case "leaveedit": UI.leaveEdit = el.dataset.id; render(); window.scrollTo({ top: root.offsetTop, behavior: "smooth" }); break;
       case "leavecancel": UI.leaveEdit = null; render(); break;
       case "leavedel": S.team.leave = S.team.leave.filter(function (l) { return l.id !== UI.leaveEdit; }); UI.leaveEdit = null; flash("Leave deleted."); commit(); break;
+      case "xbudget": window.CPExport.xlsx(slug(P.name) + "-budget-hours.xlsx", [budgetSheet(P)]); break;
+      case "bfill": { var BD = budgetData(P); BD.stages.forEach(function (st) { var m = BD.planned[st.id] || {}; Object.keys(m).forEach(function (pid) { var bs2 = P.budget[st.id] || (P.budget[st.id] = {}); if (bs2[pid] == null) bs2[pid] = Math.round(m[pid] * 10) / 10; }); }); flash("Empty budget boxes filled with the hours the programme plans now. Boxes you had filled are left alone."); commit(); break; }
+      case "gobudget": e.preventDefault(); S.ui.tab = "budget"; commit(); break;
       case "xleave": window.CPExport.xlsx("leave.xlsx", [leaveSheet()]); break;
     }
   });
@@ -956,6 +1040,13 @@
   function focusName(id) { var el = app.querySelector('[data-k="' + id + ':name"]'); if (el) { el.focus(); el.scrollIntoView({ block: "nearest" }); } }
 
   app.addEventListener("submit", function (e) {
+    if (e.target.matches('[data-a="swapform"]')) {
+      e.preventDefault(); readSwap(); var P = cur(), w = UI.swap, f = person(w.from), t = person(w.to);
+      if (!f || !t || f === t || !rate(f) || !rate(t) || !w.h) return;
+      var bs = P.budget[w.st] || (P.budget[w.st] = {}), eq = Math.round(w.h * rate(f) / rate(t) * 10) / 10;
+      bs[f.id] = Math.max(0, Math.round(((bs[f.id] || 0) - w.h) * 10) / 10); bs[t.id] = Math.round(((bs[t.id] || 0) + eq) * 10) / 10;
+      flash("Swapped " + hrs(w.h) + " h of " + f.name + " for " + hrs(eq) + " h of " + t.name + " (" + money(w.h * rate(f)) + ")."); commit(); return;
+    }
     if (!e.target.matches('[data-a="leaveform"]')) return; e.preventDefault();
     var f = { pid: document.getElementById("pgl-pid").value, from: document.getElementById("pgl-from").value, to: document.getElementById("pgl-to").value, type: document.getElementById("pgl-type").value, half: document.getElementById("pgl-half").value, note: document.getElementById("pgl-note").value.trim() };
     if (!f.from) { flash("Pick a start date."); return; }
@@ -983,12 +1074,14 @@
     if (a === "ystart") { S.team.yearStart = +el.value; commit(); return; }
     if (a === "wd") { var wd = Array.prototype.map.call(app.querySelectorAll('[data-a="wd"]:checked'), function (c) { return +c.value; }); if (!wd.length) { el.checked = true; flash("Keep at least one working day."); return; } S.team.workDays = wd; commit(); return; }
     if (el.closest(".pg-leaveform")) { leaveFormCount(); return; }
+    if (el.closest(".pg-swap")) { swapLive(); return; }
     if (!k) return;
     var p = k.split(":");
     if (p[0] === "new") return;
     if (p[0] === "it") { var it = itemById(P, p[1]); if (!it) return; if (p[2] === "done") it.done = el.checked; else if (p[2] === "days") it.days = Math.max(0, Math.round(num(el.value, 0))); else it[p[2]] = el.value; syncFromItem(P, it); later(); return; }
     if (p[0] === "ls") { var L = listById(P, p[1]); L.name = el.value; if (L.tid && idxOf(P, L.tid) > -1) P.tasks[idxOf(P, L.tid)].name = el.value; later(); return; }
-    if (p[0] === "pp") { var pe = person(p[1]); if (!pe) return; pe[p[2]] = p[2] === "allowance" ? num(el.value, 0) : el.value; later(); return; }
+    if (p[0] === "pp") { var pe = person(p[1]); if (!pe) return; pe[p[2]] = /^(allowance|rate|hpd)$/.test(p[2]) ? (el.value.trim() === "" && p[2] === "rate" ? "" : num(el.value, p[2] === "hpd" ? 7.5 : 0)) : el.value; later(); return; }
+    if (p[0] === "bh") { var bs = P.budget[p[1]] || (P.budget[p[1]] = {}); var bv = el.value.trim(); if (bv === "") delete bs[p[2]]; else bs[p[2]] = Math.max(0, num(bv, 0)); later(); return; }
     if (p[0] === "ni") return;
     var t = P.tasks[idxOf(P, p[0])]; if (!t) return;
     var f = p[1], v = el.value;
@@ -1004,7 +1097,8 @@
   var laterT = 0;
   function later() { save(); clearTimeout(laterT); laterT = setTimeout(function () { keepScroll(); render(); }, 0); }
 
-  app.addEventListener("input", function (e) { if (e.target.closest(".pg-leaveform")) leaveFormCount(); });
+  app.addEventListener("input", function (e) { if (e.target.closest(".pg-leaveform")) leaveFormCount(); if (e.target.closest(".pg-swap")) swapLive(); });
+  function swapLive() { readSwap(); var f = rememberFocus(); var pane = document.getElementById("pg-pane"); var form = app.querySelector(".pg-swap"); if (!form || !pane) return; var tmp = document.createElement("div"); tmp.innerHTML = budgetHtml(cur()); var nf = tmp.querySelector(".pg-swap"); form.querySelector(".pg-swapres").innerHTML = nf.querySelector(".pg-swapres").innerHTML; form.querySelector('[type="submit"]').disabled = nf.querySelector('[type="submit"]').disabled; }
   app.addEventListener("keydown", function (e) {
     var el = e.target, k = el.dataset && el.dataset.k, P = cur();
     if (UI.dialog && e.key === "Escape") { UI.dialog = null; render(); return; }
