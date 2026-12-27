@@ -31,7 +31,8 @@ sub-pages are `SECTIONS` in `js/site.js`. A **Learning** tab is already in the n
 
 ## Look and feel
 Colours and fonts are CSS custom properties at the top of the `<style>` block in `index.html`, built from five base
-colours: Yale Blue `#0B4F6C`, Bright Snow `#FBFBFF`, Grey `#757575`, Jade Green `#20BF55` and Bright Sky `#01BAEF`.
+colours: Vintage Grape `#4C3B4D`, Muted Teal `#89B6A5` and `#82968C`, Frozen Water `#C9EDDC` and Dim Grey `#6A706E`.
+Light mode uses grape for text and buttons on a pale mint page; dark mode uses a deep grape page with teal buttons.
 Fonts are self-hosted in `fonts/` (Palanquin for the UI, PT Sans Caption for small labels); see `fonts/README.md`.
 
 ## Adding a tool
