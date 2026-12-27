@@ -69,6 +69,7 @@
     catchment: '<path d="M3 18c3-6 6-9 9-12 3 3 6 6 9 12z"/><path d="M12 6v12"/><path d="M8 14l4 4 4-4"/>',
     manhole: '<rect x="7" y="3" width="10" height="4"/><path d="M8 7v13h8V7"/><path d="M3 16h5M16 16h5"/>',
     "retaining-wall": '<path d="M7 3v17h10"/><path d="M7 3h3v17"/><path d="M10 9l8-2M10 13l8-1"/>',
+    programme: '<path d="M3 4v16h18"/><path d="M6 7h6M9 11h7M13 15h6"/><path d="M12 7l-3 4"/>',
     "check-generic": '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
     news: '<rect x="3" y="5" width="15" height="15" rx="1.5"/><path d="M18 9h3v9a2 2 0 0 1-2 2"/><path d="M6 9h9M6 13h9M6 17h6"/>'
   };
@@ -554,7 +555,7 @@
   var GUIDES = ALLT.filter(function (t) { return t.section === "guidance"; }); /* e.g. the drawing checklist, listed under Guidance */
   var TOOLS = ALLT.filter(function (t) { return t.section !== "guidance"; });
   /* Tools are listed in groups. A tool can name its own with group: "calc" | "draw"; these are the defaults. */
-  var TGROUPS = [["draw", "Site diary and drawing"], ["calc", "Calculators"]];
+  var TGROUPS = [["draw", "Site diary and drawing"], ["calc", "Calculators"], ["manage", "Project management"]];
   var TGROUP_OF = { "site-diary": "draw", pipeflow: "calc", catchment: "calc", culvert: "calc", "retaining-wall": "calc", sketch: "draw", manhole: "draw" };
   function tgroup(t) { var g = t.group || TGROUP_OF[t.id] || "calc"; return TGROUPS.some(function (x) { return x[0] === g; }) ? g : "calc"; }
   var TBY = TGROUPS.map(function (g) { return { key: g[0], label: g[1], tools: TOOLS.filter(function (t) { return tgroup(t) === g[0]; }) }; }).filter(function (g) { return g.tools.length; });
