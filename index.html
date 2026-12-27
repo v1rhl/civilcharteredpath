@@ -3649,12 +3649,20 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
     #view-programme .pg-month { border-collapse: collapse; font-size: 0.78rem; }
     #view-programme .pg-month th, #view-programme .pg-month td { border: 1px solid var(--line); padding: 0; text-align: center; }
     #view-programme .pg-month thead th { font: 500 0.68rem var(--font-mono); width: 28px; min-width: 28px; padding: 2px 0; line-height: 1.2; }
+    #view-programme .pg-cal { max-height: 70vh; overflow: auto; overscroll-behavior-x: contain; }
+    #view-programme .pg-cal thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+    #view-programme .pg-cal thead tr + tr th { top: 24px; }
+    #view-programme .pg-cal thead th[rowspan] { left: 0; z-index: 4; }
+    #view-programme .pg-month th.pg-mname { text-align: left; font: 700 0.78rem var(--font-body); height: 24px; padding: 0; }
+    #view-programme .pg-month th.pg-mname span { position: sticky; left: 150px; padding: 0 8px; color: var(--ink); display: inline-block; }
+    #view-programme .pg-month .m1 { border-left: 2px solid var(--rule-strong); }
     #view-programme .pg-month thead th span { display: block; color: var(--muted); }
 
-    #view-programme .pg-month tbody th { text-align: left; padding: 3px 10px 3px 6px; white-space: nowrap; font-weight: 600; position: sticky; left: 0; background: var(--surface); z-index: 1; }
+    #view-programme .pg-month tbody th { text-align: left; padding: 3px 10px 3px 6px; white-space: nowrap; font-weight: 600; position: sticky; left: 0; background: var(--surface); z-index: 1; min-width: 140px; }
     #view-programme .pg-month td button { width: 100%; height: 30px; border: 0; background: none; cursor: pointer; font: 700 0.8rem var(--font-body); color: #fff; padding: 0; }
     #view-programme .pg-month td button:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
     #view-programme .pg-month .off, #view-programme .pg-month thead th.off { background: var(--pg-off); }
+    #view-programme .pg-cal thead th.off { background: linear-gradient(var(--pg-off), var(--pg-off)), var(--surface); }
     #view-programme .pg-month thead th.now { background: var(--accent); color: var(--accent-ink); }
     #view-programme .pg-month thead th.now span { color: var(--accent-ink); }
     #view-programme .pg-month td.busy, #view-programme .pg-busy-k { background-image: linear-gradient(var(--pg-busy-s), var(--pg-busy-s)); background-size: 100% 5px; background-repeat: no-repeat; background-position: bottom; }
@@ -3667,6 +3675,18 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
     #view-programme .pg-clash-k { background: var(--flag); color: #fff; }
     #view-programme .pg-month td[class*="lv-"].busy button { color: #fff; text-shadow: 0 0 2px #000; }
     #view-programme .pg-past { margin-top: 10px; }
+    #view-programme .pg-budget td { vertical-align: top; }
+    #view-programme .pg-budget thead th { white-space: normal; min-width: 96px; }
+    #view-programme .pg-budget thead th .small { display: block; text-transform: none; letter-spacing: 0; }
+    #view-programme .pg-budget input.pg-n { width: 76px; }
+    #view-programme .pg-budget .pg-pl { display: block; font-size: 0.74rem; color: var(--muted); }
+    #view-programme .pg-budget td.over { background: var(--review-soft); }
+    #view-programme .pg-budget td.over .pg-pl { color: var(--review); font-weight: 700; }
+    #view-programme .pg-budget td.ok .pg-pl { color: var(--accent-2); }
+    #view-programme .pg-budget tfoot td, #view-programme .pg-budget tfoot th { border-top: 2px solid var(--rule); font-weight: 600; vertical-align: top; }
+    #view-programme .pg-swap { margin-top: 16px; }
+    #view-programme .pg-swapres { margin: 4px 0 0; }
+    #view-programme #pgs-h { width: 90px; }
     @media (max-width: 720px) {
       #view-programme .pg-projbar .pg-f { flex: 1 1 140px; }
       #view-programme .pg-items li { grid-template-columns: 22px minmax(0,1fr) 26px; }
@@ -3724,7 +3744,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/news-archive.js?v=20261122b"></script>
 <script src="js/pages.js?v=20261122b"></script>
 <script src="js/tools/sketch-templates.js?v=20261206d"></script>
-<script src="js/tools/sketch.js?v=20261215a"></script>
+<script src="js/tools/sketch.js?v=20261227a"></script>
 <script src="js/tools/drawing-check.js?v=20261206d"></script>
 <script src="js/tools/hydraulics.js?v=20261127a"></script>
 <script src="js/tools/pipeflow.js?v=20261127a"></script>
@@ -3736,7 +3756,7 @@ html:not(.sk-mob) #sk-tbar.sk-tbar-side > .sk-side > details.sk-sec[data-sec="al
 <script src="js/tools/culvert-calc.js?v=20261127a"></script>
 <script src="js/tools/culvert.js?v=20261127a"></script>
 <script src="js/tools/site-diary.js?v=20261127a"></script>
-<script src="js/tools/programme.js?v=20261227a"></script>
+<script src="js/tools/programme.js?v=20261227c"></script>
 <script src="js/learn.js?v=20261127m"></script>
 <script src="js/site.js?v=20261227a"></script>
 <script src="js/art.js?v=20261127m"></script>
