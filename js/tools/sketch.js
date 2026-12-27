@@ -174,6 +174,8 @@
   var style = { c: COLORS[0][0], w: 2, ls: "solid", pat: "diag", fs: 14, veg: "tree", op: 1 };
   var sel = null; /* {k:"item"|"img", id} */
   var drag = null, pend = null, before = null, k = 1, legBox = {}, legSel = false;
+  /* Grip size: a little smaller with a mouse; full size on touch screens, where they're for fingers. */
+  var GS = window.matchMedia && window.matchMedia("(pointer: coarse)").matches ? 1 : 0.8;
   var hist = {}; function H() { var id = S.cur; return hist[id] || (hist[id] = { u: [], r: [] }); }
 
   function byId(id) { var a = doc().items; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
@@ -1571,7 +1573,7 @@
     side.insertBefore(sec("sheet", "Page settings", false, [sheet]), side.querySelector('[data-sec="layers"]'));
     var more = mk("button", "sk-btn sk-more", "More"); more.type = "button"; more.id = "sk-more"; more.setAttribute("aria-expanded", "false"); more.title = "All tools, style, view, page and layers"; toolrow.appendChild(more); /* phones: opens the side bar as a drawer */
     var main = mk("div", "sk-main"); main.id = "sk-main";
-    top.insertAdjacentHTML("beforeend", '<button type="button" class="sk-btn" id="sk-fit" title="See the whole sheet (0)" disabled>Fit sheet</button><button type="button" class="sk-btn" id="sk-full" title="Full screen (F)" aria-pressed="false">Full screen</button><button type="button" class="sk-btn" id="sk-help" title="Help: how to use each tool, or take the tour">Help</button>');
+    top.insertAdjacentHTML("beforeend", '<button type="button" class="sk-btn" id="sk-fit" title="See the whole sheet (0, or double-click the mouse wheel)" disabled>Fit sheet</button><button type="button" class="sk-btn" id="sk-full" title="Full screen (F)" aria-pressed="false">Full screen</button><button type="button" class="sk-btn" id="sk-help" title="Help: how to use each tool, or take the tour">Help</button>');
     top.querySelector(".sk-actions").appendChild($("sk-fit")); top.querySelector(".sk-actions").appendChild($("sk-full")); top.querySelector(".sk-actions").appendChild($("sk-help"));
     var hint = mk("p", "small sk-hint"); hint.id = "sk-hint";
     var row1 = mk("div", "sk-row1"); row1.appendChild($("sk-tabs")); row1.appendChild(top); /* sheet tabs and the undo/export bar share one row */
@@ -1937,7 +1939,7 @@
   /* Zoom and pan move the sheet itself about the grey desk, like sliding a sheet of paper: the wheel (or a
      trackpad pinch) zooms about the pointer; drag with the middle button, or hold Space and drag, to slide it;
      press 0 or use Fit sheet to put it back. zv is {s, tx, ty}: a scale and a shift in screen pixels. */
-  var zv = null, zvSheet = null, spaceDown = false;
+  var zv = null, zvSheet = null, spaceDown = false, lastMid = null;
   /* Outlines and grips use non-scaling strokes, which still grow with the CSS zoom: zw() gives a width in screen px at any zoom. */
   function zw(n) { return Math.round(n / (zv ? zv.s : 1) * 1000) / 1000; }
   function vbStr() { var G = geo(); if (zv && zvSheet !== doc()) { zv = null; svg.style.transform = ""; } return "0 0 " + G.W + " " + G.H; }
@@ -1956,7 +1958,7 @@
   function zoomAt(c, f) {
     var v = zv || { s: 1, tx: 0, ty: 0 }, o = svgHome(), ns = Math.min(40, Math.max(0.3, v.s / f)), q = ns / v.s;
     zv = clampView({ s: ns, tx: c.x - o.x - (c.x - o.x - v.tx) * q, ty: c.y - o.y - (c.y - o.y - v.ty) * q }); zvSheet = doc();
-    applyView(); status(zv ? "Zoom " + Math.round(zv.s * 100) + "%. Drag with the middle button, or hold Space and drag, to slide the sheet; press 0 to fit it." : "");
+    applyView(); status(zv ? "Zoom " + Math.round(zv.s * 100) + "%. Drag with the middle button, or hold Space and drag, to slide the sheet; press 0 or double-click the wheel to fit it." : "");
   }
   function panBy(dx, dy, v0) { v0 = v0 || zv || { s: 1, tx: 0, ty: 0 }; zv = clampView({ s: v0.s, tx: v0.tx + dx, ty: v0.ty + dy }); zvSheet = doc(); applyView(); }
   function fitView() { zv = null; applyView(); status(""); }
@@ -1999,7 +2001,7 @@
     return '<g data-h="glk" class="sk-gmv sk-glk' + (on ? " on" : "") + '"><title>' + (on ? "Locked. Click to unlock" : "Lock it so it can't be picked or moved by accident") + '</title><circle cx="' + r1(gx) + '" cy="' + r1(gy) + '" r="' + r1(gr) + '"/><g transform="' + tf + '"><rect class="ar" x="6" y="11" width="12" height="9" rx="1.6"/><path class="ar" d="' + (on ? "M8.5 11V8a3.5 3.5 0 0 1 7 0v3" : "M8.5 11V8a3.5 3.5 0 0 1 6.6-1.6") + '"/></g></g>';
   }
   function hnd(name, x, y, shape) {
-    var r = 7 * k;
+    var r = 7 * GS * k;
     return shape === "sq" ? '<rect data-h="' + name + '" x="' + r1(x - r) + '" y="' + r1(y - r) + '" width="' + r1(2 * r) + '" height="' + r1(2 * r) + '" class="sk-h"/>' : '<circle data-h="' + name + '" cx="' + r1(x) + '" cy="' + r1(y) + '" r="' + r1(r) + '" class="sk-h"/>';
   }
   /* Drawing checklist warnings: small orange markers, numbered like the checks in Guidance > Drawing
@@ -2095,22 +2097,22 @@
       gl.forEach(function (gi) { var e2 = gContent.querySelector('[data-id="' + gi.id + '"] .v'); if (!e2) return; try { var b2 = e2.getBBox(); if (!b2.width && !b2.height) return; if (!bx) bx = { x1: b2.x, y1: b2.y, x2: b2.x + b2.width, y2: b2.y + b2.height }; else { bx.x1 = Math.min(bx.x1, b2.x); bx.y1 = Math.min(bx.y1, b2.y); bx.x2 = Math.max(bx.x2, b2.x + b2.width); bx.y2 = Math.max(bx.y2, b2.y + b2.height); } } catch (er) {} });
       if (bx) { var pg = 8 * k; o += '<rect x="' + r1(bx.x1 - pg) + '" y="' + r1(bx.y1 - pg) + '" width="' + r1(bx.x2 - bx.x1 + 2 * pg) + '" height="' + r1(bx.y2 - bx.y1 + 2 * pg) + '" class="sk-sel' + (sel.k === "group" ? " grp" : "") + (anyLock ? " lk" : "") + '" stroke-width="' + sw + '"/>';
         if (!anyLock) { /* a grip in the middle to drag the whole selection */
-          o += moveGrip((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, 13 * k, "Drag to move the selection");
+          o += moveGrip((bx.x1 + bx.x2) / 2, (bx.y1 + bx.y2) / 2, 13 * GS * k, "Drag to move the selection");
         }
-        if (!doc().lockDraw) { var lgr = 10 * k, lgo = pg + lgr + 3 * k; o += lockGrip(bx.x2 + lgo, bx.y1 - lgo, lgr, gl.some(function (x) { return x.lock; })); }
+        if (!doc().lockDraw) { var lgr = 10 * GS * k, lgo = pg + lgr + 3 * k; o += lockGrip(bx.x2 + lgo, bx.y1 - lgo, lgr, gl.some(function (x) { return x.lock; })); }
       }
     } else if (sel) {
       var it = byId(sel.id), el = gContent.querySelector('[data-id="' + sel.id + '"] .v');
       if (it && el) {
         var bb; try { bb = el.getBBox(); } catch (e) { bb = null; }
         if (bb) { var p = 6 * k; o += '<rect x="' + r1(bb.x - p) + '" y="' + r1(bb.y - p) + '" width="' + r1(bb.width + 2 * p) + '" height="' + r1(bb.height + 2 * p) + '" class="sk-sel' + (locked(it) ? " lk" : "") + '" stroke-width="' + sw + '"/>'; }
-        if (bb && !doc().lockDraw) { var lgr1 = 10 * k, lgo1 = p + lgr1 + 3 * k; o += lockGrip(bb.x + bb.width + lgo1, bb.y - lgo1, lgr1, !!it.lock); }
+        if (bb && !doc().lockDraw) { var lgr1 = 10 * GS * k, lgo1 = p + lgr1 + 3 * k; o += lockGrip(bb.x + bb.width + lgo1, bb.y - lgo1, lgr1, !!it.lock); }
         if (!locked(it)) {
-          if (bb) { var mgr = 10 * k, mgo = p + mgr + 3 * k; o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
+          if (bb) { var mgr = 10 * GS * k, mgo = p + mgr + 3 * k; o += moveGrip(bb.x - mgo, bb.y - mgo, mgr, "Drag to move. Arrow keys nudge it."); } /* a move grip off the top-left corner, clear of the item's own grips */
           if (isSeg(it)) { o += hnd("p1", it.x1, it.y1) + hnd("p2", it.x2, it.y2); if (it.type === "dim") { var n = norm(it), off = it.o == null ? 30 : it.o; o += hnd("off", (it.x1 + it.x2) / 2 + n.nx * off, (it.y1 + it.y2) / 2 + n.ny * off, "sq"); } }
           if (it.type === "poly" && it.arc && it.pts.length >= 3) [0, (it.pts.length - 1) / 2 | 0, it.pts.length - 1].forEach(function (i) { o += hnd("v" + i, it.pts[i][0], it.pts[i][1]); }); /* an arc: its two ends and its middle */
           else if ((it.type === "hatch" && !it.seed) || it.type === "poly") { /* every corner has a grip (click one, then Delete, or right-click it, to remove it); the small grips halfway along each side add a corner when dragged */
-            var vOn = vSel && vSel.id === it.id ? vSel.i : -1, np = it.pts.length, nseg = it.type === "poly" && it.open ? np - 1 : np, rm = 4.5 * k;
+            var vOn = vSel && vSel.id === it.id ? vSel.i : -1, np = it.pts.length, nseg = it.type === "poly" && it.open ? np - 1 : np, rm = 4.5 * GS * k;
             if (!it.arc && !it.curve) for (var si = 0; si < nseg; si++) { var qa0 = it.pts[si], qb0 = it.pts[(si + 1) % np]; vg += '<circle data-h="m' + si + '" cx="' + r1((qa0[0] + qb0[0]) / 2) + '" cy="' + r1((qa0[1] + qb0[1]) / 2) + '" r="' + r1(rm) + '" class="sk-h sk-hmid"><title>Drag to add a corner here</title></circle>'; }
             it.pts.forEach(function (q, i) { vg += hnd("v" + i, q[0], q[1]).replace('class="sk-h"', 'class="sk-h' + (i === vOn ? " sk-hon" : "") + '"'); });
           }
@@ -2812,6 +2814,10 @@
     var nowD = Date.now(), gD = e.target.closest && e.target.closest("[data-id]"), dblD = e.button === 0 && tool[mode] === "select" && gD && lastDown.id === gD.dataset.id && nowD - lastDown.at < 450 && Math.hypot(e.clientX - lastDown.x, e.clientY - lastDown.y) < 6;
     lastDown = dblD ? {} : { id: gD && gD.dataset.id, at: nowD, x: e.clientX, y: e.clientY };
     if (dblD) { var itD = byId(gD.dataset.id); if (itD && !locked(itD)) { e.preventDefault(); if (drag) { drag = null; } if (itD.type === "text" || itD.type === "leader") { selectItem(itD); focusText(); } else { setSel([itD]); var ev = { target: gD, clientX: e.clientX, clientY: e.clientY, preventDefault: function () {} }; setTimeout(function () { ctxMenu(ev); }, 0); } return; } }
+    if (e.button === 1) { /* double-click the middle button (the wheel) to fit the sheet, as zoom extents does in CAD; browsers don't send dblclick for it */
+      var mt = Date.now(), lm = lastMid; lastMid = { t: mt, x: e.clientX, y: e.clientY };
+      if (lm && mt - lm.t < 450 && Math.abs(e.clientX - lm.x) < 8 && Math.abs(e.clientY - lm.y) < 8) { e.preventDefault(); lastMid = null; drag = null; fitView(); status("Fitted the sheet."); return; }
+    }
     if (e.button === 1 || (e.button === 0 && spaceDown)) { e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch (er) {} drag = { type: "zpan", cx: e.clientX, cy: e.clientY, v: zv ? { s: zv.s, tx: zv.tx, ty: zv.ty } : null }; stage.classList.add("sk-panning"); return; }
     if (e.button !== 0) return;
     measureK();
@@ -5188,7 +5194,6 @@
     var dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY; zoomAt({ x: e.clientX, y: e.clientY }, Math.exp(Math.max(-1, Math.min(1, dy * (e.ctrlKey ? 0.01 : 0.0015)))));
   }, { passive: false });
   svg.addEventListener("auxclick", function (e) { if (e.button === 1) e.preventDefault(); });
-  svg.addEventListener("dblclick", function (e) { if (e.button === 1) fitView(); });
   document.addEventListener("keyup", function (e) { if (e.key === " " && spaceDown) { spaceDown = false; stage.classList.remove("sk-panning"); } });
   window.addEventListener("blur", function () { if (spaceDown) { spaceDown = false; stage.classList.remove("sk-panning"); } }); /* space let go in another window: don't leave the grab hand stuck on */
   $("sk-fit").addEventListener("click", fitView);
