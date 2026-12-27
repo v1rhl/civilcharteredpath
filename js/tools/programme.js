@@ -63,7 +63,7 @@
   /* ---------- state ---------- */
   var KEY = "cp-programme";
   var LEAVE_TYPES = [["annual", "Annual leave"], ["sick", "Sick"], ["training", "Training"], ["other", "Other / away"]];
-  var COLOURS = ["#0b4f6c", "#137a37", "#a0522d", "#6a4c93", "#c0304f", "#0a7096", "#8c6100", "#4a6b3a"];
+  var COLOURS = ["#4c3b4d", "#3d7563", "#a0522d", "#6a4c93", "#c0304f", "#6a706e", "#8c6100", "#4a6b3a"];
   var S;
   function blankProject(name, start) { return { id: uid(), name: name || "Untitled project", start: start || n2d(mondayOf(todayN()) + 7), aroundLeave: false, crit: true, tasks: [], lists: [] }; }
   function seed() {
@@ -662,7 +662,7 @@
       '<div class="pg-tablewrap"><table class="pg-table pg-ppl-t"><thead><tr><th>Colour</th><th>Name</th><th>Role</th><th title="Cost rate per hour, used for budget costs and swapping hours">Rate &pound;/h</th><th title="Working hours in a day, used to turn task days into hours">Hours/day</th><th title="Annual leave days per leave year">Allowance</th><th>Taken</th><th>Booked</th><th>Left</th><th></th></tr></thead><tbody>' +
       (S.team.people.length ? S.team.people.map(function (p) {
         var u = usedLeave(p.id, range), left = (num(p.allowance, 0) - u[0] - u[1]);
-        return "<tr><td><input type=\"color\" data-k=\"pp:" + p.id + ':colour" value="' + esc(p.colour || "#0b4f6c") + '" aria-label="Colour"></td>' +
+        return "<tr><td><input type=\"color\" data-k=\"pp:" + p.id + ':colour" value="' + esc(p.colour || "#4c3b4d") + '" aria-label="Colour"></td>' +
           '<td><input type="text" data-k="pp:' + p.id + ':name" value="' + esc(p.name) + '" aria-label="Name"></td>' +
           '<td><input type="text" data-k="pp:' + p.id + ':role" value="' + esc(p.role || "") + '" aria-label="Role"></td>' +
           '<td><input type="text" inputmode="decimal" class="pg-n" data-k="pp:' + p.id + ':rate" value="' + esc(p.rate == null ? "" : p.rate) + '" aria-label="Cost rate per hour" placeholder="0"></td>' +
@@ -898,11 +898,11 @@
     var weekStep = dw * 7 < 26 ? (dw * 14 < 26 ? 4 : 2) : 1, wk = 0;
     for (n = t0; n < t1; n++) {
       var a = ymd(n); x = lwid + (n - t0) * dw;
-      if (a[2] === 1 || n === t0) s.push('<text x="' + (x + 2) + '" y="13" font-weight="bold" fill="#0a3446">' + MON[a[1] - 1] + " " + a[0] + "</text>");
+      if (a[2] === 1 || n === t0) s.push('<text x="' + (x + 2) + '" y="13" font-weight="bold" fill="#3a2c3b">' + MON[a[1] - 1] + " " + a[0] + "</text>");
       if (dow(n) === 1) { s.push('<line x1="' + x + '" x2="' + x + '" y1="' + (hh - 14) + '" y2="' + (hh + rows.length * rh) + '" stroke="#d6dfe4" stroke-width="0.5"/>'); if (wk++ % weekStep === 0) s.push('<text x="' + (x + 2) + '" y="' + (hh - 4) + '" fill="#555">' + a[2] + "</text>"); }
     }
-    cols.forEach(function (c) { s.push('<text x="' + (c[0] + 3) + '" y="' + (hh - 4) + '" font-weight="bold" fill="#0a3446">' + c[2] + "</text>"); });
-    s.push('<line x1="0" x2="' + W2 + '" y1="' + hh + '" y2="' + hh + '" stroke="#0b4f6c"/>');
+    cols.forEach(function (c) { s.push('<text x="' + (c[0] + 3) + '" y="' + (hh - 4) + '" font-weight="bold" fill="#3a2c3b">' + c[2] + "</text>"); });
+    s.push('<line x1="0" x2="' + W2 + '" y1="' + hh + '" y2="' + hh + '" stroke="#4c3b4d"/>');
     var rowIdx = {};
     P.tasks.forEach(function (t, i) { rowIdx[t.id] = i; });
     rows.forEach(function (r, i) {
@@ -911,15 +911,15 @@
       s.push('<line x1="0" x2="' + W2 + '" y1="' + (y + rh) + '" y2="' + (y + rh) + '" stroke="#e3e9ec" stroke-width="0.5"/>');
       var nm = (t.name || "").length > 44 - t.lvl * 2 ? t.name.slice(0, 42 - t.lvl * 2) + "…" : t.name;
       s.push('<text x="3" y="' + ty + '" fill="#555">' + r.n + "</text>");
-      s.push('<text x="' + (29 + t.lvl * 9) + '" y="' + ty + '" font-weight="' + bw + '" fill="#0a3446">' + esc(nm) + "</text>");
+      s.push('<text x="' + (29 + t.lvl * 9) + '" y="' + ty + '" font-weight="' + bw + '" fill="#3a2c3b">' + esc(nm) + "</text>");
       s.push('<text x="279" y="' + ty + '">' + r.dur + "</text><text x=\"313\" y=\"" + ty + '">' + fd(r.s) + '</text><text x="375" y="' + ty + '">' + fd(r.f) + "</text>");
       s.push('<text x="437" y="' + ty + '" fill="#555">' + esc(r.people.length > 22 ? r.people.slice(0, 21) + "…" : r.people) + "</text>");
       var R2 = I[t.id], bx = lwid + (R2.es - t0) * dw, bwid = Math.max(1, (R2.ef - R2.es) * dw);
-      if (r.sum && bwid < 10) s.push('<rect x="' + bx + '" y="' + (y + 5) + '" width="' + Math.max(3, bwid) + '" height="8" fill="#0a3446"/>');
-      else if (r.sum) s.push('<path d="M' + bx + " " + (y + 5) + "h" + bwid + "v8l-3 -3h" + (6 - bwid) + "l-3 3z\" fill=\"#0a3446\"/>");
-      else if (r.ms) s.push('<path d="M' + bx + " " + (y + 3) + "l6 6 -6 6 -6 -6z\" fill=\"" + (P.crit && r.crit ? "#c0304f" : "#0a3446") + '"/><text x="' + (bx + 9) + '" y="' + ty + '" fill="#555">' + fd(r.s) + "</text>");
+      if (r.sum && bwid < 10) s.push('<rect x="' + bx + '" y="' + (y + 5) + '" width="' + Math.max(3, bwid) + '" height="8" fill="#3a2c3b"/>');
+      else if (r.sum) s.push('<path d="M' + bx + " " + (y + 5) + "h" + bwid + "v8l-3 -3h" + (6 - bwid) + "l-3 3z\" fill=\"#3a2c3b\"/>");
+      else if (r.ms) s.push('<path d="M' + bx + " " + (y + 3) + "l6 6 -6 6 -6 -6z\" fill=\"" + (P.crit && r.crit ? "#c0304f" : "#3a2c3b") + '"/><text x="' + (bx + 9) + '" y="' + ty + '" fill="#555">' + fd(r.s) + "</text>");
       else {
-        var col = P.crit && r.crit ? "#c0304f" : "#0b4f6c";
+        var col = P.crit && r.crit ? "#c0304f" : "#4c3b4d";
         s.push('<rect x="' + bx + '" y="' + (y + 4) + '" width="' + bwid + '" height="' + (rh - 8) + '" rx="1.5" fill="' + col + '" fill-opacity="0.35" stroke="' + col + '" stroke-width="0.8"/>');
         if (r.pct) s.push('<rect x="' + bx + '" y="' + (y + 4) + '" width="' + (bwid * r.pct / 100) + '" height="' + (rh - 8) + '" rx="1.5" fill="' + col + '"/>');
       }
@@ -932,7 +932,7 @@
         s.push('<path d="M' + x1 + " " + y1 + "H" + (l.t === "SS" ? Math.min(x1, x2) - 4 : Math.max(x1 + 3, l.t === "FF" ? x2 + 4 : x1 + 3)) + "V" + y2 + "H" + x2 + '" fill="none" stroke="#555" stroke-width="0.6"/>');
       });
     });
-    var tn = todayN(); if (tn >= t0 && tn < t1) s.push('<line x1="' + (lwid + (tn - t0) * dw) + '" x2="' + (lwid + (tn - t0) * dw) + '" y1="' + (hh - 14) + '" y2="' + (hh + rows.length * rh) + '" stroke="#137a37" stroke-dasharray="3 2"/>');
+    var tn = todayN(); if (tn >= t0 && tn < t1) s.push('<line x1="' + (lwid + (tn - t0) * dw) + '" x2="' + (lwid + (tn - t0) * dw) + '" y1="' + (hh - 14) + '" y2="' + (hh + rows.length * rh) + '" stroke="#3d7563" stroke-dasharray="3 2"/>');
     s.push('<text x="3" y="' + (H - 10) + '" fill="#555">' + esc(P.name) + " · printed " + fd(todayN()) + (P.crit ? " · critical tasks in red" : "") + " · weekends and bank holidays shaded · Civil Chartered Path project planner</text>");
     s.push("</svg>");
     return s.join("");
